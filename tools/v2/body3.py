@@ -158,9 +158,9 @@ def build(P, cam, ox, oy):
 
     # ---- torso: chest, belly, hips (shorts), shoulders, collar, neck
     E(pelvis + tv * 3.85 + fwd * 0.05, (2.55, 1.5, 1.95), 'J', G_TORSO, 'torso')
-    E(pelvis + tv * 2.2, (1.85, 1.28, 1.7), 'J', G_TORSO, 'torso')
-    E(pelvis + tv * 0.95, (1.95, 1.34, 0.75), 'J', G_TORSO, 'torso')     # hem
-    E(pelvis + tv * 0.25 - fwd * 0.05, (1.98, 1.36, 1.0), 'H', G_TORSO)    # shorts seat
+    E(pelvis + tv * 2.4, (1.85, 1.28, 1.5), 'J', G_TORSO, 'torso')
+    E(pelvis + tv * 1.05, (2.0, 1.46, 0.45), 'J', G_TORSO, 'torso')      # hem (flat, wide)
+    E(pelvis + tv * 0.4 + fwd * 0.04, (1.98, 1.4, 1.05), 'H', G_TORSO)    # shorts seat
     E(neck - tv * 0.15 + fwd * 0.15, (1.12, 0.92, 0.42), 'T', G_TORSO)    # collar
     for side in (1, -1):
         sh = shoulder_c + lat * (SHOULDER_W - 0.95) * side + tv * 0.35
@@ -197,7 +197,7 @@ def build(P, cam, ox, oy):
         feet[side] = ank + fv * 1.1
         b, k, a = C(base), C(knee), C(ank)
         prims.extend(chain(b, k, 0.98, 0.78, 'S', G_THIGH[side]))
-        prims.extend(chain(C(base - v1 * 0.3), k, 1.16, 1.1, 'H', G_THIGH[side], t0=0.0, t1=0.48))   # shorts leg
+        prims.extend(chain(C(base + v1 * 0.15), k, 1.1, 1.08, 'H', G_THIGH[side], t0=0.0, t1=0.48))   # shorts leg
         prims.extend(chain(k, a, 0.76, 0.82, 'Q', G_SHIN[side], t1=0.38))
         prims.extend(chain(k, a, 0.84, 0.52, 'O', G_SHIN[side], t0=0.38, t1=1.0))
         prims.extend(chain(k, a, 0.9, 0.86, 'O', G_SHIN[side], n=2, t0=0.38, t1=0.46, tb=0.25))    # sock top fold
@@ -388,8 +388,22 @@ def smooth_silhouette(c, t, grp, passes=2):
 
 
 def despeckle_tones(c, passes=1):
-    """single pixels whose 4 neighbours share one other (same-base) char take that char"""
+    """single pixels whose 4 neighbours share one other (same-base) char take that char;
+    then pixels where 3 of 4 neighbours agree on another tone of the same base (1px tone spurs)"""
     for _ in range(passes):
+        cu, cd, cl, cr = _n4(c, '.')
+        for y, x in zip(*np.nonzero(c != '.')):
+            me = c[y, x]
+            bt = TONE_OF.get(me)
+            if not bt:
+                continue
+            nb = [cu[y, x], cd[y, x], cl[y, x], cr[y, x]]
+            for cand in set(nb):
+                if cand != me and nb.count(cand) >= 3:
+                    b2 = TONE_OF.get(cand)
+                    if b2 and b2[0] == bt[0] and bt[1] != 'deep':
+                        c[y, x] = cand
+                    break
         cu, cd, cl, cr = _n4(c, '.')
         same = (cu == cd) & (cd == cl) & (cl == cr) & (cu != '.') & (c != cu) & (c != '.')
         for y, x in zip(*np.nonzero(same)):
