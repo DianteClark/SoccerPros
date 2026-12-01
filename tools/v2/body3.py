@@ -11,6 +11,7 @@ L_THIGH, L_SHIN, L_FOOT = 2.9, 2.8, 2.2
 SHOULDER_W, HIP_W = 3.4, 1.5
 HEAD_R = (2.15, 2.5, 2.3)         # lateral, up, forward (world units) -> 8.6 x 10 px head
 RIM = False
+SMOOTH_LIGHT = True
 TILT = 0.38   # head/hair sprite tilt (body + scene tilt live in v2.py)
 S = 2.0
 
@@ -219,6 +220,33 @@ def shade_pixels(prims, idx, n, pts, J, cam):
     back = np.zeros((H, W), bool)
     m = idx >= 0
     lam = n @ LIGHT3
+    if SMOOTH_LIGHT and m.any():
+        # smooth the lighting inside each (material, bone group) region (cropped to the actor bbox)
+        ys_, xs_ = np.nonzero(m)
+        y0, y1 = max(0, ys_.min() - 1), min(H, ys_.max() + 2)
+        x0, x1 = max(0, xs_.min() - 1), min(W, xs_.max() + 2)
+        sub_idx = idx[y0:y1, x0:x1]
+        mats = np.array([ord(p.mat) * 1000 + p.grp for p in prims] + [-1])
+        key = mats[sub_idx]                  # idx -1 -> last entry (-1)
+        L0 = lam[y0:y1, x0:x1]
+        sm = L0.copy()
+        for kv in np.unique(key):
+            if kv < 0:
+                continue
+            mk = (key == kv).astype(float)
+            Lm = L0 * mk
+            pad_L = np.pad(Lm, 1); pad_m = np.pad(mk, 1)
+            hh, ww = mk.shape
+            num = Lm * 2.0; den = mk * 2.0
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    if dx or dy:
+                        num += pad_L[1 + dy:1 + dy + hh, 1 + dx:1 + dx + ww]
+                        den += pad_m[1 + dy:1 + dy + hh, 1 + dx:1 + dx + ww]
+            sel = mk > 0
+            sm[sel] = num[sel] / den[sel]
+        lam = lam.copy()
+        lam[y0:y1, x0:x1] = sm
     C = J['C']
     pel = C(J['pelvis'])
     o = C(np.zeros(3))
