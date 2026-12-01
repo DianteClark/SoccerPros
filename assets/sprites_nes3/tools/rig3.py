@@ -26,6 +26,7 @@ SLOTS = {
     "socks": (0, 255, 255), "socks_s": (0, 150, 160),
     "boots": (110, 70, 40), "boots_s": (60, 36, 20),
     "headband": (0, 255, 0), "headband_s": (0, 150, 0),
+    "gloves": (255, 96, 0), "gloves_s": (170, 50, 0),
 }
 NAMES = list(SLOTS)
 ID = {n: i for i, n in enumerate(NAMES)}
@@ -94,6 +95,11 @@ def body_facing(move_deg, cheat):
         return move_deg
     best = move_deg
     a = math.radians(move_deg)
+    if cheat == "side":
+        # sideways actions (keeper dives): never let the dive axis point up/down the screen
+        if abs(math.sin(a)) < 0.5:  # facing within 30 deg of E or W -> dive axis is N/S
+            return max([move_deg - 50.0, move_deg + 50.0], key=lambda f: math.sin(math.radians(f)))
+        return move_deg
     if abs(math.cos(a)) < 0.5:  # within 30 deg of N or S
         cands = [move_deg - CHEAT_YAW, move_deg + CHEAT_YAW]
         # pick the side that brings the RIGHT (kicking) side towards the camera (+Y)
@@ -287,15 +293,19 @@ def draw_leg(cv, leg, gx, gy):
     cv.paint(fill, mask)
 
 
-def draw_arm(cv, arm, gx, gy):
+def draw_arm(cv, arm, gx, gy, gloves=False):
     sh, el, wr = (proj(arm[k], gx, gy) for k in ("sh", "el", "wr"))
     m_up = cv.stroke(sh, el, BR_ARM)
     m_fo = cv.stroke(el, wr, BR_ARM)
-    m_hd = cv.stroke(wr, wr, BR_ARM)
+    m_hd = cv.stroke(wr, wr, BR_LEG if gloves else BR_ARM)  # keeper gloves: chunky 3x3 mitts
     mask = m_up | m_fo | m_hd
     fill = np.full(mask.shape, ID["forearm"])
     fill[m_up] = ID["sleeve"]
-    fill[m_hd & ~m_up] = ID["skin"]
+    if gloves:
+        fill[m_hd] = ID["gloves"]
+        right_column(m_hd, fill, ID["gloves"], ID["gloves_s"])
+    else:
+        fill[m_hd & ~m_up] = ID["skin"]
     cv.paint(fill, mask)
 
 
@@ -483,7 +493,7 @@ def draw(pose, facing_deg, W, H, gx, gy, hair="bald", band=False, pattern=None):
         if kind == "leg":
             draw_leg(cv, obj, gx, gy)
         elif kind == "arm":
-            draw_arm(cv, obj, gx, gy)
+            draw_arm(cv, obj, gx, gy, pose.get("gloves", False))
         elif kind == "torso":
             draw_torso(cv, sk, gx, gy, pattern)
         elif kind == "hairback":
@@ -513,13 +523,13 @@ def cleanup(s):
                     elif sum(1 for n in n4 if n < 0) >= 3 and not any(n >= 0 and n != OUT for n in n4):
                         s[y, x] = -1
                     continue
-                if all(n == OUT for n in n4) and FAM[v] not in ("hair", "headband"):
+                if all(n == OUT for n in n4) and FAM[v] not in ("hair", "headband", "gloves"):
                     s[y, x] = OUT  # 1-px colour speck boxed in by outline -> solid outline (no muddy dots)
                     continue
                 if any(n >= 0 and FAM[n] == FAM[v] for n in n4):
                     continue
                 cols = [n for n in n4 if n >= 0 and n != OUT]
-                if FAM[v] in ("skin", "boots", "hair", "headband"):
+                if FAM[v] in ("skin", "boots", "hair", "headband", "gloves"):
                     continue
                 s[y, x] = max(set(cols), key=cols.count) if cols else OUT
     # closure: every colour pixel touching transparency gets an outline pixel there

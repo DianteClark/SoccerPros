@@ -152,3 +152,28 @@ Build: `python3 tools/author_b.py && python3 tools/build3.py <moves> && python3 
 
 * For two-actor moves, `atlas.partner = {anim, offset_local_m [forward, right], facing (same | opposite), start_on_frame}`. Nutmeg still uses its older `defender` key, which has the same shape.
 * `block_contact` is not a toe or head contact, so QA does not check it.
+
+## Batch E: goalkeeper (`gk_*`; all moves wear gloves)
+* **New slot `gloves` / `gloves_s`** (255,96,0 / 170,50,0), drawn as chunky 3x3 mitts. Set it with `recolor3` look key `gloves`. Keepers use their own kit colours through the normal jersey, shorts and socks slots.
+* For hand catches and saves, QA checks the ball against the gloves: within 5 px of a wrist on `hand_contact` frames.
+* **Dives use the sideways body turn** (`cheat: "side"`). On rows within 30° of E/W, where a dive would otherwise run straight up or down the screen, the keeper turns 50° toward the camera so the dive runs diagonally. Dives never use the mirrored version (`solver_no_mirror`), because that would flip the dive side.
+* The ball held against the chest is behind the body on rows facing away. This is allowed through `ball_hidden_allow` and flagged per frame in `ball_hidden`, so the engine draws its x-ray outline.
+
+| move | frames | events | notes |
+|---|---|---|---|
+| gk_ready | 8 loop | – | set position, on the toes, gloves up |
+| gk_shuffle_R / _L | 8 loop | – | side-step along the line (distance cycle, `travel_axis` y) |
+| gk_catch_low | 10 | kneel 2, hand_contact 5, secure 7 | kneeling scoop (long barrier) |
+| gk_catch_chest | 9 | hand_contact 4, secure 6 | W-shape gloves, cushion step |
+| gk_catch_high | 10 | takeoff 2, hand_contact 5, secure 7, land 8 | jump catch with the knee up |
+| gk_dive_low_R / _L | 12 | push 2, hand_contact 5, land 7, secure 10 | full-stretch low dive, catch; chain `gk_get_up_R/L` |
+| gk_dive_low_R_parry / _L_parry | 12 | hand_contact 5 = release, land 7 | low dive, palmed wide (`launch`) |
+| gk_dive_high_R / _L | 12 | as low | flying dive at full height, catch |
+| gk_dive_high_R_parry / _L_parry | 12 | as low parry | flying dive, palmed wide |
+| gk_get_up_R / _L | 10 | standing 7 | from a dive's lying end pose back to ready |
+| gk_punch | 10 | takeoff 2, hand_contact 5 = release, land 8 | two-fisted punch clear |
+| gk_tip_over | 10 | hand_contact 5 = release | fingertip flick over the bar (`launch` 75°, backwards) |
+| gk_throw | 10 | windup_peak 4, release 6 | overarm throw |
+| gk_roll_out | 9 | release 5 | bowling roll along the grass |
+| gk_goal_kick | 10 | contact 5 = release | long kick with run-up (25 m/s, 30°) |
+| gk_smother | 10 | launch 3, hand_contact 5, secure 8, steal_window [4,6] | rush and spread at the feet. Partner: `tackled` 1.25 m ahead, facing opposite, starts on f5 |

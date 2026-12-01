@@ -1,0 +1,454 @@
+{
+ "name": "gk_shuffle_R",
+ "category": "nes3",
+ "frame_w": 24,
+ "frame_h": 37,
+ "frames": 8,
+ "durations": [
+  90,
+  90,
+  90,
+  90,
+  90,
+  90,
+  90,
+  90
+ ],
+ "dirs": [
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE"
+ ],
+ "origin": {
+  "E": [
+   12,
+   29
+  ],
+  "SE": [
+   12,
+   29
+  ],
+  "S": [
+   12,
+   29
+  ],
+  "SW": [
+   12,
+   29
+  ],
+  "W": [
+   12,
+   29
+  ],
+  "NW": [
+   12,
+   29
+  ],
+  "N": [
+   12,
+   29
+  ],
+  "NE": [
+   12,
+   29
+  ]
+ },
+ "scale": 1,
+ "draw_scale": 2,
+ "loop": true,
+ "layout": "rows = dirs (E,SE,S,SW,W,NW,N,NE), cols = frames",
+ "sheets": {
+  "body": "body.png",
+  "pattern_stripes_short": "patterns/stripes_short.png",
+  "pattern_stripes_long": "patterns/stripes_long.png",
+  "pattern_stripes_afro": "patterns/stripes_afro.png",
+  "pattern_stripes_spiky": "patterns/stripes_spiky.png",
+  "pattern_stripes_bald": "patterns/stripes_bald.png",
+  "pattern_hoops_short": "patterns/hoops_short.png",
+  "pattern_hoops_long": "patterns/hoops_long.png",
+  "pattern_hoops_afro": "patterns/hoops_afro.png",
+  "pattern_hoops_spiky": "patterns/hoops_spiky.png",
+  "pattern_hoops_bald": "patterns/hoops_bald.png",
+  "pattern_halves_short": "patterns/halves_short.png",
+  "pattern_halves_long": "patterns/halves_long.png",
+  "pattern_halves_afro": "patterns/halves_afro.png",
+  "pattern_halves_spiky": "patterns/halves_spiky.png",
+  "pattern_halves_bald": "patterns/halves_bald.png",
+  "pattern_sash_short": "patterns/sash_short.png",
+  "pattern_sash_long": "patterns/sash_long.png",
+  "pattern_sash_afro": "patterns/sash_afro.png",
+  "pattern_sash_spiky": "patterns/sash_spiky.png",
+  "pattern_sash_bald": "patterns/sash_bald.png",
+  "hair_short": "hair_short.png",
+  "hair_long": "hair_long.png",
+  "hair_afro": "hair_afro.png",
+  "hair_spiky": "hair_spiky.png",
+  "headband_short": "headband_short.png",
+  "headband_long": "headband_long.png",
+  "headband_afro": "headband_afro.png",
+  "headband_spiky": "headband_spiky.png",
+  "headband_bald": "headband_bald.png"
+ },
+ "ball_in_sheet": false,
+ "footedness": "right (mirror horizontally + swap E<->W, SE<->SW, NE<->NW for left)",
+ "events": {},
+ "compose": "fx (under) -> body -> hair_<h> -> headband_<h> -> patterns/<p>_<h> (same hair shape; only over jersey/jersey_s) -> recolour",
+ "shadow": {
+  "E": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ]
+  ],
+  "SE": [
+   [
+    0,
+    0,
+    14
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    14
+   ]
+  ],
+  "S": [
+   [
+    0,
+    0,
+    17
+   ],
+   [
+    0,
+    0,
+    14
+   ],
+   [
+    0,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    14
+   ],
+   [
+    0,
+    0,
+    17
+   ]
+  ],
+  "SW": [
+   [
+    0,
+    0,
+    14
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    14
+   ]
+  ],
+  "W": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ]
+  ],
+  "NW": [
+   [
+    0,
+    0,
+    14
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    14
+   ]
+  ],
+  "N": [
+   [
+    0,
+    0,
+    17
+   ],
+   [
+    0,
+    0,
+    14
+   ],
+   [
+    0,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    14
+   ],
+   [
+    0,
+    0,
+    17
+   ]
+  ],
+  "NE": [
+   [
+    0,
+    0,
+    14
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    14
+   ]
+  ]
+ },
+ "shadow_note": "shadow[dir][f] = [dx, dy, width_px] relative to origin; draw ../shadow.png scaled to width",
+ "body_facing_deg": {
+  "E": 0.0,
+  "SE": 45.0,
+  "S": 90.0,
+  "SW": 135.0,
+  "W": 180.0,
+  "NW": 225.0,
+  "N": 270.0,
+  "NE": 315.0
+ },
+ "cycle": "distance",
+ "stride_m": 0.8,
+ "stride_note": "frame = floor(dist / stride_m * frames) % frames (same metres in every direction)",
+ "note": "keeper side-step to its RIGHT along the line"
+}

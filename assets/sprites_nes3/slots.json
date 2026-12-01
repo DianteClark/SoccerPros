@@ -104,6 +104,16 @@
    0,
    150,
    0
+  ],
+  "gloves": [
+   255,
+   96,
+   0
+  ],
+  "gloves_s": [
+   170,
+   50,
+   0
   ]
  },
  "shade_note": "*_s = shade tone; recolor3.shade() derives one from any main colour",

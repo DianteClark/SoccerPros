@@ -150,7 +150,7 @@ def solve_row(mv, d, frames):
         rel = (base + off - mdir + 180) % 360 - 180
         if abs(rel) > 50:  # never turn the body more than 50 deg away from the move direction
             continue
-        for mir, fr in ((False, frames), (True, mirrored)):
+        for mir, fr in (((False, frames),) if mv.get("solver_no_mirror") else ((False, frames), (True, mirrored))):
             h = ball_hidden_run(fr, base + off)
             score = (max(0, h - 1), abs(off) + (10 if mir else 0))
             if best is None or score < best[0]:
@@ -217,6 +217,8 @@ def render(mv):
             # toe positions for QA (ball contact)
             toes = {k: R.proj(sk[k]["toe"], GX, GY) for k in ("legR", "legL")}
             toes["head"] = R.proj(sk["head"], GX, GY)
+            toes["wrR"] = R.proj(sk["armR"]["wr"], GX, GY)
+            toes["wrL"] = R.proj(sk["armL"]["wr"], GX, GY)
             if ball is not None and not ball[3]:
                 cx, cy = GX + ball[0], GY + ball[1] - ball[2] - 2
                 cov = sum(1 for yy in range(cy - 2, cy + 3) for xx in range(cx - 2, cx + 3)
@@ -356,7 +358,8 @@ def build(name):
     # QA sidecar (not for the game)
     qa = {"bbox": [int(x0), int(y0), fw, fh],
           "toes": {d: [[list(map(int, fr["toes"]["legR"])), list(map(int, fr["toes"]["legL"])),
-                        list(map(int, fr["toes"]["head"]))] for fr in data[d]]
+                        list(map(int, fr["toes"]["head"])), list(map(int, fr["toes"]["wrR"])),
+                        list(map(int, fr["toes"]["wrL"]))] for fr in data[d]]
                    for d in R.DIRS}}
     with open(os.path.join(odir, ".qa_meta.json"), "w") as f:
         json.dump(qa, f)

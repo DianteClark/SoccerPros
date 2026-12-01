@@ -9,7 +9,7 @@ Checks every frame of every direction, for the bare body and for every hair / he
   sliver   1-px colour runs squeezed between two outline pixels (muddy cluster metric)      reported
   static   two consecutive frames with identical silhouette AND ball (dead frame), except
            frames listed in the move's 'holds' (intentional pauses)                         HARD
-  contact  ball centre within 3.6 px of the touching toe (7 px of the head centre for headers) on contact/touch frames                     HARD
+  contact  ball centre within 3.6 px of the touching toe (7 px of the head centre, 5 px of a glove) on contact/touch frames                     HARD
   slide    planted toe drift vs body travel on distance cycles (rows E, S, SE)             HARD if > 1.5 px (rounding + heel-toe roll)
   ball_hidden  ball fully covered by the body (when drawn behind it) 2+ frames in a row   HARD
 """
@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 import rig3 as R  # noqa: E402
 
 RGB2ID = {tuple(v): i for i, v in enumerate(R.SLOTS.values())}
-ALLOW_LONE = {"skin", "boots", "hair", "headband", "forearm", "sleeve"}
+ALLOW_LONE = {"skin", "boots", "hair", "headband", "forearm", "sleeve", "gloves"}
 
 
 def slots(img):
@@ -116,6 +116,8 @@ def qa_move(name, lines):
         checks.append((ev["contact"], None))  # either foot (mirrored rows use the left)
     if "head_contact" in ev:
         checks.append((ev["head_contact"], 2))
+    for hf in ([ev["hand_contact"]] if isinstance(ev.get("hand_contact"), int) else ev.get("hand_contact", [])):
+        checks.append((hf, "hands"))
     for k, leg in (("touch_R", None), ("receive_R", None), ("touch_L", None), ("receive_L", None)):  # mirrored rows swap feet
         for f in ev.get(k, []):
             checks.append((f, leg))
@@ -128,11 +130,11 @@ def qa_move(name, lines):
                 if bl is None:
                     continue
                 dist = 1e9
-                for lg in ((0, 1) if leg is None else (leg,)):
+                for lg in ((0, 1) if leg is None else ((3, 4) if leg == "hands" else (leg,))):
                     toe = meta["toes"][d][f][lg]
                     tx, ty = toe[0] - x0 - ox, toe[1] - y0 - oy
                     dist = min(dist, ((bl[0] - tx) ** 2 + (bl[1] - bl[2] - 2 - ty) ** 2) ** 0.5)  # ball centre vs toe
-                if dist > (7.0 if leg == 2 else 3.6):  # head: head radius + ball radius
+                if dist > (7.0 if leg == 2 else (5.0 if leg == "hands" else 3.6)):  # head / gloves / toe
                     tot["contact"] += 1
                     lines.append(f"  {name} {d} f{f}: ball {dist:.1f}px from the toe")
     # foot slide on distance cycles: planted toe + body travel must stay constant (rows E and S)
