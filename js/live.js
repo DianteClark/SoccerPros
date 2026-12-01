@@ -216,13 +216,15 @@ export class LiveMatch {
     const art = await loadArtPitch(this.home, this.away);
     if (art) { this.pitch = art.canvas; this.goalArt = art.goals; }
     const A = this.A = {};
-    for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle']) A[m] = await atlas('base', m);
+    for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle', 'keeper_dive_left_low', 'keeper_dive_right_low', 'keeper_dive_left_high', 'keeper_dive_right_high']) A[m] = await atlas('base', m);
     A.throw_in = await atlas('set_pieces', 'throw_in');
+    this.fxShadows = !!(A.run && A.run.fx);            // v3 exports carry a ground shadow in fx.png
     for (const c of CELEB) A[c] = await atlas('celebrations', c);
     // special-move atlases for everything the 22 players can do (json only; frames are dressed on demand)
     this.moves = {};
     const want = new Set();
     for (const pl of this.E.players) for (const cat of ['shots', 'dribbles', 'defense', 'passes', 'keeper']) for (const m of this.E.unlocked(pl, cat)) want.add(m);
+    want.add('set_piece_kick');
     await Promise.all([...want].map(async m => { const cat = MOVE_CAT[m]; if (cat) this.moves[m] = await atlas(cat, m); }));
     // dress run + idle for everyone up front (so nobody pops in)
     const all = [...this.E.players.map(pl => this.look.get(pl).cast), ...this.refs.map(o => o.look.cast)];
@@ -354,7 +356,13 @@ export class LiveMatch {
     else if (name === 'throw') { a = A.throw_in && A.throw_in.actors.length === 1 ? A.throw_in : A.kick; dir = pl.y < WID / 2 ? 'S' : 'N'; }
     else if (name === 'slide_tackle') { a = A.slide_tackle; const s = Math.hypot(pl.vx, pl.vy); if (s > 0.5) dir = dirFromVec(pl.vx * PX, pl.vy * PY); }
     else if (name === 'fall') { a = A.fall; next = A.get_up; }
-    else if (name === 'dive') { a = A.fall; next = A.get_up; dir = pl.diveDir > 0 ? 'S' : 'N'; }
+    else if (name === 'dive') {
+      // dives are relative to the keeper's facing (E for home, W for away): facing E, 'right' is screen-down
+      dir = pl.side ? 'W' : 'E';
+      const right = (pl.side ? -1 : 1) * pl.diveDir > 0;
+      a = A[`keeper_dive_${right ? 'right' : 'left'}_${pl.diveHigh ? 'high' : 'low'}`];
+      if (!a) { a = A.fall; next = A.get_up; dir = pl.diveDir > 0 ? 'S' : 'N'; } else next = A.get_up;
+    }
     if (!a) return;
     L.dir = dir;
     L.act = { a, f: 0, ft: 0, dir, next };
@@ -479,8 +487,10 @@ export class LiveMatch {
     // with the art-team goals: everything behind a goal line is drawn first, then the goal overlays, then the rest
     const behind = it => { const x = it.pl ? it.pl.x : it.o ? it.o.x : it.ball ? b.x : 50; return x < -0.05 || x > LEN + 0.05; };
     const order = this.goalArt ? [...items.filter(behind), { goals: true }, ...items.filter(it => !behind(it))] : items;
-    for (const pl of E.players) this.shadow(g, Math.round(sx(pl.x) - ox), Math.round(sy(pl.y) - oy));
-    for (const o of this.refs) this.shadow(g, Math.round(sx(o.x) - ox), Math.round(sy(o.y) - oy));
+    if (!this.fxShadows) {
+      for (const pl of E.players) this.shadow(g, Math.round(sx(pl.x) - ox), Math.round(sy(pl.y) - oy));
+      for (const o of this.refs) this.shadow(g, Math.round(sx(o.x) - ox), Math.round(sy(o.y) - oy));
+    }
     // ball shadow shrinks as it rises
     { const s = Math.max(2, 5 - b.z * 0.8); g.fillStyle = '#00000055'; g.fillRect(Math.round(sx(b.x) - ox - s), Math.round(sy(b.y) - oy), Math.round(2 * s), 2); }
     const carrier = b.owner;

@@ -323,7 +323,7 @@ async function screenMatch(s, { watch }) {
     el('div', { class: 'spacer' }), el('button', { class: 'small', onclick: () => { if (view) { const res = view.skip(); view = null; finish(res); } } }, 'Skip to result'));
   const load = el('div', { class: 'dim' }, 'Dressing the players… 0%');
   s.append(cv, bar, load, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
-  const SHOW = new Set(['kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle']);
+  const SHOW = new Set(['kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
