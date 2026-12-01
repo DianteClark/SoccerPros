@@ -3,7 +3,7 @@
 cd "$(dirname "$0")"
 ./run_all.sh base celebrations set_pieces shots > /tmp/ex1.log 2>&1 &
 ./run_all.sh dribbles control defense keeper passes > /tmp/ex2.log 2>&1 &
-(python3 export2.py moves13; python3 export2.py moves14; python3 export2.py moves15; for m in moves16 moves17 moves18 moves19 moves20; do python3 export2.py $m; done) > /tmp/ex4.log 2>&1 &
+(python3 export2.py moves13; python3 export2.py moves14; python3 export2.py moves15; for m in moves16 moves17 moves18 moves19 moves20 moves21; do python3 export2.py $m; done) > /tmp/ex4.log 2>&1 &
 python3 export2.py moves12 > /tmp/ex3.log 2>&1
 wait
 grep -hv " OK$" /tmp/ex1.log /tmp/ex2.log /tmp/ex3.log /tmp/ex4.log

@@ -1,13 +1,17 @@
 """v3.3 live one-actor GOALKEEPER moves (actor 'main_keeper'). No ball unless noted (catch_high)."""
-from kp import K, move
+from kp import K, move, mirror_keys
 from moves16 import Gait, gait_move
 from moves17 import STAND, kick
 
 MOVES = {}
 
 
-def reg(name, keys, w=44, h=44, cat='live', **extra):
+def reg(name, keys, w=44, h=44, cat='live', mirror=False, **extra):
     MOVES[name] = (move(keys, role='P*'), w, h, cat, dict(live=True, actor='main_keeper', **extra))
+    if mirror:
+        ex = dict(extra)
+        ex['note'] = 'mirror of ' + name + ' (left/right swapped). ' + ex.get('note', '')
+        MOVES[name + '_left'] = (move(mirror_keys(keys), role='P*'), w, h, cat, dict(live=True, actor='main_keeper', **ex))
 
 
 KR = dict(STAND, t=16, h=-8, hip=4.5, R=(1.5, 0, 0.2), L=(-1.5, 0, 0.2), fa=120, fe=95, ba=120, be=95, asp=34)
@@ -48,7 +52,7 @@ reg('punch_clear', [
     K(120, **dict(STAND, t=6, fa=150, fe=120, ba=150, be=120))],
     note='two-fisted punch up and out at the top of a jump (impact burst at frame 4).')
 
-reg('parry_side', [
+reg('parry_side', mirror=True, keys=[
     K(80, **dict(KR, n=1)),
     K(80, R=(2.8, 0, 0.4), px=1.0, t=10, hip=4.0, hR=(4.2, 6.0, 1.6), fa=120, ba=160),
     K(80, R=(3.4, 0.6, 0.6), L=(-1.0, 0, 0.2), lp=30, px=2.0, t=8, hip=3.8, hR=(6.4, 4.0, 2.2), hL=(1.6, 6.0, 2.0),

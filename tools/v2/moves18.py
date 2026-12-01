@@ -1,17 +1,21 @@
 """v3.3 live one-actor DEFENSE moves (actor 'main', no ball drawn)."""
-from kp import K, move
+from kp import K, move, mirror_keys
 from moves17 import STAND, A0, kick
 
 MOVES = {}
 
 
-def reg(name, keys, w=44, h=40, cat='live', **extra):
+def reg(name, keys, w=44, h=40, cat='live', mirror=False, **extra):
     MOVES[name] = (move(keys), w, h, cat, dict(live=True, actor='main', **extra))
+    if mirror:
+        ex = dict(extra)
+        ex['note'] = 'mirror of ' + name + ' (left/right swapped). ' + ex.get('note', '')
+        MOVES[name + '_left'] = (move(mirror_keys(keys)), w, h, cat, dict(live=True, actor='main', **ex))
 
 
 READY = dict(STAND, t=16, h=-10, hip=4.5, R=(1.3, 0, 0.4), L=(-1.3, 0, -0.4), fa=165, fe=140, ba=195, be=170, asp=34)
 
-reg('poke_tackle', [
+reg('poke_tackle', mirror=True, keys=[
     K(90, **dict(READY, n=1)),
     K(80, L=(-1.0, 0, 1.4), t=22, hip=4.3, fa=150, fe=110, ba=215, be=190, asp=46, bz=0.6),
     K(70, R=(0.2, 0.25, 4.4), rp=20, t=30, h=-16, hip=3.9, fa=120, fe=90, ba=230, be=220, asp=60, bz=0.9,
@@ -54,7 +58,7 @@ reg('header_defend', [
     K(110, **STAND)],
     note='straight-up jumping header facing forward (clears up and away); spark above the head at ~frame 5.')
 
-reg('intercept_stretch', [
+reg('intercept_stretch', mirror=True, keys=[
     K(80, **dict(READY, n=1)),
     K(80, L=(-0.8, 0, 0.0), hip=4.3, t=14, px=-0.4, fa=140, fe=100, ba=210, be=190, asp=50),
     K(80, R=(3.4, 0.3, 1.8), ry=60, rp=-10, L=(-0.8, 0, 0.0), hip=3.6, t=18, h=-10, px=0.6, fa=140, fe=120, ba=230, be=210, asp=75, n=1),
@@ -62,7 +66,7 @@ reg('intercept_stretch', [
     K(130, **dict(READY, R=(2.0, 0, 1.2), L=(-0.8, 0, 0.0), px=0.4))],
     note='long stretch of the right leg to the facing\'s right-front to cut out a pass.')
 
-reg('shoulder_charge_live', [
+reg('shoulder_charge_live', mirror=True, keys=[
     K(80, **dict(READY, t=12, n=1)),
     K(80, R=(1.8, 0, 0.6), t=10, px=0.4, hip=4.5, fa=200, fe=230, ba=170, be=150, asp=10),
     K(80, L=(0.2, 0, 0.2), R=(2.6, 0, 0.8), px=1.4, bx=0.6, t=8, h=-6, hip=4.4, fa=195, fe=240, ba=165, be=120, asp=8,

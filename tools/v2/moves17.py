@@ -3,21 +3,27 @@
 Feet are IK-planted (kp.py), so planted feet never slide. Ball contact spot for kicks: about 2.4 units
 (~0.3 m) in front of the standing foot.  MOVES[name] = (fn, w, h, category, extra)
 """
-from kp import K, move
+from kp import K, move, mirror_keys
 
 MOVES = {}
 A0 = dict(fa=176, fe=166, ba=184, be=194, asp=14)
 STAND = dict(t=4, h=0, hip=5.1, R=(0.9, 0, 0.2), L=(-0.9, 0, -0.2), rp=0, lp=0, **A0)
 
 
-def reg(name, keys, w=40, h=40, cat='live', **extra):
+def reg(name, keys, w=40, h=40, cat='live', mirror=False, **extra):
     MOVES[name] = (move(keys), w, h, cat, dict(live=True, actor='main', **extra))
+    if mirror:
+        ex = dict(extra)
+        if 'end_turn' in ex:
+            ex['end_turn'] = -ex['end_turn']
+        ex['note'] = 'mirror of ' + name + ' (left/right swapped). ' + ex.get('note', '')
+        MOVES[name + '_left'] = (move(mirror_keys(keys)), w, h, cat, dict(live=True, actor='main', **ex))
 
 
 # ---------------------------------------------------------------- shield (loop)
 SH = dict(t=14, h=-6, hip=4.5, R=(1.9, 0, 0.6), L=(-1.9, 0, -0.4), px=-0.3, rp=0, lp=0,
           fa=150, fe=120, ba=230, be=230, asp=55, hL=(-4.2, 4.6, -1.6))
-reg('shield', [K(110, **SH, n=1), K(110, **dict(SH, px=-0.55, t=16, hip=4.4, hL=(-4.4, 4.4, -1.9), fa=160)), K(110, **dict(SH, px=-0.6, t=15, hip=4.45, R=(1.9, 0.5, 0.8), fa=150), n=1),
+reg('shield', mirror=True, keys=[K(110, **SH, n=1), K(110, **dict(SH, px=-0.55, t=16, hip=4.4, hL=(-4.4, 4.4, -1.9), fa=160)), K(110, **dict(SH, px=-0.6, t=15, hip=4.45, R=(1.9, 0.5, 0.8), fa=150), n=1),
                K(110, **dict(SH, px=-0.35, t=13, hip=4.5, hL=(-4.1, 4.7, -1.5)))],
     note='loop; side-on hold-up play, the left arm (screen: away from the facing) holds the opponent off. Ball near the right foot.')
 
@@ -44,7 +50,7 @@ reg('cruyff_turn', [
                      'Ends facing the opposite row (end_turn 4).')
 
 # ---------------------------------------------------------------- body feint (drop the shoulder left, go right)
-reg('body_feint', [
+reg('body_feint', mirror=True, keys=[
     K(80, **dict(STAND, t=8, n=1)),
     K(90, L=(-2.4, 0, 0.8), px=-0.9, t=12, h=-4, hip=4.6, fa=150, fe=100, ba=220, be=210, asp=40),
     K(70, L=(-2.4, 0, 0.8), R=(0.9, 0.6, 0.0), px=-1.1, t=14, hip=4.5, n=1),
@@ -54,7 +60,7 @@ reg('body_feint', [
     note='shoulder-drop to the facing\'s left, then push off to the right. Feet stay within a step of the origin.')
 
 # ---------------------------------------------------------------- first touch turn (open body, turn 90 right)
-reg('first_touch_turn', [
+reg('first_touch_turn', mirror=True, keys=[
     K(90, **dict(STAND, t=6, R=(0.8, 0.5, 1.6), ry=50, rp=-10, fa=150, ba=200, asp=26, n=1)),
     K(90, R=(1.4, 0.4, 0.8), ry=70, t=4, hip=4.8, tr=1),
     K(90, R=(1.8, 0, 0.2), ry=0, rp=0, L=(-0.6, 0.7, 0.2), tr=2, t=10, hip=4.8, fa=200, ba=150, asp=20, n=1),
@@ -96,19 +102,19 @@ reg('driven_pass', kick(back=(0.5, 2.4, -1.8, 80), hit=(-0.1, 0.6, 2.2, 55), fol
 reg('through_pass', kick(back=(0.9, 0.9, -0.6, 10), hit=(-0.3, 0.5, 2.0, 0), follow=(-0.6, 1.0, 3.0, 0), yaw=-75, lean=(8, 6, 4),
                          arms=[dict(fa=176, fe=150, ba=190, be=180, asp=24)] * 4, ms=(90, 70, 50, 90, 120)),
     note='disguised side-foot: tiny backswing, open hip (inside of the foot), arms quiet.')
-reg('cross', kick(back=(1.4, 2.8, -1.6, 65), hit=(0.2, 0.5, 2.2, 40), follow=(-1.9, 2.8, 2.2, 35), plant=(-1.8, 0, 1.0), lean=(2, -8, -6),
+reg('cross', mirror=True, keys=kick(back=(1.4, 2.8, -1.6, 65), hit=(0.2, 0.5, 2.2, 40), follow=(-1.9, 2.8, 2.2, 35), plant=(-1.8, 0, 1.0), lean=(2, -8, -6),
                   arms=[dict(fa=140, fe=110, ba=215, be=200, asp=50), dict(fa=210, fe=190, ba=110, be=70, asp=70),
                         dict(fa=230, fe=210, ba=100, be=60, asp=70), dict(fa=200, fe=180, ba=140, be=110, asp=40)]),
     note='wide whipped cross: wraps the foot around the ball, follow-through crosses the body.')
-reg('shot_placed', kick(back=(0.9, 1.4, -1.2, 20), hit=(-0.2, 0.5, 2.1, 0), follow=(-0.5, 1.6, 3.2, 0), yaw=-70, lean=(10, 8, 4)),
+reg('shot_placed', mirror=True, keys=kick(back=(0.9, 1.4, -1.2, 20), hit=(-0.2, 0.5, 2.1, 0), follow=(-0.5, 1.6, 3.2, 0), yaw=-70, lean=(10, 8, 4)),
     note='side-foot finish (placement).')
-reg('shot_power', kick(back=(0.5, 3.6, -2.6, 85), hit=(-0.1, 0.6, 2.3, 60), follow=(0.1, 4.2, 3.4, 45), lean=(10, 6, -6), hop=1.6,
+reg('shot_power', mirror=True, keys=kick(back=(0.5, 3.6, -2.6, 85), hit=(-0.1, 0.6, 2.3, 60), follow=(0.1, 4.2, 3.4, 45), lean=(10, 6, -6), hop=1.6,
                        ms=(100, 90, 50, 110, 150), fx_hit=(('burst3', -0.1, 1.0, 3.6, 1.6, 'W', 'Y'),)),
     note='laces strike: big backswing, lands on the striking foot (small forward travel). A small white impact spark '
          'at the contact frame is in fx.png (no ball).')
 
 # ---------------------------------------------------------------- volley
-reg('volley_strike', [
+reg('volley_strike', mirror=True, keys=[
     K(90, **dict(STAND, t=4, h=-10, fa=150, ba=200, asp=40, n=1)),
     K(90, L=(-1.2, 0, 0.0), R=(1.8, 2.2, -1.6), rp=40, t=-6, h=-10, hip=4.8, fa=110, fe=80, ba=220, be=200, asp=70),
     K(70, R=(0.4, 3.0, 2.6), rp=50, ry=-20, t=-14, h=-8, hip=4.9, fa=210, fe=190, ba=100, be=60, asp=80),

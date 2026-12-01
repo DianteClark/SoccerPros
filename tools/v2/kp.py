@@ -148,3 +148,29 @@ def move(keys, role=None):
             out.append((parts, ms))
         return out
     return fn
+
+
+def mirror_keys(keys):
+    """left/right mirror of a key list: x -> -x, R <-> L feet, right <-> left arm, turns negated."""
+    out = []
+    swap = {'R': 'L', 'L': 'R', 'rp': 'lp', 'lp': 'rp', 'ry': 'ly', 'ly': 'ry', 'hR': 'hL', 'hL': 'hR',
+            'fa': 'ba', 'ba': 'fa', 'fe': 'be', 'be': 'fe'}
+    for k in keys:
+        nk = {}
+        for key, v in k.items():
+            nkey = swap.get(key, key)
+            if key in ('R', 'L', 'hR', 'hL'):
+                v = (-v[0], v[1], v[2])
+            elif key in ('px', 'bx'):
+                v = -v
+            elif key in ('ry', 'ly'):
+                v = -v
+            elif key == 'tr':
+                v = -v
+            elif key in ('fx', 'tfx'):
+                v = tuple((f[0], -f[1]) + tuple(f[2:]) if f[0] in ('burst3', 'dust', 'lines') else f for f in v)
+                v = tuple(f if f[0] != 'lines' else (f[0], f[1], f[2], f[3], -f[4], f[5]) for f in v)
+            nk[nkey] = v
+        # keep defaults symmetric: if only one side was given, the other side keeps its own default
+        out.append(K(k.ms, **nk))
+    return out

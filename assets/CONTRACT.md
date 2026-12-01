@@ -148,7 +148,7 @@ lines + dust; slide_block has dust.
 | lofted_pass / driven_pass / through_pass / cross | main | 8 | - | contact = frame 4 (0-based) |
 | shot_placed / shot_power | main | 8 | power: yes (lands forward) | contact = frame 4 |
 | volley_strike | main | 7 | - | contact = frame 3 |
-| header_attack | main | 9 | yes (forward) | contact ~frame 5 |
+| header_attack | main | 9 | yes (forward) | contact frame 4 |
 | stepover_live | main | 8 | - | in place, loopable |
 | skill_burst | main | 5 | yes (~0.45 m) | chain into base/run |
 | poke_tackle | main | 7 | yes (small) | contact = frame 3 |
@@ -160,15 +160,22 @@ lines + dust; slide_block has dust.
 | shoulder_charge_live | main | 7 | yes (right) | contact = frame 3 |
 | catch_low / catch_chest | main_keeper | 7 / 6 | - | ball not drawn |
 | catch_high | main_keeper | 8 | - | **ball_in_sheet: true** (held overhead from frame 3, then chest) |
-| punch_clear | main_keeper | 9 | - | burst at frame 4 |
+| punch_clear | main_keeper | 9 | - | burst at frame 3 |
 | parry_side | main_keeper | 7 | - | to the facing's right; burst frame 3 |
 | smother | main_keeper | 9 | yes (forward) | prone dive |
 | set_shuffle | main_keeper | 8 | - | gait: `stride_m` 0.8, `heading_deg` 90 (right), reverse frames = left |
 | goal_kick | main_keeper | 8 | - | contact = frame 4 |
-| roll_out | main_keeper | 7 | - | release frame 4 |
+| roll_out | main_keeper | 7 | - | release frame 3 |
 | throw_overarm | main_keeper | 7 | - | release frame 4 |
-Mirrored variants (to the left) are not separate sheets: for parry_side / intercept_stretch / shoulder_charge_live /
-body_feint use the opposite facing row's sheet flipped horizontally, or just use them as-is (they read fine either way).
+**Left-sided / left-footed mirrors** (separate sheets, same frame counts, left/right swapped, `end_turn` negated):
+`shield_left`, `body_feint_left`, `first_touch_turn_left` (end_turn -2), `cross_left`, `shot_placed_left`, `shot_power_left`,
+`volley_strike_left`, `poke_tackle_left`, `intercept_stretch_left`, `shoulder_charge_live_left`, `parry_side_left`.
+Use the `_left` sheet for left-footed players or when the action goes to the facing's left.
+
+### Locomotion transitions (assets/sprites/base/, one actor, travel)
+* `run_start` (main, 6 f) - standing start, two driving steps (~0.6 m); last frame matches `run` frame 0.
+* `run_stop` (main, 6 f) - two braking steps to a stop (~0.4 m), ends in the idle stance.
+* `keeper_set` (main_keeper, 5 f) - split-step hop into the set position.
 
 ### Ability FX: `assets/fx/` + `assets/fx/fx.json`
 * Recolour: pixels equal to slot **A** (`fx.json.slots.A`, 4 tones) -> the ability type ramp, slot **B** -> the defender

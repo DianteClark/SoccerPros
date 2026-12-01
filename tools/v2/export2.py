@@ -45,7 +45,7 @@ def registry():
     return reg
 
 
-V33_MODULES = ('moves16', 'moves17', 'moves18', 'moves19', 'moves20')
+V33_MODULES = ('moves16', 'moves17', 'moves18', 'moves19', 'moves20', 'moves21')
 
 
 def resolve(reg, name):
