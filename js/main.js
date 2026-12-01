@@ -253,16 +253,23 @@ function screenTactics(s) {
 }
 
 function screenLeague(s) {
-  const tb = el('table', {}, el('tr', {}, ...['#', '', 'Club', 'P', 'W', 'D', 'L', 'GF', 'GA', 'GD', 'Pts'].map(h => el('th', {}, h))));
+  const form = id => W.results.filter(r => r.home === id || r.away === id).slice(-5).map(r => {
+    const [f, a] = r.home === id ? [r.hg, r.ag] : [r.ag, r.hg];
+    return el('span', { class: 'fm fm-' + (f > a ? 'W' : f < a ? 'L' : 'D') }, f > a ? 'W' : f < a ? 'L' : 'D');
+  });
+  const tb = el('table', {}, el('tr', {}, ...['#', '', 'Club', 'P', 'W', 'D', 'L', 'GF', 'GA', 'GD', 'Pts', 'Form'].map(h => el('th', {}, h))));
   table(W).forEach((r, i) => {
     const t = team(r.id);
-    tb.append(el('tr', { class: t.id === W.myTeam ? 'me' : '' }, el('td', {}, i + 1), el('td', {}, crest(t, 18)), el('td', {}, t.name),
-      ...[r.P, r.W, r.D, r.L, r.GF, r.GA, r.GF - r.GA].map(v => el('td', {}, v)), el('td', {}, el('b', {}, r.Pts))));
+    tb.append(el('tr', { class: (t.id === W.myTeam ? 'me' : '') + (i === 0 ? ' top' : i >= 14 ? ' bottom' : '') }, el('td', {}, i + 1), el('td', {}, crest(t, 18)), el('td', {}, t.name),
+      ...[r.P, r.W, r.D, r.L, r.GF, r.GA, r.GF - r.GA].map(v => el('td', {}, v)), el('td', {}, el('b', {}, r.Pts)), el('td', { class: 'nowrap' }, ...form(t.id))));
   });
-  const scorers = W.teams.flatMap(t => t.players.map(p => ({ p, t }))).filter(x => x.p.goals > 0).sort((a, b) => b.p.goals - a.p.goals).slice(0, 10);
-  s.append(el('div', { class: 'grid2' }, el('div', { class: 'panel' }, el('h2', {}, 'League table'), tb),
-    el('div', { class: 'panel' }, el('h2', {}, 'Top scorers'), el('table', {}, ...scorers.map(x => el('tr', { class: 'click', onclick: () => show('player', x.p.id) },
-      el('td', {}, x.p.name), el('td', { class: 'dim' }, x.t.name), el('td', {}, el('b', {}, x.p.goals))))))));
+  const all = W.teams.flatMap(t => t.players.map(p => ({ p, t })));
+  const board = (title, key, fmt = v => v) => el('div', { class: 'panel' }, el('h2', {}, title), el('table', {},
+    ...all.filter(x => key(x.p) > 0).sort((a, b) => key(b.p) - key(a.p)).slice(0, 8).map(x => el('tr', { class: 'click', onclick: () => show('player', x.p.id) },
+      el('td', {}, crest(x.t, 14)), el('td', {}, x.p.name), el('td', { class: 'dim' }, x.t.short), el('td', {}, el('b', {}, fmt(key(x.p))))))));
+  const avgR = p => (p.ratings && p.ratings.length >= 2) ? p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length : 0;
+  s.append(el('div', { class: 'panel' }, el('h2', {}, `League table · Season ${W.season}`), tb),
+    el('div', { class: 'grid3' }, board('Top scorers', p => p.goals), board('Assists', p => p.assists), board('Best avg rating (watched)', avgR, v => v.toFixed(2))));
 }
 
 function screenFixtures(s) {

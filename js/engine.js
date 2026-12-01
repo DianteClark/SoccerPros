@@ -17,6 +17,7 @@ function xiOf(t) {
 export class Engine {
   constructor(home, away, seed, opts = {}) {
     this.r = RNG(seed || 1);
+    this.tr = RNG((seed || 1) * 13 + 1);                 // commentary wording only (keeps play deterministic)
     // matchday conditions (deterministic per fixture): rain makes the ball skid on
     const wr = RNG((seed || 1) * 7 + 3), w1 = wr(), w2 = wr();
     this.weather = { night: w1 < 0.3, rain: w2 < 0.18, overcast: w2 < 0.4 };
@@ -105,6 +106,7 @@ export class Engine {
   }
 
   // ---------------------------------------------------------------- helpers
+  say(...opts) { return opts[Math.floor(this.tr() * opts.length)]; }
   log(type, side, player, text, extra = {}) {
     this.events.push({ t: this.clock, min: Math.min(90, Math.floor(this.clock / 60)), type, team: side, player: player ? player.p.id : null, text, ...extra });
   }
@@ -201,7 +203,7 @@ export class Engine {
       if (!crossed) continue;
       // posts / crossbar
       const dy = Math.abs(b.y - WID / 2);
-      if (Math.abs(dy - GOAL_W / 2) < 0.18 && b.z < GOAL_H) { b.vx = -b.vx * 0.6; b.x = gx - d * 0.05; this.log('post', side, b.last, 'Off the post!'); return; }
+      if (Math.abs(dy - GOAL_W / 2) < 0.18 && b.z < GOAL_H) { b.vx = -b.vx * 0.6; b.x = gx - d * 0.05; this.log('post', side, b.last, this.say('Off the post!', 'It cannons back off the post!', 'Woodwork! So close!')); return; }
       if (dy < GOAL_W / 2 && Math.abs(b.z - GOAL_H) < 0.15) { b.vz = -Math.abs(b.vz) * 0.5 - 1; b.vx = -b.vx * 0.5; b.x = gx - d * 0.05; this.log('bar', side, b.last, 'Off the crossbar!'); return; }
       if (dy < GOAL_W / 2 && b.z < GOAL_H) { this.goal(side); return; }
       if (b.owner) b.owner = null;
@@ -223,7 +225,8 @@ export class Engine {
     const own = scorer && scorer.side !== side;
     const assist = b.shot && b.shot.assist && b.shot.assist.side === side ? b.shot.assist : null;
     this.scorers.push({ side, id: scorer && !own ? scorer.p.id : null, assist: assist ? assist.p.id : null, t: this.clock });
-    this.log('goal', side, scorer, `GOAL! ${scorer ? scorer.p.name : 'Own goal'}${own ? ' (own goal)' : ''} — ${this.score[0]}-${this.score[1]}`,
+    const flair = own ? ' (own goal)' : scorer ? this.say('', ' — what a finish!', ' — clinical!', ' — the crowd erupts!', ' — unstoppable!') : '';
+    this.log('goal', side, scorer, `GOAL! ${scorer ? scorer.p.name : 'Own goal'}${flair} — ${this.score[0]}-${this.score[1]}`,
       { score: [...this.score], assist: assist ? assist.p.id : null });
     this.pendingGoal = { side, t: 4.6, t0: 4.6, scorer };
     b.vx *= 0.15; b.vy *= 0.15; b.vz = Math.min(b.vz, 0); b.owner = null; b.shot = null; b.dead = true; b.inNet = side;
@@ -392,7 +395,7 @@ export class Engine {
       const t = box.length ? box[Math.floor(this.r() * box.length)] : null;
       const tx = t ? t.x : gx - d * (6 + this.r() * 6), ty = t ? t.y : WID / 2 + (this.r() - 0.5) * 8;
       this.kickTo(pl, tx, ty, 'cross', t);
-      this.log('cross', pl.side, pl, `${pl.p.name} whips in a cross.`);
+      this.log('cross', pl.side, pl, this.say(`${pl.p.name} whips in a cross.`, `${pl.p.name} swings it into the box.`, `Ball in from ${pl.p.name}...`));
       return;
     }
     // clearances
@@ -626,7 +629,7 @@ export class Engine {
     if (prev && prev.side !== best.side && b.pass && !best.gk) {
       const mv = this.unlocked(best, 'defense').filter(m => ['interception', 'shadow_intercept'].includes(m));
       if (mv.length && this.hlCooldown <= 0 && this.r() < 0.25) this.queueHighlight('defense', best, mv[mv.length - 1]);
-      this.log('intercept', best.side, best, `${best.p.name} intercepts.`);
+      this.log('intercept', best.side, best, this.say(`${best.p.name} intercepts.`, `${best.p.name} reads it and steps in.`, `Cut out by ${best.p.name}.`));
     }
     b.owner = best; b.last = best; b.pass = null; b.shot = null; best.cd = 0.25 + this.r() * 0.25; best.dribble = null;
   }
@@ -651,7 +654,7 @@ export class Engine {
         if (slide) { this.anim(pl, 'slide_tackle'); pl.stun = 0.75; if (this.r() < 0.5) { this.anim(o, 'fall'); o.stun = 1.45; } }
         const mv = this.unlocked(pl, 'defense').filter(m => ['standing_tackle', 'sliding_block', 'shoulder_charge', 'shoulder_shield_steal', 'spin_steal', 'flying_block'].includes(m));
         if (mv.length && this.hlCooldown <= 0 && this.r() < 0.18) this.queueHighlight('defense', pl, mv[mv.length - 1 - Math.floor(this.r() * Math.min(2, mv.length))], o);
-        this.log('tackle', pl.side, pl, `${pl.p.name} wins the ball from ${o.p.name}.`);
+        this.log('tackle', pl.side, pl, this.say(`${pl.p.name} wins the ball from ${o.p.name}.`, `Superb tackle by ${pl.p.name}!`, `${pl.p.name} dispossesses ${o.p.name}.`, `${o.p.name} is stopped by ${pl.p.name}.`));
       } else {
         pl.stun = 0.7;
         if (this.r() < 0.35) this.anim(pl, 'slide_tackle');
@@ -703,7 +706,7 @@ export class Engine {
     this.stats.fouls[pl.side]++;
     const gx = this.ownGoalX(pl.side), inBox = Math.abs(o.x - gx) < 16.5 && Math.abs(o.y - WID / 2) < 20.16;
     this.anim(pl, 'slide_tackle'); this.anim(o, 'fall'); o.stun = 1.45; pl.stun = 0.9;
-    this.log('foul', pl.side, pl, `Foul by ${pl.p.name} on ${o.p.name}.`);
+    this.log('foul', pl.side, pl, this.say(`Foul by ${pl.p.name} on ${o.p.name}.`, `${pl.p.name} goes through the back of ${o.p.name}. Whistle.`, `${o.p.name} is brought down by ${pl.p.name}.`));
     const cr = this.r();
     if (cr < 0.007 && !pl.gk) this.card(pl, 'red');
     else if (cr < 0.2 + (inBox ? 0.15 : 0)) this.card(pl, 'yellow');
@@ -767,12 +770,12 @@ export class Engine {
     if (P.hold) {
       b.vx = b.vy = b.vz = 0; b.z = 0;
       b.owner = gk; b.last = gk; gk.cd = 1.4; b.shot = null;
-      this.log('save', gk.side, gk, `Great save! ${gk.p.name} holds on.`, { move: P.km });
+      this.log('save', gk.side, gk, this.say(`Great save! ${gk.p.name} holds on.`, `${gk.p.name} gathers it safely.`, `Smothered by ${gk.p.name}!`, `What hands from ${gk.p.name}!`), { move: P.km });
     } else {
       const behind = this.r() < 0.4;
       const out = this.dirOf(gk.side) * (behind ? -(2 + this.r() * 2) : 4 + this.r() * 4);
       b.vx = out; b.vy = (b.y > WID / 2 ? 1 : -1) * (5 + this.r() * 6); b.vz = 2 + this.r() * 3; b.last = gk;
-      this.log('save', gk.side, gk, `Parried away by ${gk.p.name}!`, { move: P.km });
+      this.log('save', gk.side, gk, this.say(`Parried away by ${gk.p.name}!`, `${gk.p.name} beats it away!`, `Fingertips! ${gk.p.name} denies them!`), { move: P.km });
       s.plan = null; b.shot = null;
     }
     if (P.km && this.hlCooldown <= 0) this.queueHighlight('save', gk, P.km, s.by);

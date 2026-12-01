@@ -86,3 +86,8 @@ td.r8, td.r9, td.r10 { color: #3ecf6e; } td.r7 { color: #9be37a; } td.r6 { color
 
 .formchip { display: inline-block; font-size: 11px; font-weight: bold; padding: 1px 4px; margin-left: 3px; border-radius: 3px; background: #0b0f14; border: 1px solid var(--line); }
 .formchip.r8, .formchip.r9, .formchip.r10 { color: #3ecf6e; } .formchip.r7 { color: #9be37a; } .formchip.r5 { color: #f2a030; } .formchip.r3, .formchip.r4 { color: #e5484d; }
+
+.fm { display: inline-block; width: 16px; text-align: center; font-size: 10px; font-weight: bold; border-radius: 2px; margin-right: 2px; color: #0b0f14; }
+.fm-W { background: #3ecf6e; } .fm-D { background: #9aa7b5; } .fm-L { background: #e5484d; }
+tr.top td:first-child { color: var(--accent2); } tr.bottom td:first-child { color: #e5484d; }
+.nowrap { white-space: nowrap; }
