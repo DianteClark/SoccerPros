@@ -28,6 +28,9 @@ def registry():
         reg[n] = ('side', w, h)
     for n, v in turnmoves.MOVES3.items():
         reg[n] = v
+    import moves13
+    for n, v in moves13.MOVES.items():
+        reg[n] = v[:3]
     try:
         import moves12
         for n, v in moves12.MOVES.items():
@@ -385,6 +388,14 @@ if __name__ == '__main__':
             fn, w, h = resolve(reg, nm)
             iss = export_move(c, nm, fn, w, h)
             print(c, nm, 'OK' if not iss else iss, flush=True)
+        sys.exit()
+    if cat == 'moves13':
+        import moves13
+        for nm, v in moves13.MOVES.items():
+            if names and nm not in names:
+                continue
+            iss = export_move(v[3], nm, v[0], v[1], v[2])
+            print(v[3], nm, 'OK' if not iss else iss, flush=True)
         sys.exit()
     if cat == 'hair':
         export_hair(); print('hair done'); sys.exit()
