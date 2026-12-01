@@ -272,7 +272,7 @@ function official(id, skin, kitCol = 3) {
 
 // ---------------------------------------------------------------- the view
 export class LiveMatch {
-  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1, knockout = false, week = null } = {}) {
+  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1, knockout = false, week = null, weatherSeed = null } = {}) {
     this.crests = crests || [];
     this.audio = new MatchAudio();
     // phones get a closer camera (fewer metres on screen, bigger players)
@@ -281,7 +281,7 @@ export class LiveMatch {
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
-    this.E = new Engine(home, away, seed, { human, knockout, week, deferCuts: true });
+    this.E = new Engine(home, away, seed, { human, knockout, week, deferCuts: true, weatherSeed });
     this.week = week;
     this.pitch = drawPitch(home, away);
     this.crowd = [drawCrowd(home, away, 0), drawCrowd(home, away, 1)];

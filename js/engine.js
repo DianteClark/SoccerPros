@@ -23,7 +23,7 @@ export class Engine {
     this.r = RNG(seed || 1);
     this.tr = RNG((seed || 1) * 13 + 1);                 // commentary wording only (keeps play deterministic)
     // matchday conditions (deterministic per fixture): rain makes the ball skid on
-    const wr = RNG((seed || 1) * 7 + 3), w1 = wr(), w2 = wr();
+    const wr = RNG(((opts.weatherSeed ?? seed) || 1) * 7 + 3), w1 = wr(), w2 = wr();
     const winter = opts.week != null && opts.week >= 11 && opts.week <= 19;
     const snow = winter && wr() < 0.4;
     this.weather = { night: w1 < 0.3, rain: !snow && w2 < 0.18, overcast: snow || w2 < 0.4, snow };

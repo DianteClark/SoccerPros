@@ -508,7 +508,9 @@ async function screenMatch(s, { watch }) {
   if (!nf) return show('hub');
   coverInjuries(me());
   for (const t of [nf.home, nf.away]) if (t.id !== W.myTeam) autoLineup(t);
-  const seed = (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0;
+  // the fixture seed fixes the matchday conditions (weather); the play itself gets a fresh seed every time you kick off
+  const fixtureSeed = (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0;
+  const seed = (fixtureSeed ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
   const commit = res => { if (nf.cup) playCup(res); else playWeek(res); };
   if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true }); commit(res); return showResult(s, nf, res); }
   const cv = el('canvas', { id: 'matchcanvas', onclick: () => {
@@ -546,6 +548,7 @@ async function screenMatch(s, { watch }) {
   s.append(cv, bar, mgrid, ticker, pauseBadge);
   const SHOW = new Set(['clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
+    weatherSeed: fixtureSeed,
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
       if (!e.text || !SHOW.has(e.type)) return;
