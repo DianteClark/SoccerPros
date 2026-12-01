@@ -166,6 +166,6 @@ def side_scene(name, fw, fh):
 SIDE_MOVES = {   # name: (frame w, frame h) in v1 units (doubled at export)
     'drive_shot': (64, 72), 'bicycle_kick': (64, 72), 'diving_header': (64, 72), 'corkscrew_volley': (64, 72),
     'step_over': (64, 72), 'elastico': (64, 72), 'roulette': (64, 72), 'rainbow_flick': (64, 72), 'nutmeg': (72, 80),
-    'burst_cut': (64, 72), 'shoulder_charge': (72, 72), 'flying_block': (72, 72), 'interception': (64, 72),
+    'burst_cut': (64, 72), 'shoulder_charge': (72, 86), 'flying_block': (72, 72), 'interception': (64, 72),
     'clearing_header': (64, 80), 'keeper_fingertip': (64, 80), 'keeper_punch': (64, 72), 'keeper_smother': (72, 72),
 }
