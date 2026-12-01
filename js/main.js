@@ -93,6 +93,7 @@ function nav(active) {
   chip.append(crest(t, 22), el('span', {}, t.name), el('span', { class: 'pill' }, W.week >= W.fixtures.length ? `Season ${W.season} · complete` : `Season ${W.season} · Week ${W.week + 1}/${W.fixtures.length}`));
 }
 function show(screen, arg) {
+  exitMatchMode();
   if (view) { view.stop(); view = null; }
   nav(screen);
   const s = $('#screen'); s.innerHTML = '';
@@ -272,7 +273,8 @@ function screenTactics(s) {
     const pitch = el('div', { class: 'formation' });
     t.lineup.forEach((id, i) => {
       const p = t.players.find(x => x.id === id);
-      const d = el('div', { class: 'dot' + (sel === i ? ' sel' : ''), style: `left:${F[i][0] * 100}%;top:${(1 - F[i][1]) * 100}%`, onclick: () => { sel = sel === i ? null : i; draw(); } },
+      const land = matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
+      const d = el('div', { class: 'dot' + (sel === i ? ' sel' : ''), style: land ? `left:${(0.06 + F[i][1] * 0.88) * 100}%;top:${(0.08 + (1 - F[i][0]) * 0.84) * 100}%` : `left:${F[i][0] * 100}%;top:${(1 - F[i][1]) * 100}%`, onclick: () => { sel = sel === i ? null : i; draw(); } },
         el('div', { class: 'pos pos-' + ROLE_GROUP[roles[i]] }, roles[i]), el('div', {}, p.name.split(' ').slice(-1)[0]), gradeEl(rating({ ...p, role: roles[i] })));
       pitch.append(d);
     });
@@ -389,6 +391,26 @@ function newSeason() {
   save(); show('hub');
 }
 
+// ---------------------------------------------------------------- full-screen landscape match mode
+let fitHandler = null;
+function enterMatchMode(lm) {
+  document.body.classList.add('match-mode');
+  fitHandler = () => setTimeout(() => lm.fit(), 60);
+  window.addEventListener('resize', fitHandler); window.addEventListener('orientationchange', fitHandler);
+  lm.fit();
+}
+function exitMatchMode() {
+  document.body.classList.remove('match-mode');
+  if (fitHandler) { window.removeEventListener('resize', fitHandler); window.removeEventListener('orientationchange', fitHandler); fitHandler = null; }
+}
+async function goFullscreen() {
+  try {
+    const d = document.documentElement;
+    if (!document.fullscreenElement && d.requestFullscreen) await d.requestFullscreen({ navigationUI: 'hide' });
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape').catch(() => {});
+  } catch (e) { /* iOS Safari: use Add to Home Screen instead */ }
+}
+
 // apply a live-engine result to player records (sim.js does this itself for quick sims)
 function applyLive(res, home, away) {
   const byId = id => home.players.find(p => p.id === id) || away.players.find(p => p.id === id);
@@ -427,16 +449,19 @@ async function screenMatch(s, { watch }) {
   };
   const speedBtns = [1, 2, 4].map(k => el('button', { class: 'small' + (k === 1 ? ' on' : ''), onclick: e => {
     if (!view) return; view.speed = k; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }, `${k}x`));
-  const bar = el('div', { class: 'row', style: 'margin:8px 0' },
-    el('span', { class: 'dim' }, 'Speed'), ...speedBtns,
-    el('button', { class: 'small', onclick: e => { if (!view) return; view.showNames = !view.showNames; e.target.classList.toggle('on', view.showNames); } }, 'Names'),
-    el('button', { class: 'small', id: 'mutebtn', onclick: e => { if (!view) return; const mt = !view.audio.muted; view.audio.setMuted(mt); e.target.textContent = mt ? '🔇 Sound off' : '🔊 Sound on'; } }, (() => { try { return localStorage.getItem('soccerpros-muted') === '1' ? '🔇 Sound off' : '🔊 Sound on'; } catch (e) { return '🔊 Sound on'; } })()),
-    el('div', { class: 'spacer' }), el('button', { class: 'small', onclick: () => { if (view) { clearInterval(mgrTimer); const res = view.skip(); view = null; finish(res); } } }, 'Skip to result'));
+  const drawerBtn = el('button', { class: 'small', onclick: () => { mgrid.classList.toggle('open'); drawerBtn.classList.toggle('on', mgrid.classList.contains('open')); if (view) view.padR = mgrid.classList.contains('open') ? Math.round(mgrid.getBoundingClientRect().width * view.VW / view.cv.getBoundingClientRect().width) : 0; } }, '☰ Team');
+  const fsBtn = el('button', { class: 'small', onclick: () => goFullscreen() }, '⛶');
+  const bar = el('div', { class: 'row matchbar' },
+    drawerBtn, ...speedBtns,
+    el('button', { class: 'small', onclick: e => { if (!view) return; view.showNames = !view.showNames; e.target.classList.toggle('on', view.showNames); } }, 'Aa'),
+    el('button', { class: 'small', id: 'mutebtn', onclick: e => { if (!view) return; const mt = !view.audio.muted; view.audio.setMuted(mt); e.target.textContent = mt ? '🔇' : '🔊'; } }, (() => { try { return localStorage.getItem('soccerpros-muted') === '1' ? '🔇' : '🔊'; } catch (e) { return '🔊'; } })()),
+    fsBtn, el('button', { class: 'small', onclick: () => { if (view) { clearInterval(mgrTimer); const res = view.skip(); view = null; finish(res); } } }, '⏭'));
   const load = el('div', { class: 'dim' }, 'Dressing the players… 0%');
   const mySide = nf.home.id === W.myTeam ? 0 : 1;
   const mgr = el('div', { class: 'panel' });
   const mgrid = el('div', { class: 'grid2 matchgrid', style: 'display:none' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
-  s.append(cv, bar, mgrid);
+  const ticker = el('div', { class: 'ticker' });
+  s.append(cv, bar, mgrid, ticker);
   const SHOW = new Set(['tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
@@ -444,6 +469,7 @@ async function screenMatch(s, { watch }) {
       if (!e.text || !SHOW.has(e.type)) return;
       if (e.type === 'tackle' && Math.random() < 0.6) return;
       feed.prepend(el('div', { class: e.type === 'goal' ? 'goal' : e.move ? 'skill' : '' }, `${e.min}' `, e.text));
+      if (['goal', 'save', 'shot', 'yellow', 'red', 'sub', 'injury', 'penalty', 'tactic', 'post', 'bar', 'offside'].includes(e.type)) { ticker.textContent = `${e.min}'  ${e.text}`; ticker.classList.add('show'); clearTimeout(ticker._t); ticker._t = setTimeout(() => ticker.classList.remove('show'), 3800); }
       while (feed.children.length > 60) feed.lastChild.remove();
     },
     onDone: res => { view = null; clearInterval(mgrTimer); setTimeout(() => finish(res), 400); },
@@ -487,7 +513,8 @@ async function screenMatch(s, { watch }) {
   cv.style.display = 'none'; bar.style.display = 'none';
   const Wx = lm.E.weather;
   const cond = [Wx.night ? '🌙 Night, under the lights' : '☀️ Day', Wx.snow ? '❄️ Snow: the ball holds up' : Wx.rain ? '🌧 Rain: the ball will skid' : Wx.overcast ? '☁️ Overcast' : 'Clear skies'].join(' · ');
-  const kick = el('button', { class: 'primary', disabled: '', onclick: () => { pre.remove(); cv.style.display = ''; bar.style.display = ''; mgrid.style.display = ''; if (view === lm) lm.start(); } }, 'Kick off ▶');
+  const kick = el('button', { class: 'primary', disabled: '', onclick: () => { pre.remove(); cv.style.display = ''; bar.style.display = ''; mgrid.style.display = '';
+    enterMatchMode(lm); if (view === lm) lm.start(); } }, 'Kick off ▶');
   const side = t => {
     const ids = t.lineup.slice(0, 11), roles = formationRoles(t.formation);
     const box = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 28), ' ', t.name)),
@@ -680,6 +707,7 @@ function screenCup(s) {
 }
 
 function showResult(s, nf, res) {
+  exitMatchMode();
   if (view) { view.stop(); view = null; }
   s.innerHTML = '';
   nav('hub');

@@ -113,3 +113,60 @@ tr.top td:first-child { color: var(--accent2); } tr.bottom td:first-child { colo
 @media (max-width: 700px) { #nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; } #nav button { flex: 0 0 auto; } }
 
 .guide ul { margin: 4px 0 8px 18px; padding: 0; } .guide li { margin: 3px 0; font-size: 13px; }
+
+/* ================================================================ mobile landscape */
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#rotate { display: none; }
+@media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
+  body:not(.portrait-ok) #rotate { display: flex; position: fixed; inset: 0; z-index: 50; background: #0b0f14; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; text-align: center; font-size: 16px; }
+  #rotate .phone { font-size: 56px; animation: tilt 1.6s ease-in-out infinite; }
+}
+@keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+/* compact layout for phones held sideways */
+@media (orientation: landscape) and (max-height: 520px) {
+  body { font-size: 12px; }
+  #topbar { flex-wrap: nowrap; gap: 8px; padding: 4px 8px; }
+  .brand { font-size: 13px; letter-spacing: 1px; flex: 0 0 auto; }
+  #nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; flex: 1 1 auto; min-width: 0; }
+  #nav::-webkit-scrollbar { display: none; }
+  #nav button { flex: 0 0 auto; padding: 3px 8px; font-size: 12px; }
+  #clubchip { flex: 0 0 auto; font-size: 11px; gap: 4px; }
+  #clubchip .pill { padding: 1px 6px; }
+  #screen { padding: 8px; }
+  .panel { padding: 8px; margin-bottom: 8px; }
+  .panel h2 { font-size: 13px; margin-bottom: 6px; }
+  .grid2 { grid-template-columns: 1fr 1fr !important; gap: 8px; }
+  .grid3 { grid-template-columns: repeat(3, 1fr) !important; gap: 8px; }
+  .card { grid-template-columns: 170px 1fr !important; }
+  .portrait { width: 160px; height: 160px; }
+  button { padding: 4px 10px; }
+  th, td { padding: 3px 4px; font-size: 12px; }
+  .score { font-size: 22px; }
+  .xi { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+  .movegrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+/* full-screen match: the pitch is the screen, controls float on top */
+body.match-mode { overflow: hidden; padding: 0; background: #000; }
+body.match-mode #topbar { display: none; }
+body.match-mode #screen { padding: 0; max-width: none; }
+body.match-mode #matchcanvas { position: fixed; left: 0; top: 0; border: 0; border-radius: 0; max-width: none; margin: 0; z-index: 1; }
+body.match-mode .matchbar { position: fixed; top: max(6px, env(safe-area-inset-top)); right: max(6px, env(safe-area-inset-right)); z-index: 7; gap: 4px; margin: 0; flex-wrap: nowrap; }
+body.match-mode .matchbar button { background: rgba(11,15,20,0.72); border-color: rgba(255,255,255,0.18); padding: 4px 8px; font-size: 12px; min-height: 30px; }
+body.match-mode .matchbar button.on { border-color: var(--accent); color: var(--accent); }
+body.match-mode .matchgrid { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 56vw); z-index: 6; display: block !important; overflow-y: auto;
+  background: rgba(11,15,20,0.94); border-left: 2px solid var(--line); padding: max(44px, calc(env(safe-area-inset-top) + 40px)) 8px 8px; transform: translateX(105%); transition: transform 0.22s ease; }
+body.match-mode .matchgrid.open { transform: none; }
+body.match-mode .matchgrid .panel { background: transparent; border: 0; padding: 4px; }
+body.match-mode .feed { height: 160px; }
+.ticker { display: none; }
+body.match-mode .ticker { display: block; position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translate(-50%, 20px); z-index: 4; max-width: 60vw;
+  background: rgba(11,15,20,0.8); border: 1px solid rgba(255,255,255,0.15); padding: 4px 10px; border-radius: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; }
+body.match-mode .ticker.show { opacity: 1; transform: translate(-50%, 0); }
+
+a { color: var(--text); text-decoration: none; } a:hover { color: var(--accent); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .formation { max-width: none; aspect-ratio: 1.55; background: repeating-linear-gradient(90deg, #2f8a3a 0 10%, #2a7d34 10% 20%); }
+}

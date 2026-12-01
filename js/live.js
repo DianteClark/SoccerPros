@@ -253,8 +253,7 @@ export class LiveMatch {
     this.crests = crests || [];
     this.audio = new MatchAudio();
     // phones get a closer camera (fewer metres on screen, bigger players)
-    const narrow = typeof window !== 'undefined' && window.innerWidth < 700;
-    this.VW = narrow ? 560 : VW; this.VH = narrow ? 420 : VH;
+    this.VW = VW; this.VH = VH;
     this.cv = canvas; canvas.width = this.VW; canvas.height = this.VH;
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.home = home; this.away = away;
@@ -373,6 +372,19 @@ export class LiveMatch {
     }
     // warm kicks in the background
     for (const cast of all.slice(0, 22)) for (const d of ['E', 'W', 'SE', 'NE', 'SW', 'NW']) for (let f = 0; f < A.kick.frames; f++) this.req(A.kick, d, f, cast);
+  }
+
+  // size the canvas to the screen: whole device pixels per game pixel (crisp), ~380-440 game px tall
+  fit(cssW = window.innerWidth, cssH = window.innerHeight) {
+    const dpr = window.devicePixelRatio || 1;
+    const z = Math.max(1, Math.round(cssH * dpr / 410));
+    const VW = Math.max(480, Math.floor(cssW * dpr / z)), VH = Math.max(300, Math.floor(cssH * dpr / z));
+    this.VW = Math.min(VW, 1400); this.VH = Math.min(VH, 700);
+    const c = this.cv; c.width = this.VW; c.height = this.VH;
+    c.style.width = (this.VW * z / dpr) + 'px'; c.style.height = (this.VH * z / dpr) + 'px';
+    this.g = c.getContext('2d'); this.g.imageSmoothingEnabled = false;
+    this.drops = null; this.flakes = null;
+    if (!this.running) this.draw && this.pitch && this.A && this.draw();
   }
 
   lookOf(pl) {
@@ -916,7 +928,7 @@ export class LiveMatch {
 
   drawScene() {
     const g = this.g, E = this.E, b = E.ball;
-    const ox = Math.round(Math.max(0, Math.min(this.pitch.width - this.VW, sx(this.cam.x) - this.VW / 2)));
+    const ox = Math.round(Math.max(0, Math.min(this.pitch.width - this.VW, sx(this.cam.x) - (this.VW - (this.padR || 0)) / 2)));
     const oy = Math.round(Math.max(0, Math.min(this.pitch.height - this.VH, sy(this.cam.y) - this.VH / 2)));
     g.drawImage(this.pitch, -ox, -oy);
     const cf = this.excite > 0 ? (Math.floor(this.t * 8) & 1) : Math.floor(this.t * 1.3 + 0.5) % 7 === 0 ? 1 : 0;
@@ -1029,7 +1041,7 @@ export class LiveMatch {
       g.strokeRect(X0 + 0.5, Y0 + RH * (WID / 2 - 20.16) / WID, RW * 16.5 / LEN, RH * 40.32 / WID);
       g.strokeRect(X0 + RW - RW * 16.5 / LEN - 0.5, Y0 + RH * (WID / 2 - 20.16) / WID, RW * 16.5 / LEN, RH * 40.32 / WID);
       // camera window
-      const ox = Math.max(0, Math.min(this.pitch.width - this.VW, sx(this.cam.x) - this.VW / 2)), oy = Math.max(0, Math.min(this.pitch.height - this.VH, sy(this.cam.y) - this.VH / 2));
+      const ox = Math.max(0, Math.min(this.pitch.width - this.VW, sx(this.cam.x) - (this.VW - (this.padR || 0)) / 2)), oy = Math.max(0, Math.min(this.pitch.height - this.VH, sy(this.cam.y) - this.VH / 2));
       g.strokeStyle = 'rgba(255,255,255,0.55)';
       g.strokeRect(X0 + ((ox - M) / PX) * RW / LEN, Y0 + ((oy - M) / PY) * RH / WID, (this.VW / PX) * RW / LEN, (this.VH / PY) * RH / WID);
       for (const pl of E.players) {
