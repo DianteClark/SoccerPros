@@ -58,3 +58,37 @@ Shared files: `slots.json` (the same slot table as NES2), `ball.png` (5x5, 2 rol
 * `run_8dir.gif`, `tackle_8dir.gif`, `crossover_8dir.gif`, `powershot_8dir.gif`: all 8 directions at 3x. The engine's part is simulated: shadow, root motion, and the ball after contact.
 * `moves_showcase.gif`: two contrasting kits doing every move facing SE, at 4x.
 * `preview_ingame.png`: an 858x396 view drawn at 2x.
+
+## Batch A: core locomotion and reactions
+| move | frames | type | notes |
+|---|---|---|---|
+| idle | 8 | loop | athletic stance, breathing plus weight shift |
+| walk | 10 | distance loop | `stride_m` 1.06 |
+| jog | 10 | distance loop | `stride_m` 2.13 |
+| sprint | 10 | distance loop | `stride_m` 3.5, lean 24°, speed lines in `fx.png` (for speed dashes) |
+| backpedal | 10 | distance loop | travels backwards; `stride_m` from \|travel\| |
+| jockey_R / jockey_L | 8 | distance loop | sideways shuffle (`travel_axis` y); row = direction to the ball |
+| turn_R / turn_L | 8 | one-shot | 90° cut with planted feet fixed to the ground; `end_turn` ±2; `root_local_m` |
+| first_touch | 10 | one-shot | ball arrives from ahead; inside-foot cushion on f5 (`contact`); control on f7 |
+| crossed_stumble | 12 | one-shot | defender commits the wrong way (f2), slips (f5), flails, recovers hunched; `stun_until` 11; dust |
+| stunned | 4 | loop | dazed sway with circling stars (`fx_over.png`, drawn **over** the body) |
+| fall | 10 | one-shot | forward trip, face-down impact (f4) with dust; ends lying down; turned 35° on N/S rows |
+| get_up | 10 | one-shot | from fall's last frame back to standing; turned 35° on N/S rows |
+| beaten_spin | 12 | one-shot | defender spun 180°; `end_turn` 4; `stun_until` 9 |
+
+## Authoring tools (added in Batch A)
+* `tools/keys.py` provides:
+  * `pose()`: base pose.
+  * `interpolate()`: in-betweens from key poses, with easing (linear, in, out, inout, snap, hold).
+  * `gait()`: distance-driven cycles where planted feet move exactly the body travel, so feet never slide.
+  * `mirror()`: left/right mirror of a pose.
+* `tools/author_a.py` writes the Batch A `moves/*.json`. Move JSON can also contain:
+  * `root_local_px`: 2D root motion per frame.
+  * `mirror_rows`: rows that use the mirrored pose, so the ball stays on the camera side.
+  * `holds`: intentional still frames.
+  * `cheat`: the 35° N/S body turn.
+  * `travel_axis`: the axis a distance cycle moves along.
+  * `atlas`: extra fields copied into the atlas (`end_turn`, `note`, ...).
+* Pose keys added: `yaw` (body turn during a move), `stars` (fx_over), `speed` (speed lines).
+* **Ball depth (owner's rule):** the ball is drawn at its true depth, with a 1 px dark outline. The QA `ball_hidden` check fails any move where the ball is fully hidden for 2 or more frames in a row. `crossover` and `powershot` still use the old `ball_on_top` cheat until they are reworked in Batches B and C.
+* Build: `python3 tools/author_a.py && python3 tools/build3.py && python3 tools/qa3.py && python3 tools/previews3.py batchA`
