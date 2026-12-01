@@ -21,6 +21,18 @@ import body3
 from body3 import HEAD_R, TILT, S
 
 W, H, CX, CY = 40, 48, 20, 20
+_HEADFN = None
+
+
+def configure(w, h, cx, cy, scale, tilt, head_fn):
+    """switch the hair renderer to another canvas/scale (portraits). head_fn(cam) -> (mask HxW, depth HxW)"""
+    global W, H, CX, CY, S, TILT, _HEADFN
+    W, H, CX, CY, S, TILT, _HEADFN = w, h, cx, cy, scale, tilt, head_fn
+    _head_mask.clear()
+
+
+def _cam(d):
+    return Cam(d) if isinstance(d, str) else d
 HR = np.array(HEAD_R)            # (right, up, forward)
 
 
@@ -274,6 +286,9 @@ _head_mask = {}
 
 def head_mask(d):
     if d not in _head_mask:
+        if _HEADFN is not None:
+            _head_mask[d] = _HEADFN(_cam(d))
+            return _head_mask[d]
         hc, ht = body3.head_sprite(Cam(d))
         m = np.zeros((H, W), bool)
         m[:40, :40] = hc != '.'
@@ -326,6 +341,8 @@ def _texture(style, q, lam, x, y):
     az = math.atan2(b, a)
     el = math.asin(max(-1, min(1, c)))
     tex = style['tex']
+    k_ = max(1, int(round(S / 2)))
+    x, y = x // k_, y // k_
     base = r3.tone_for(lam, 0.1)
     down = {'hi': 'mid', 'mid': 'shade', 'shade': 'shade', 'deep': 'deep'}
     if tex == 'buzz':
@@ -375,7 +392,7 @@ def render_hair(style, d):
     front, back = Layer(W, H), Layer(W, H)
     if style.get('none'):
         return front, back
-    cam = Cam(d)
+    cam = _cam(d)
     R, U, F = body3.head_axes(cam)
     A = np.array([R, U, F])
     hmask, ht = head_mask(d)
@@ -486,7 +503,7 @@ def _outline(lay, hmask=None, base='C'):
 # ---------------------------------------------------------------- accessories
 def _band(d, c_mid, width, vol, slot='X', tilt_front=0.12, knot=False):
     lay = Layer(W, H)
-    cam = Cam(d)
+    cam = _cam(d)
     R, U, F = body3.head_axes(cam)
     A = np.array([R, U, F])
     hmask, ht = head_mask(d)
@@ -528,7 +545,7 @@ def render_headband(d):
 def render_hairband(d):
     """Thin alice band over the top of the head (slot X)."""
     lay = Layer(W, H)
-    cam = Cam(d)
+    cam = _cam(d)
     hmask, ht = head_mask(d)
     (t1, q1, n1), (t2, q2, n2) = _shell_cast(dict(vol=1.16, hl=(0, 0, 0)), cam)[0]
     for y in range(H):
@@ -546,7 +563,7 @@ def render_hairband(d):
 def render_cap(d):
     """Keeper / sun cap: crown + peak (slot X)."""
     lay = Layer(W, H)
-    cam = Cam(d)
+    cam = _cam(d)
     R, U, F = body3.head_axes(cam)
     A = np.array([R, U, F])
     prims = [Prim(U * 0.45, A, HR * np.array([1.12, 0.95, 1.12]), 'X', 1),
@@ -570,7 +587,7 @@ def render_cap(d):
 def render_beanie(d):
     """Winter beanie with a turn-up and bobble (slot X)."""
     lay = Layer(W, H)
-    cam = Cam(d)
+    cam = _cam(d)
     R, U, F = body3.head_axes(cam)
     A = np.array([R, U, F])
     prims = [Prim(U * 0.35, A, HR * np.array([1.14, 1.05, 1.14]), 'X', 1),

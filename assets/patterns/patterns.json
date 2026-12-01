@@ -1,0 +1,160 @@
+{
+ "note": "u across torso 0..1 (viewer-left->right), v waist->collar 0..1, back = UV B==160. expr true -> paint with the trim colour in the same tone (hi/mid/shade/deep). JS: new Function(\"u\",\"v\",\"back\",\"return \"+expr)",
+ "patterns": [
+  {
+   "name": "plain",
+   "expr": "false",
+   "desc": "single colour"
+  },
+  {
+   "name": "stripes",
+   "expr": "Math.floor(u*6)%2===1",
+   "desc": "3 vertical trim stripes"
+  },
+  {
+   "name": "hoops",
+   "expr": "Math.floor(v*5)%2===1",
+   "desc": "horizontal hoops"
+  },
+  {
+   "name": "halves",
+   "expr": "u>0.5",
+   "desc": "left/right halves"
+  },
+  {
+   "name": "sash",
+   "expr": "Math.abs(u-v)<0.17",
+   "desc": "diagonal sash"
+  },
+  {
+   "name": "pinstripes",
+   "expr": "Math.floor(u*10)%3===0",
+   "desc": "thin vertical pinstripes"
+  },
+  {
+   "name": "center_stripe",
+   "expr": "Math.abs(u-0.5)<0.12",
+   "desc": "one central vertical stripe"
+  },
+  {
+   "name": "chevron",
+   "expr": "Math.abs(v-0.62+Math.abs(u-0.5)*0.6)<0.09",
+   "desc": "V chevron across the chest"
+  },
+  {
+   "name": "quarters",
+   "expr": "(u>0.5)!==(v>0.5)",
+   "desc": "quartered"
+  },
+  {
+   "name": "shoulders",
+   "expr": "v>0.78",
+   "desc": "contrast shoulders/yoke"
+  },
+  {
+   "name": "wide_stripes",
+   "expr": "Math.floor(u*4)%2===1",
+   "desc": "2 broad vertical stripes"
+  },
+  {
+   "name": "thin_hoops",
+   "expr": "Math.floor(v*9)%2===1",
+   "desc": "many thin hoops"
+  },
+  {
+   "name": "chest_band",
+   "expr": "v>0.5&&v<0.68",
+   "desc": "single horizontal band across the chest"
+  },
+  {
+   "name": "tri_band",
+   "expr": "v>0.36&&v<0.64",
+   "desc": "wide middle band (tricolour)"
+  },
+  {
+   "name": "twin_stripes",
+   "expr": "Math.abs(u-0.38)<0.06||Math.abs(u-0.62)<0.06",
+   "desc": "two thin central stripes"
+  },
+  {
+   "name": "side_panels",
+   "expr": "u<0.18||u>0.82",
+   "desc": "contrast side panels"
+  },
+  {
+   "name": "yoke_v",
+   "expr": "v>0.86-Math.abs(u-0.5)*0.7",
+   "desc": "V-shaped yoke"
+  },
+  {
+   "name": "arrow",
+   "expr": "Math.abs(v-0.38-Math.abs(u-0.5)*0.6)<0.09",
+   "desc": "inverted chevron (arrow up)"
+  },
+  {
+   "name": "diagonal_stripes",
+   "expr": "Math.floor((u+v)*5)%2===1",
+   "desc": "diagonal stripes"
+  },
+  {
+   "name": "checkers",
+   "expr": "(Math.floor(u*4)+Math.floor(v*5))%2===1",
+   "desc": "checkerboard"
+  },
+  {
+   "name": "harlequin",
+   "expr": "(Math.floor((u+v)*3)+Math.floor((u-v+1)*3))%2===1",
+   "desc": "harlequin diamonds"
+  },
+  {
+   "name": "cross",
+   "expr": "Math.abs(u-0.42)<0.09||Math.abs(v-0.6)<0.08",
+   "desc": "Nordic cross"
+  },
+  {
+   "name": "sash_reverse",
+   "expr": "Math.abs(u-(1-v))<0.17",
+   "desc": "diagonal sash, other way"
+  },
+  {
+   "name": "fade",
+   "expr": "((Math.floor(u*40)+Math.floor(v*40))%2===0&&v<0.42)||v<0.24",
+   "desc": "trim fades up from the waist (dithered)"
+  },
+  {
+   "name": "pinstripe_hoops",
+   "expr": "Math.floor(v*14)%3===0",
+   "desc": "thin pin hoops"
+  },
+  {
+   "name": "half_hoops",
+   "expr": "v<0.5&&Math.floor(v*8)%2===1",
+   "desc": "hoops on the lower half only"
+  },
+  {
+   "name": "left_stripe",
+   "expr": "Math.abs(u-0.3)<0.08",
+   "desc": "one off-centre stripe"
+  },
+  {
+   "name": "collar_band",
+   "expr": "v>0.9",
+   "desc": "thick collar band"
+  },
+  {
+   "name": "waist_band",
+   "expr": "v<0.14",
+   "desc": "contrast waist"
+  },
+  {
+   "name": "diamond",
+   "expr": "Math.abs(u-0.5)*1.2+Math.abs(v-0.55)<0.3",
+   "desc": "one big chest diamond"
+  },
+  {
+   "name": "back_panel",
+   "expr": "back&&Math.abs(u-0.5)<0.3&&v>0.3",
+   "desc": "contrast number panel on the back"
+  }
+ ]
+}

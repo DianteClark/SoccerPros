@@ -74,30 +74,14 @@ def clean_actor(lay):
 
 
 # ---------------------------------------------------------------- appearance + patterns (previews)
-PATTERNS = ['plain', 'stripes', 'hoops', 'halves', 'sash', 'pinstripes', 'center_stripe', 'chevron', 'quarters', 'shoulders']
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'patterns'))
+import patterns as _PAT
+PATTERNS = _PAT.PATTERNS
 
 
-def pattern_is_trim(p, u, v):
-    """u in 0..1 across the torso, v in 0..1 waist->collar."""
-    if p == 'stripes':
-        return int(u * 6) % 2 == 1
-    if p == 'hoops':
-        return int(v * 5) % 2 == 1
-    if p == 'halves':
-        return u > 0.5
-    if p == 'sash':
-        return abs((u - v) * 1.0) < 0.17
-    if p == 'pinstripes':
-        return int(u * 10) % 3 == 0
-    if p == 'center_stripe':
-        return abs(u - 0.5) < 0.12
-    if p == 'chevron':
-        return abs(v - 0.62 + abs(u - 0.5) * 0.6) < 0.09
-    if p == 'quarters':
-        return (u > 0.5) != (v > 0.5)
-    if p == 'shoulders':
-        return v > 0.78
-    return False
+def pattern_is_trim(p, u, v, back=False):
+    """u in 0..1 across the torso, v in 0..1 waist->collar (see assets/patterns/patterns.json)."""
+    return _PAT.is_trim(p, u, v, back)
 
 
 KIT_COLOURS = [(220, 30, 40), (30, 90, 200), (250, 250, 250), (20, 20, 24), (250, 200, 20), (20, 140, 60),
