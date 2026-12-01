@@ -55,6 +55,12 @@ export function nesLook(player, team, opts = {}) {
     jersey = alt.find(c => dist(c, kc(kit.jersey)) > 220 && dist(c, kc(kit.trim)) > 160) || alt[4]; jersey2 = shade(jersey); shorts = [30, 30, 34]; socks = jersey;
   }
   const skin = SKIN[L.skin ?? 2] || SKIN[2], hair = HAIR_COL[L.hairCol ?? 0] || HAIR_COL[0];
+  // a shirt that reads as bare skin loses the team: swap it with the trim (or deepen it)
+  if (!keeper) {
+    const d1 = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    const skinny = c => SKIN.some(s => d1(s, c) < 110);
+    if (skinny(jersey)) { if (!skinny(jersey2)) [jersey, jersey2] = [jersey2, jersey]; else jersey = jersey.map(v => Math.round(v * 0.55)); }
+  }
   const look = {
     hairShape: opts.hairShape || HAIR_SHAPES[(L.hair ?? 0) % HAIR_SHAPES.length],
     headband: L.headband >= 0 ? kc(L.headband) : null,

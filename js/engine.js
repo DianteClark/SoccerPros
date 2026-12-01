@@ -595,7 +595,7 @@ export class Engine {
   // the viewer calls this when a cut-in finishes (or is skipped): run the action it announced
   clearHighlight() {
     const h = this.highlight; this.highlight = null;
-    if (h && h.pending) { h.player.cd = 0.6; h.pending(); }
+    if (h && h.pending) { h.player.cd = 0.6; this.afterCut = true; h.pending(); this.afterCut = false; }
   }
   queueHighlight(kind, pl, move, other = null) {
     this.highlight = { kind, player: pl, move, other };
@@ -1055,7 +1055,8 @@ export class Engine {
     const P = this.players;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
       const a = P[i], c = P[j], dx = c.x - a.x, dy = c.y - a.y, d = hyp(dx, dy);
-      const min = a.side === c.side ? 1.5 : 1.0;             // team-mates give each other room; opponents can get tight
+      // team-mates give each other room; opponents can get tight, but side by side (on screen) they keep a body's width
+      const min = a.side === c.side ? 1.5 : 1.0 + 0.2 * Math.abs(dx) / (d || 1);
       if (d < min && d > 1e-4) {
         const push = (min - d) / 2, nx = dx / d, ny = dy / d;
         a.x -= nx * push; a.y -= ny * push; c.x += nx * push; c.y += ny * push;
@@ -1209,6 +1210,8 @@ export class Engine {
       if (skill) {                                    // the carrier explodes past: away from the beaten man, towards goal
         const dd = this.dirOf(o.side), lat = Math.sign(o.y - pl.y) || 1;
         o.vx = dd * 4.2; o.vy = lat * 2.2; o.boost = { k: 1.3, t: 0.9 };
+        // after a close-up the scene showed him already through: put him a stride past the dazed defender
+        if (this.afterCut) { o.x = clamp(pl.x + dd * 1.4, 1, LEN - 1); o.y = clamp(pl.y + lat * 0.7, 1, WID - 1); b.x = o.x + dd * 0.5; b.y = o.y; }
       }
       if (o.gauntlet && this.clock < o.gauntlet.until) { o.gauntlet.beaten++; this.log('beaten', o.side, o, o.gauntlet.beaten >= 2 ? `${o.p.name} beats ${o.gauntlet.beaten} in a row!` : `${pl.p.name} is left for dead!`, { victim: pl.p.id, count: o.gauntlet.beaten }); }
       else if (skill) this.log('beaten', o.side, o, `${pl.p.name}'s ankles are gone!`, { victim: pl.p.id, count: 1 });
