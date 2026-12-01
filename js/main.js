@@ -87,7 +87,7 @@ function hexagon(p, size = 240) {
 }
 
 // ---------------------------------------------------------------- navigation
-const SCREENS = { hub: 'Club', kit: 'Kit', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers', moves: 'Moves', exhibition: 'Friendly', campaign: 'Academy', clubs: 'My clubs' };
+const SCREENS = { hub: 'Club', kit: 'Kit', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers', moves: 'Moves', exhibition: 'Friendly', campaign: 'Academy', clubs: 'Clubs' };
 const ICONS = ['club', 'squad', 'tactics', 'league', 'cup', 'fixtures', 'training', 'transfers', 'kit', 'moves', 'play', 'settings', 'back', 'sound_on', 'sound_off', 'speed', 'drawer', 'fullscreen', 'skip'];
 const SCREEN_ICON = { hub: 'club', kit: 'kit', squad: 'squad', tactics: 'tactics', league: 'league', cup: 'cup', fixtures: 'fixtures', training: 'training', transfers: 'transfers', moves: 'moves', exhibition: 'play', campaign: 'training', clubs: 'squad' };
 const icon = (name, cls = '') => el('i', { class: 'ico ' + cls, style: `--ix:${ICONS.indexOf(name)}` });
@@ -109,7 +109,7 @@ function nav(active) {
   if (W && W.myTeam == null) {
     // no career yet: a short rail for the other modes
     document.body.classList.remove('no-rail'); $('#clubchip').innerHTML = '';
-    for (const [k, label, ic] of [['start', 'Home', 'club'], ['campaign', 'Academy', 'training'], ['clubs', 'My clubs', 'squad'], ['exhibition', 'Friendly', 'play']])
+    for (const [k, label, ic] of [["start", "Home", "club"], ["campaign", "Academy", "training"], ["clubs", "Clubs", "squad"], ["exhibition", "Friendly", "play"]])
       n.append(el('button', { class: 'railbtn' + (k === active ? ' active' : ''), onclick: () => show(k) }, icon(ic), el('span', {}, label)));
     return;
   }
@@ -149,6 +149,7 @@ function screenStart(s) {
       el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { class: 'primary', onclick: () => { W.myTeam = t.id; newBoard(W); save(); show('hub'); } }, 'Manage'))));
   }
   s.append(grid);
+  s.append(el('div', { class: 'credits' }, 'Font: BoldPixels by YukiPixels (', el('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank' }, 'CC BY-SA 4.0'), ') · Sprites built on the NES Soccer asset pack'));
 }
 
 // last five league results for a club, newest last: W / D / L chips

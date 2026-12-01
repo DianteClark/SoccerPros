@@ -292,3 +292,74 @@ button.pending { border-color: var(--accent2) !important; color: var(--accent2);
 .fitbar { width: 100%; height: 4px; background: #2a3346; } .fitbar i { display: block; height: 100%; }
 .inj { color: #ff6b6b; font-size: 11px; }
 .modecard { border-color: var(--accent2) !important; }
+
+/* ====================================================================== NES theme (Former Dawn-style: NES palette, chunky windows, modern motion)
+   Font: BoldPixels by YukiPixels (CC BY-SA 4.0) — crisp at 16px / 32px (1 font pixel = 1/16 em). */
+@font-face { font-family: 'BoldPixels'; src: url('../assets/fonts/boldpixels.woff2') format('woff2'), url('../assets/fonts/boldpixels.woff') format('woff'); font-display: swap; }
+:root {
+  /* NES master-palette picks */
+  --nes-black: #000000; --nes-navy: #0000bc; --nes-blue: #0058f8; --nes-sky: #3cbcfc; --nes-white: #fcfcfc; --nes-grey: #bcbcbc; --nes-dgrey: #7c7c7c;
+  --nes-red: #e40058; --nes-gold: #f8b800; --nes-green: #58d854; --nes-dgreen: #00a800; --nes-purple: #6844fc;
+  --bg: #000000; --panel: #000000; --panel2: #0a0a2a; --line: var(--nes-white); --text: var(--nes-white); --dim: var(--nes-grey);
+  --accent: var(--nes-green); --accent2: var(--nes-gold); --bad: var(--nes-red); --good: var(--nes-green);
+}
+html, body, button, select, input, table { font-family: 'BoldPixels', ui-monospace, monospace; font-size: 16px; line-height: 1.25; -webkit-font-smoothing: none; font-smooth: never; }
+body { background-color: #000; letter-spacing: 0; }
+h1, h2, h3 { font-family: 'BoldPixels', monospace; font-size: 16px; font-weight: normal; letter-spacing: 1px; text-transform: uppercase; color: var(--nes-gold); }
+b, strong, th { font-weight: normal; color: var(--nes-white); }
+.dim { color: var(--nes-grey) !important; }
+
+/* windows: black fill, white 4px frame with a black keyline and a hard drop shadow (no rounding, no blur) */
+.panel, .panel .panel {
+  border: 4px solid var(--nes-white) !important; border-image: none !important; border-radius: 0 !important; background: #000 !important;
+  box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px var(--nes-blue), 4px 4px 0 0 #000; padding: 10px 12px !important;
+}
+.panel .panel { border-width: 2px !important; box-shadow: inset 0 0 0 2px var(--nes-navy); }
+
+/* buttons: chunky, square, cursor arrow when focused/hovered (blinking like an NES menu) */
+button {
+  border: 2px solid var(--nes-white) !important; border-image: none !important; border-radius: 0 !important; background: #000 !important; color: var(--nes-white) !important;
+  box-shadow: 2px 2px 0 0 var(--nes-dgrey); padding: 4px 10px !important; position: relative; text-transform: uppercase; transition: transform .06s, box-shadow .06s;
+}
+button:hover, button:focus-visible { background: var(--nes-navy) !important; outline: none; }
+button:active { transform: translate(2px, 2px); box-shadow: 0 0 0 0 #000; }
+button.on { background: var(--nes-blue) !important; outline: none !important; }
+button.primary, button.gold { background: var(--nes-gold) !important; color: #000 !important; border-color: #000 !important; box-shadow: inset 0 0 0 2px var(--nes-white), 3px 3px 0 0 #a85000; }
+button.primary:hover, button.gold:hover { background: #fcd878 !important; }
+button.gold.big, button.big { font-size: 16px; padding: 8px 16px !important; }
+button:not(.railbtn):hover::before, button:not(.railbtn):focus-visible::before {
+  content: '▶'; position: absolute; left: -16px; top: 50%; transform: translateY(-50%); color: var(--nes-gold); animation: nescursor 0.5s steps(1) infinite; font-size: 16px;
+}
+@keyframes nescursor { 50% { opacity: 0; } }
+select, input, .rename { border: 2px solid var(--nes-white) !important; border-radius: 0 !important; background: #000 !important; color: var(--nes-white) !important; padding: 3px 6px; }
+
+/* side rail: NES item-menu column */
+#rail { background: #000; border-right: 4px solid var(--nes-white); box-shadow: inset -4px 0 0 0 var(--nes-blue); }
+.railbtn { text-transform: uppercase; color: var(--nes-grey) !important; box-shadow: none !important; }
+.railbtn.active { color: var(--nes-gold) !important; background: var(--nes-navy) !important; }
+.railbtn.active::after { content: '▶'; position: absolute; left: 2px; top: 6px; color: var(--nes-gold); animation: nescursor 0.5s steps(1) infinite; }
+.railbtn span { font-size: 16px; }
+
+/* tables, bars, badges, pills: square and palette-true */
+td, th { border-color: var(--nes-dgrey) !important; }
+.bar, .fitbar { border-radius: 0 !important; background: #222 !important; border: 1px solid var(--nes-dgrey); }
+.pill, .badge, .abchip, .grade { border-radius: 0 !important; }
+.pcard { background: #000 !important; border: 2px solid var(--nes-white) !important; box-shadow: 2px 2px 0 0 var(--nes-dgrey); }
+.pcard.hero { border-color: var(--nes-gold) !important; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--nes-gold); }
+.stg { border-radius: 0; background: #000; border-color: var(--nes-dgrey); }
+.stg.now { border-color: var(--nes-gold); color: var(--nes-gold); }
+.stg.won { background: var(--nes-dgreen); } .stg.lost { background: #a80020; }
+#topbar { background: #000 !important; border-bottom: 4px solid var(--nes-white); box-shadow: 0 4px 0 0 var(--nes-blue); }
+.score, .vs, .starevs, .campverdict, .staretitle { font-family: 'BoldPixels', monospace; font-size: 32px; letter-spacing: 2px; }
+
+/* modern motion, NES manners: a stepped wipe between screens instead of a soft fade */
+#screen.enter > * { animation: neswipe .28s steps(7) backwards !important; }
+@keyframes neswipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+body.match-mode #screen > * { animation: none !important; }
+.credits { color: var(--nes-dgrey); font-size: 16px; text-align: center; margin: 8px 0 16px; }
+.credits a { color: var(--nes-sky); }
+/* rail wide enough for 16px pixel labels (mixed case reads narrower than all-caps) */
+#app { padding-left: 96px !important; } #rail { width: 96px !important; }
+.railbtn { text-transform: none !important; } .railbtn span { white-space: nowrap; }
+@media (max-height: 500px) { #app { padding-left: 92px !important; } #rail { width: 92px !important; } }
+.fchip { border-radius: 0 !important; border: 1px solid #7c7c7c; } .fchip.fW { background: #00a800; } .fchip.fL { background: #a80020; } .fchip.fD { background: #7c7c7c; }
