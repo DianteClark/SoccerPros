@@ -438,6 +438,8 @@ export class LiveMatch {
         this.officialAct(ar, 'linesman_flag_up');
       }
       if (e.type === 'goal') { this.banner = { text: 'GOAL!', sub: e.text.replace(/^GOAL! /, ''), t: 0, dur: 2.6, big: true }; this.excite = 4; }
+      if ((e.type === 'halftime' || e.type === 'fulltime') && !this.E.so) this.statCard = { t: 0, dur: e.type === 'halftime' ? 4 : 5, title: e.type === 'halftime' ? 'HALF-TIME' : 'FULL-TIME' };
+      if (['halftime', 'fulltime', 'kickoff'].includes(e.type) && this.statCard && e.type !== 'kickoff') { /* card shows instead of banner */ }
       else if (['halftime', 'fulltime', 'kickoff'].includes(e.type)) {
         const W = this.E.weather, cond = e.type === 'kickoff' ? [W.night ? 'Under the lights' : null, W.rain ? 'Rain' : W.overcast ? 'Overcast' : null].filter(Boolean).join(' · ') : '';
         this.banner = { text: e.text + (cond ? '  ·  ' + cond : ''), t: 0, dur: 2.6 };
@@ -451,6 +453,7 @@ export class LiveMatch {
     this.t += dt;
     const E = this.E;
     if (this.banner) { this.banner.t += dt; if (this.banner.t > this.banner.dur) this.banner = null; }
+    if (this.statCard) { this.statCard.t += dt; if (this.statCard.t > this.statCard.dur) this.statCard = null; }
     this.excite = Math.max(0, this.excite - dt);
     if (this.cut) { this.updateCut(dt); return; }
     if (this.replay) {
@@ -824,6 +827,13 @@ export class LiveMatch {
       if (it.pl) {
         const L = this.lookOf(it.pl);
         this.drawActor(g, L, it.pl.x, it.pl.y, ox, oy);
+        if (this.showNames && !this.replay) {
+          const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) + 6;
+          const nm = `${it.pl.p.num} ${it.pl.p.name.split(' ').slice(-1)[0]}`;
+          g.font = '9px ui-monospace, monospace'; g.textAlign = 'center'; g.textBaseline = 'top';
+          g.fillStyle = '#000a'; g.fillText(nm, X + 1, Y + 1); g.fillStyle = it.pl.side === this.E.human ? '#fff' : '#cfd6e0'; g.fillText(nm, X, Y);
+          g.textAlign = 'left';
+        }
         if (it.pl === carrier && !this.cut) {
           const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) - 54;
           g.fillStyle = '#111'; g.fillRect(X - 4, Y - 1, 9, 5);
@@ -879,6 +889,14 @@ export class LiveMatch {
       g.fillStyle = '#9fb0c4'; g.fillText(String(c.p.num).padStart(2, ' '), 22, this.VH - 24);
       g.fillStyle = '#fff'; g.fillText(c.p.name, 44, this.VH - 24);
     }
+    // possession bar under the score bug
+    if (!E.so) {
+      const tp = E.stats.poss[0] + E.stats.poss[1] || 1, ph = E.stats.poss[0] / tp;
+      g.fillStyle = '#0b0f14cc'; g.fillRect(12, 44, 236, 6);
+      g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[0].kit.jersey]); g.fillRect(13, 45, Math.round(234 * ph), 4);
+      g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[1].kit.jersey]); g.fillRect(13 + Math.round(234 * ph), 45, 234 - Math.round(234 * ph), 4);
+    }
+    if (this.statCard) this.drawStatCard(g);
     // radar
     {
       const RW = this.VW < 700 ? 96 : 132, RH = Math.round(RW * WID / LEN), X0 = this.VW - RW - 12, Y0 = this.VH - RH - 12;
@@ -918,6 +936,30 @@ export class LiveMatch {
       }
       g.restore();
     }
+  }
+
+  drawStatCard(g) {
+    const E = this.E, C = this.statCard, k = Math.min(1, C.t / 0.25) * Math.min(1, (C.dur - C.t) / 0.3);
+    const W = Math.min(420, this.VW - 40), H = 200, x = (this.VW - W) / 2, y = (this.VH - H) / 2;
+    g.save(); g.globalAlpha = Math.max(0, k);
+    g.fillStyle = '#0b0f14ee'; g.fillRect(x, y, W, H);
+    g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[0].kit.jersey]); g.fillRect(x, y, 6, H);
+    g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[1].kit.jersey]); g.fillRect(x + W - 6, y, 6, H);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 13px ui-monospace, monospace'; g.fillStyle = '#f2c230'; g.fillText(C.title, x + W / 2, y + 20);
+    g.font = 'bold 26px ui-monospace, monospace'; g.fillStyle = '#fff';
+    g.fillText(`${this.home.short}  ${E.score[0]} - ${E.score[1]}  ${this.away.short}`, x + W / 2, y + 50);
+    const tp = E.stats.poss[0] + E.stats.poss[1] || 1;
+    const onT = side => E.events.filter(e => (e.type === 'goal' && e.team === side) || (e.type === 'save' && e.team === 1 - side)).length;
+    const rows = [['Possession', Math.round(100 * E.stats.poss[0] / tp) + '%', Math.round(100 * E.stats.poss[1] / tp) + '%'], ['Shots', E.stats.shots[0], E.stats.shots[1]],
+      ['On target', onT(0), onT(1)], ['Corners', E.stats.corners[0], E.stats.corners[1]], ['Fouls', E.stats.fouls[0], E.stats.fouls[1]]];
+    g.font = '12px ui-monospace, monospace';
+    rows.forEach(([lbl, a, b], i) => {
+      const yy = y + 82 + i * 22;
+      g.fillStyle = '#9fb0c4'; g.fillText(lbl, x + W / 2, yy);
+      g.fillStyle = '#fff'; g.fillText(String(a), x + 60, yy); g.fillText(String(b), x + W - 60, yy);
+    });
+    g.restore(); g.textAlign = 'left';
   }
 
   drawCut(g) {
