@@ -615,8 +615,10 @@ export class LiveMatch {
       for (const pl of E.players) this.shadow(g, Math.round(sx(pl.x) - ox), Math.round(sy(pl.y) - oy));
       for (const o of this.refs) this.shadow(g, Math.round(sx(o.x) - ox), Math.round(sy(o.y) - oy));
     }
+    const R = E.restart;
+    const ballHidden = b.dead && !E.pendingGoal && (!R || (R.kind === 'kickoff' ? R.wait < 1.2 && b.inNet != null : !R.placed));   // ball boys: never show it snapping
     // ball shadow shrinks as it rises
-    { const s = Math.max(2, 5 - b.z * 0.8); g.fillStyle = '#00000055'; g.fillRect(Math.round(sx(b.x) - ox - s), Math.round(sy(b.y) - oy), Math.round(2 * s), 2); }
+    if (!ballHidden) { const s = Math.max(2, 5 - b.z * 0.8); g.fillStyle = '#00000055'; g.fillRect(Math.round(sx(b.x) - ox - s), Math.round(sy(b.y) - oy), Math.round(2 * s), 2); }
     const carrier = b.owner;
     for (const it of order) {
       if (it.goals) { for (const G of this.goalArt) g.drawImage(G.img, G.x - ox, G.y - oy); continue; }
@@ -632,7 +634,7 @@ export class LiveMatch {
         this.drawActor(g, it.o.look, it.o.x, it.o.y, ox, oy);
         if (it.o.kind === 'ar') { const X = Math.round(sx(it.o.x) - ox) + 7, Y = Math.round(sy(it.o.y) - oy) - 34; g.fillStyle = '#ddd'; g.fillRect(X, Y, 1, 12); g.fillStyle = '#f2c230'; g.fillRect(X + 1, Y, 5, 4); g.fillStyle = '#d0302a'; g.fillRect(X + 1, Y + 2, 5, 2); }
       } else if (it.ball) {
-        if (b.dead && !E.restart && !E.pendingGoal) continue;
+        if (ballHidden) continue;
         const f = Math.floor(this.ballRoll) % 4;
         g.drawImage(this.ballF[f], Math.round(sx(b.x) - ox - 4), Math.round(sy(b.y) - oy - 7 - b.z * ZP));
       } else if (it.goal !== undefined) drawGoalFront(g, it.goal, ox, oy);
