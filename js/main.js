@@ -185,6 +185,9 @@ async function screenPlayer(s, id) {
   right.append(el('h2', {}, `#${p.num} ${p.name}`),
     el('div', { class: 'row' }, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), el('span', { class: 'dim' }, `Age ${p.age} · Potential `), gradeEl(p.potential),
       el('span', { class: 'dim' }, ` · Position rating ${rating(p)} · ${p.apps} apps, ${p.goals} goals, ${p.assists} assists`)),
+    el('div', { class: 'row', style: 'margin:4px 0' }, el('span', { class: 'dim' }, 'Value '), el('b', {}, money(value(p))),
+      el('span', { class: 'dim' }, ` · ${t.name} · fitness ${Math.round(p.fitness)}%`),
+      ...(p.ratings && p.ratings.length ? [el('span', { class: 'dim' }, ' · form '), ...p.ratings.slice(-5).map(r => el('span', { class: 'formchip r' + Math.floor(r) }, r.toFixed(1)))] : [])),
     el('div', { class: 'row', style: 'align-items:flex-start' }, hexagon(p, 260),
       el('div', {}, el('div', { class: 'dim' }, 'GRADES'), ...[['S', '90–100'], ['A', '80–89'], ['B', '70–79'], ['C', '60–69'], ['D', '50–59'], ['E', '40–49'], ['F', '30–39'], ['G', '0–29']]
         .map(([g, r]) => el('div', {}, el('span', { class: 'grade g-' + g }, g), ' ', r)))));

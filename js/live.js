@@ -800,6 +800,28 @@ export class LiveMatch {
       g.fillStyle = '#9fb0c4'; g.fillText(String(c.p.num).padStart(2, ' '), 22, this.VH - 24);
       g.fillStyle = '#fff'; g.fillText(c.p.name, 44, this.VH - 24);
     }
+    // radar
+    {
+      const RW = this.VW < 700 ? 96 : 132, RH = Math.round(RW * WID / LEN), X0 = this.VW - RW - 12, Y0 = this.VH - RH - 12;
+      g.fillStyle = 'rgba(10,30,14,0.72)'; g.fillRect(X0 - 2, Y0 - 2, RW + 4, RH + 4);
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
+      g.strokeRect(X0 + 0.5, Y0 + 0.5, RW - 1, RH - 1);
+      g.beginPath(); g.moveTo(X0 + RW / 2 + 0.5, Y0); g.lineTo(X0 + RW / 2 + 0.5, Y0 + RH); g.stroke();
+      g.strokeRect(X0 + 0.5, Y0 + RH * (WID / 2 - 20.16) / WID, RW * 16.5 / LEN, RH * 40.32 / WID);
+      g.strokeRect(X0 + RW - RW * 16.5 / LEN - 0.5, Y0 + RH * (WID / 2 - 20.16) / WID, RW * 16.5 / LEN, RH * 40.32 / WID);
+      // camera window
+      const ox = Math.max(0, Math.min(this.pitch.width - this.VW, sx(this.cam.x) - this.VW / 2)), oy = Math.max(0, Math.min(this.pitch.height - this.VH, sy(this.cam.y) - this.VH / 2));
+      g.strokeStyle = 'rgba(255,255,255,0.55)';
+      g.strokeRect(X0 + ((ox - M) / PX) * RW / LEN, Y0 + ((oy - M) / PY) * RH / WID, (this.VW / PX) * RW / LEN, (this.VH / PY) * RH / WID);
+      for (const pl of E.players) {
+        const kk = this.kitTeam[pl.side].kit, jc = KIT_COLOURS[kk.jersey], lumj = 0.3 * jc[0] + 0.59 * jc[1] + 0.11 * jc[2];
+        g.fillStyle = rgb(lumj < 70 ? KIT_COLOURS[kk.trim] : jc);
+        const px_ = Math.round(X0 + pl.x * RW / LEN), py_ = Math.round(Y0 + pl.y * RH / WID);
+        g.fillRect(px_ - 1, py_ - 1, 3, 3);
+        if (pl.gk) { g.fillStyle = '#f2c230'; g.fillRect(px_ - 1, py_ - 1, 3, 3); }
+      }
+      const b = E.ball; g.fillStyle = '#fff'; g.fillRect(Math.round(X0 + b.x * RW / LEN) - 1, Math.round(Y0 + b.y * RH / WID) - 1, 2, 2);
+    }
     if (this.speed > 1) { g.fillStyle = '#0b0f14cc'; g.fillRect(this.VW - 52, 12, 40, 22); g.fillStyle = '#f2c230'; g.font = 'bold 12px ui-monospace, monospace'; g.fillText(`${this.speed}x`, this.VW - 44, 23); }
     if (this.banner) {
       const bn = this.banner, k = Math.min(1, bn.t / 0.18), out = Math.max(0, (bn.t - bn.dur + 0.3) / 0.3);

@@ -83,3 +83,6 @@ td.r8, td.r9, td.r10 { color: #3ecf6e; } td.r7 { color: #9be37a; } td.r6 { color
 
 .panel { overflow-x: auto; }
 @media (max-width: 700px) { table td, table th { padding: 3px 4px; font-size: 12px; } .grid2 { grid-template-columns: 1fr; } }
+
+.formchip { display: inline-block; font-size: 11px; font-weight: bold; padding: 1px 4px; margin-left: 3px; border-radius: 3px; background: #0b0f14; border: 1px solid var(--line); }
+.formchip.r8, .formchip.r9, .formchip.r10 { color: #3ecf6e; } .formchip.r7 { color: #9be37a; } .formchip.r5 { color: #f2a030; } .formchip.r3, .formchip.r4 { color: #e5484d; }
