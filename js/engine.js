@@ -43,6 +43,9 @@ export class Engine {
       for (const s of xiOf(t)) this.players.push(this.makePl(s.p, t, side, s.role, F[s.slot][0], F[s.slot][1]));
     }
     this.appeared = new Set(this.players.map(p => p.p.id));
+    // each side's ace: the best outfielder on the pitch
+    for (const side of [0, 1]) { const a = this.players.filter(p => p.side === side && !p.gk).sort((x, y) => overall(y.p) - overall(x.p))[0]; if (a) a.ace = true; }
+    this.zoneCount = [0, 0]; this.rival = !!opts.rival;
     this.subQueue = []; this.subsUsed = [0, 0]; this.human = opts.human ?? -1; this.knockout = !!opts.knockout;
     this.deferCuts = !!opts.deferCuts;
     this.ball = { x: LEN / 2, y: WID / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, shot: null, pass: null, lastSide: 0 };
@@ -268,6 +271,7 @@ export class Engine {
     const own = scorer && scorer.side !== side;
     const assist = b.shot && b.shot.assist && b.shot.assist.side === side ? b.shot.assist : null;
     for (const p of this.players) if (p.side === side) this.gainSpirit(p, 8);
+    if (b.shot && b.shot.ab && scorer && scorer.side === side) this.useAb(scorer, b.shot.ab, 3);     // special goals grow the move fastest
     this.scorers.push({ side, id: scorer && !own ? scorer.p.id : null, assist: assist ? assist.p.id : null, t: this.clock });
     const flair = own ? ' (own goal)' : scorer ? this.say('', ' — what a finish!', ' — clinical!', ' — the crowd erupts!', ' — unstoppable!') : '';
     this.log('goal', side, scorer, `GOAL! ${scorer ? scorer.p.name : 'Own goal'}${flair} — ${this.score[0]}-${this.score[1]}`,
@@ -429,7 +433,7 @@ export class Engine {
     if (curl) ang -= Math.atan2(0.5 * curl * T * T * 0.8, d);
     const vz = (tz + 0.5 * G * T * T) / T + this.r.norm(0, 0.6) * (1 - s);
     b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.1; b.spin = curl;
-    b.last = pl; b.shot = { by: pl, assist: b.pass && b.pass.by !== pl && this.clock - b.pass.t < 9 ? b.pass.by : null, t: this.clock, saved: false };
+    b.last = pl; b.shot = { by: pl, assist: b.pass && b.pass.by !== pl && this.clock - b.pass.t < 9 ? b.pass.by : null, t: this.clock, saved: false, ab: abx ? abx.ab : null };
     b.pass = null;
     if (setPiece === 'penalty') b.shot.pen = true;
     if (abx) { b.shot.abKeeper = fx.keeper || 1; b.shot.result = abx.result || null; b.shot.clashBy = abx.by || null; }
@@ -445,10 +449,30 @@ export class Engine {
   ready(pl, cat) {
     if (!pl || !pl.ab) return null;
     const a = pl.ab.find(x => x.cat === cat);
-    if (!a || pl.spirit < TIERS[a.tier].cost || this.clock - pl.abT < 40) return null;
+    if (!a) return null;
+    if (pl.zone) return this.clock - pl.abT < 20 ? null : a;                 // in the Zone: free, and twice as often
+    if (pl.spirit < TIERS[a.tier].cost || this.clock - pl.abT < 40) return null;
     return a;
   }
-  spend(pl, a) { pl.spirit -= TIERS[a.tier].cost; pl.abT = this.clock; }
+  spend(pl, a) { if (!pl.zone) pl.spirit -= TIERS[a.tier].cost; pl.abT = this.clock; }
+  // ---------------------------------------------------------------- the Zone
+  // a full-spirit player in a big moment (behind late on, a knockout, a rivalry, or the ace) can awaken for ~10 match minutes
+  zoneCheck() {
+    for (const pl of this.players) {
+      if (pl.zone && this.clock > pl.zone) { pl.zone = 0; pl.s = pl.sBase; pl.vmax = pl.vmaxBase; this.log('zone_end', pl.side, pl, `${pl.p.name} comes down from the Zone.`); }
+      if (pl.zone || pl.zoneDone || pl.gk || this.zoneCount[pl.side] >= 2 || pl.spirit < 88) continue;
+      const behind = this.score[pl.side] < this.score[1 - pl.side], late = this.clock > 2700;
+      const big = (behind && late) || this.knockout || this.rival || (pl.ace && this.score[pl.side] <= this.score[1 - pl.side] && late);
+      if (!big || this.r() > 0.01) continue;
+      pl.zone = this.clock + 600; pl.zoneDone = true; this.zoneCount[pl.side]++; pl.spirit = 100;
+      pl.sBase = pl.s; pl.vmaxBase = pl.vmax;
+      pl.s = Object.fromEntries(Object.entries(pl.s).map(([k, v]) => [k, typeof v === 'number' ? Math.min(99, v + 9) : v]));
+      pl.vmax *= 1.06;
+      this.log('zone', pl.side, pl, this.say(`${pl.p.name} has entered the ZONE!`, `Something has awakened in ${pl.p.name}...`, `${pl.p.name}'s eyes are burning. THE ZONE!`), { zone: true });
+      if (this.hlCooldown < 200) this.hlCooldown = 200;
+      this.highlight = this.highlight || { kind: 'zone', player: pl };
+    }
+  }
   gainSpirit(pl, v) { if (pl) pl.spirit = Math.min(100, pl.spirit + v); }
   // attacker ability vs defender ability: returns 'break' or 'lock'
   clash(atk, aAb, def, dAb) {
@@ -468,8 +492,10 @@ export class Engine {
     return result;
   }
   // announce an ability (cut-in for A/S when allowed, popup otherwise); action runs after the cut-in
+  useAb(pl, a, n = 1) { if (!pl || !a) return; const u = pl.p.abUse = pl.p.abUse || {}; u[a.base || a.id] = (u[a.base || a.id] || 0) + n; }
   fire(pl, a, action, other = null) {
-    this.log('ability', pl.side, pl, `${pl.p.name}: ${a.name}!`, { ability: a.id, tier: a.tier, abType: a.type });
+    this.useAb(pl, a);
+    this.log('ability', pl.side, pl, `${pl.p.name}: ${a.name}!`, { ability: a.id, tier: a.tier, abType: a.type, evo: a.evo || 0 });
     // S-tier always gets its cut-in; A-tier shots get a shorter cooldown so a special strike is never silent
     const big = a.move && (a.tier === 'S' || (a.tier === 'A' && this.hlCooldown <= (a.cat === 'shot' ? 150 : 0)));
     if (big) {
@@ -481,6 +507,7 @@ export class Engine {
     action();
   }
   fireClash(atk, aAb, def, dAb, result, action) {
+    if (result === 'break') this.useAb(atk, aAb, 2); else this.useAb(def, dAb, 2);
     const quick = aAb.tier === 'B' && dAb.tier === 'B';          // B vs B: an on-pitch flash, doesn't use up the cut-in budget
     if (quick || this.hlCooldown <= 60 || aAb.tier === 'S' || dAb.tier === 'S') {
       const h = { kind: 'clash', player: atk, other: def, ability: aAb, dAbility: dAb, result, move: aAb.move, pending: action };
@@ -670,7 +697,7 @@ export class Engine {
     if (!(this.pendingGoal || (this.restart && this.restart.kind === 'kickoff' && this.clock > 0))) this.clock += dt * TIME_SCALE;
     this.hlCooldown -= dt * TIME_SCALE;
     if (Math.floor(this.clock / 60) !== this.lastMin) {
-      this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); this.aiTactics();
+      this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); this.aiTactics(); this.zoneCheck();
       for (const p of this.players) p.spirit = Math.min(100, p.spirit + 1.3 + (this.ment[p.side] > 0 ? 0.3 : 0));
     }
     if (this.half === 1 && this.clock >= 2700) { this.half = 2; this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`); this.swap = true; this.applySubs(); for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.08); this.setKickoff(1); }

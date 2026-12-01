@@ -76,8 +76,32 @@ export const ABILITY_BY_ID = Object.fromEntries(ABILITIES.map(a => [a.id, a]));
 
 const hash = (n, k) => ((n * 2654435761 + k * 40503) >>> 0) % 1000;
 
+// ---------------------------------------------------------------- evolution
+// abilities grow with use: level 1 at EVO_AT[1] uses, level 2 at EVO_AT[2] (clash wins and goals count extra)
+export const EVO_AT = [0, 16, 40];
+export const EVO_SUFFIX = ['', ' II', ' ZENITH'];
+const TIER_UP = { B: 'A', A: 'S', S: 'S' };
+export function evoLevel(p, id) { return (p.abLvl && p.abLvl[id]) || 0; }
+export function evolved(a, lvl) {
+  if (!lvl) return a;
+  return { ...a, evo: lvl, base: a.id, name: a.name + EVO_SUFFIX[lvl], tier: lvl >= 2 ? TIER_UP[a.tier] : a.tier, move: a.move || null };
+}
+// after a match: turn usage into levels; returns [{ p, a, lvl }] for the news feed
+export function checkEvolutions(players) {
+  const out = [];
+  for (const p of players) {
+    if (!p.abUse) continue;
+    for (const a of abilitiesOf(p, true)) {
+      const use = p.abUse[a.id] || 0, have = evoLevel(p, a.id);
+      const lvl = use >= EVO_AT[2] ? 2 : use >= EVO_AT[1] ? 1 : 0;
+      if (lvl > have) { (p.abLvl = p.abLvl || {})[a.id] = lvl; out.push({ p, a: evolved(a, lvl), lvl }); }
+    }
+  }
+  return out;
+}
+
 // a player's abilities (max 3): best tier per category his stats allow; variety by player id
-export function abilitiesOf(p) {
+export function abilitiesOf(p, raw = false) {
   const gk = p.role === 'GK';
   const cats = gk ? ['keeper'] : ['pass', 'shot', 'dribble', 'defend'];
   const out = [];
@@ -93,12 +117,13 @@ export function abilitiesOf(p) {
     if (extra.length) out.push(extra[hash(p.id, 7) % extra.length]);
   }
   const tv = a => TIERS[a.tier].val * 100 + (p.stats[a.stat] ?? 0);
-  return out.sort((a, b) => tv(b) - tv(a)).slice(0, 3);
+  const best = out.sort((a, b) => tv(b) - tv(a)).slice(0, 3);
+  return raw ? best : best.map(a => evolved(a, evoLevel(p, a.id)));
 }
 
 // next ability a player could reach (for the player page)
 export function nextAbility(p) {
-  const have = new Set(abilitiesOf(p).map(a => a.id));
+  const have = new Set(abilitiesOf(p, true).map(a => a.id));
   let best = null;
   for (const a of ABILITIES) {
     if (have.has(a.id) || (p.role === 'GK') !== (a.cat === 'keeper')) continue;
@@ -110,6 +135,6 @@ export function nextAbility(p) {
 
 // clash: attacker ability vs defender ability -> 'break' | 'lock'
 export function clashPower(ab, pl, spirit, r) {
-  return TIERS[ab.tier].val * 22 + (pl.s[ab.stat] ?? pl.s.defense ?? 60) * 0.45 + spirit * 0.12 + (pl.stamina ?? 1) * 10 + r() * 16;
+  return TIERS[ab.tier].val * 22 + (ab.evo || 0) * 6 + (pl.s[ab.stat] ?? pl.s.defense ?? 60) * 0.45 + spirit * 0.12 + (pl.stamina ?? 1) * 10 + r() * 16 + (pl.zone ? 10 : 0);
 }
 export function typeEdge(a, b) { return TYPES[a.type].beats === b.type ? 1 : TYPES[b.type].beats === a.type ? -1 : 0; }

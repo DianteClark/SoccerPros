@@ -4,7 +4,7 @@ import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STAT
 import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable, hairCount } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
-import { abilitiesOf, nextAbility, TIERS, TYPES } from './abilities.js';
+import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions } from './abilities.js';
 import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover, aiTransfers, newBoard, boardReact, boardSeasonEnd, jobOffers } from './career.js';
 
 const $ = s => document.querySelector(s);
@@ -511,7 +511,16 @@ async function screenMatch(s, { watch }) {
   // the fixture seed fixes the matchday conditions (weather); the play itself gets a fresh seed every time you kick off
   const fixtureSeed = (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0;
   const seed = (fixtureSeed ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
-  const commit = res => { if (nf.cup) playCup(res); else playWeek(res); };
+  const commit = res => {
+    if (nf.cup) playCup(res); else playWeek(res);
+    // head-to-head (rivalries) and ability evolutions
+    const opp = nf.home.id === W.myTeam ? nf.away : nf.home, mine = nf.home.id === W.myTeam ? res.hg : res.ag, theirs = nf.home.id === W.myTeam ? res.ag : res.hg;
+    const h = (W.h2h = W.h2h || {})[opp.id] = W.h2h[opp.id] || { w: 0, d: 0, l: 0 };
+    h[mine > theirs ? 'w' : mine < theirs ? 'l' : 'd']++;
+    res.evos = checkEvolutions(nf.home.players.concat(nf.away.players));
+    for (const ev of res.evos) W.news.push(`${ev.p.name}'s move evolved: ${ev.a.name}${ev.lvl >= 2 ? ` (now ${ev.a.tier}-tier)` : ''}!`);
+    save();
+  };
   if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true }); commit(res); return showResult(s, nf, res); }
   const cv = el('canvas', { id: 'matchcanvas', onclick: () => {
     if (mgrid.classList.contains('open')) { setDrawer(false); return; }        // tap the pitch to close the drawer
@@ -546,7 +555,7 @@ async function screenMatch(s, { watch }) {
   const ticker = el('div', { class: 'ticker' });
   mgrid.prepend(el('button', { class: 'small drawerclose', onclick: () => setDrawer(false) }, '✕ Close'));
   s.append(cv, bar, mgrid, ticker, pauseBadge);
-  const SHOW = new Set(['clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
+  const SHOW = new Set(['zone', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     weatherSeed: fixtureSeed,
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
@@ -617,11 +626,19 @@ async function screenMatch(s, { watch }) {
     box.append(grid, el('div', { class: 'dim', style: 'margin-top:6px' }, 'Key man: ', el('b', {}, star.name), ` (${unlockedMoves(star).length} special moves)`));
     return box;
   };
+  const aceOf = t => t.lineup.slice(0, 8).map(id => t.players.find(x => x.id === id)).filter(p => p && p.role !== 'GK').sort((a, b) => overall(b) - overall(a))[0];
+  const oppT = nf.home.id === W.myTeam ? nf.away : nf.home, rec = (W.h2h || {})[oppT.id];
+  const rival = rec && (rec.w + rec.d + rec.l) >= 2 && rec.l >= rec.w;
+  if (rival) lm.E.rival = true;
+  const aceCard = (t, flip) => { const a = aceOf(t), c = el('div', { class: 'acecard' + (flip ? ' flip' : '') }); portrait(a, t, 2.4).then(cv2 => c.prepend(cv2));
+    c.append(el('div', { class: 'acename' }, '★ ', a.name), el('div', {}, gradeEl(overall(a)), ' ', overall(a), ' · ', ...abilitiesOf(a).slice(0, 1).map(abChip))); return c; };
+  const stare = el('div', { class: 'panel stare' }, el('div', { class: 'staretitle' }, rival ? `RIVALS · ${rec.w}W ${rec.d}D ${rec.l}L` : 'ACE vs ACE'),
+    el('div', { class: 'row', style: 'justify-content:center;gap:10px;align-items:center' }, aceCard(nf.home, false), el('div', { class: 'starevs' }, 'VS'), aceCard(nf.away, true)));
   const pre = el('div', {}, el('div', { class: 'panel', style: 'text-align:center' },
     el('h2', {}, nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
     el('div', { class: 'row', style: 'justify-content:center;gap:18px' }, crest(nf.home, 56), el('div', { class: 'score' }, 'VS'), crest(nf.away, 56)),
     el('div', { style: 'margin:6px 0' }, cond), load, el('div', { style: 'margin-top:8px' }, kick)),
-    el('div', { class: 'grid2' }, side(nf.home), side(nf.away)));
+    stare, el('div', { class: 'grid2' }, side(nf.home), side(nf.away)));
   s.prepend(pre);
   await lm.preload(f => { load.textContent = `Dressing the players… ${Math.round(f * 100)}%`; });
   load.textContent = 'Teams are out. Ready when you are.';
@@ -806,6 +823,7 @@ function showResult(s, nf, res) {
     el('div', { class: 'row', style: 'justify-content:center;gap:24px' }, el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)),
       el('div', { class: 'score' }, `${res.hg} - ${res.ag}`), el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
     el('div', { style: 'text-align:center;margin-top:8px' }, ...goals.map(g => el('div', {}, `⚽ ${g.min}' ${name(g.player)} (${(g.team ? nf.away : nf.home).short})`))),
+    ...(res.evos || []).map(ev => el('div', { class: 'evo' }, el('b', {}, 'EVOLUTION! '), `${ev.p.name}: `, abChip(ev.a))),
     el('table', { style: 'max-width:420px;margin:10px auto' }, ...[['Possession', res.stats.possession.map(v => v + '%')], ['Shots', res.stats.shots], ['On target', res.stats.onTarget],
       ['Corners', res.stats.corners], ['Fouls', res.stats.fouls], ['Yellow cards', res.stats.yellows], ['Red cards', res.stats.reds]].filter(([, v]) => v)
       .map(([k, v]) => el('tr', {}, el('td', { style: 'text-align:right' }, v[0]), el('td', { class: 'dim', style: 'text-align:center' }, k), el('td', {}, v[1])))),

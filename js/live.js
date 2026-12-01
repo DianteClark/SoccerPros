@@ -6,7 +6,7 @@ import { atlas, composeFrame, dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R } from './engine.js';
 import { MatchAudio } from './audio.js';
-import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES } from './abilities.js';
+import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
 const VW = 960, VH = 540;
@@ -513,7 +513,7 @@ export class LiveMatch {
       this.onEvent(e);
       const ref = this.refs[0], au = this.audio;
       if (e.type === 'ability') {
-        const pl = this.E.players.find(p => p.p.id === e.player), ab = ABILITY_BY_ID[e.ability];
+        const pl = this.E.players.find(p => p.p.id === e.player), ab = ABILITY_BY_ID[e.ability] && evolved(ABILITY_BY_ID[e.ability], e.evo || 0);
         if (pl && ab && (ab.cat === 'shot' || ab.cat === 'pass')) this.trailCol = rgb(TYPES[ab.type].col);
         if (pl && ab) { (this.popups = this.popups || []).push({ pl, ab, t: 0 }); if (this.speed <= 2) au.cheer(ab.tier === 'B' ? 0.08 : 0.16); }
       }
@@ -939,6 +939,12 @@ export class LiveMatch {
     const E = this.E;
     if (h.kind === 'celebrate') { E.clearHighlight(); return; }
     if (h.kind === 'clash') return this.beginClash(h);
+    if (h.kind === 'zone') {
+      if (this.speed > 2) { E.clearHighlight(); return; }
+      const pl = h.player, col = this.typeCol(pl);
+      this.cut = { shout: true, pl, text: 'ZONE!', sub: `${pl.p.name} has awakened`, t: 0, dur: 1.9, col, zone: true };
+      this.audio.roar && this.audio.roar(); return;
+    }
     const a = this.moves[h.move];
     if (!a || this.speed > 2) { E.clearHighlight(); return; }
     const pl = h.player;
@@ -956,7 +962,63 @@ export class LiveMatch {
     for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, dir, f, cast));
     this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: h.ability ? h.ability.name : prettyMove(h.move), ab: h.ability || null, side: E.dirOf(pl.side) > 0 ? 0 : 1, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
     const cut = this.cut;
-    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; cut.tIn = 0; } });
+    // S-tier: a manga-panel intro (eyes, the opponent, the move's name) before the band
+    if (h.ability && h.ability.tier === 'S') { cut.panels = true; cut.other = near || null; cut.colT = TYPES[h.ability.type].col; }
+    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = cut.panels ? 'panel' : 'in'; cut.tIn = 0; cut.tPanel = 0; cut.tShout = 0; } });
+  }
+  typeCol(pl) { const ab = (pl.ab || [])[0]; return ab ? TYPES[ab.type].col : [255, 220, 80]; }
+  // head-and-shoulders crop of a player's idle sprite, for manga panels
+  portrait(pl) {
+    const L = this.lookOf(pl), a = this.A.idle; if (!a) return null;
+    const img = this.req(a, 'S', 0, L.cast); if (!img) return null;
+    const cell = a.cells && a.cells.S && a.cells.S[0] && a.cells.S[0].find(c => c.id === 'main');
+    const hx = cell ? cell.head.x : a.frame_w / 2, hy = cell ? cell.head.y : a.frame_h * 0.4;
+    return { img, sx: Math.round(hx - 13), sy: Math.round(hy - 19), w: 26, h: 28 };
+  }
+  drawPortrait(g, pl, cx, cy, h, flip = false) {
+    const P = pl && this.portrait(pl); if (!P) return;
+    const k = h / P.h, w = P.w * k;
+    g.save(); g.imageSmoothingEnabled = false; g.translate(Math.round(cx), Math.round(cy)); if (flip) g.scale(-1, 1);
+    g.drawImage(P.img, P.sx, P.sy, P.w, P.h, Math.round(-w / 2), Math.round(-h / 2), Math.round(w), Math.round(h));
+    g.restore();
+  }
+  // the anime "shout": dark freeze, manga panels with close-ups, the move's name slammed across the screen
+  drawShout(g, S, t, dur) {
+    const VW = this.VW, VH = this.VH, fin = Math.min(1, t / 0.12), fout = Math.max(0, (t - dur + 0.22) / 0.22), vis = fin * (1 - fout);
+    const col = S.col || [255, 220, 80];
+    g.save(); g.globalAlpha = vis;
+    g.fillStyle = 'rgba(4,5,10,0.86)'; g.fillRect(0, 0, VW, VH);
+    const split = S.other ? 0.6 : 1;
+    // left panel: the hero, slowly pushing in, speed lines behind
+    g.save(); g.beginPath(); g.moveTo(0, 0); g.lineTo(VW * split + 40, 0); g.lineTo(VW * split - 40, VH); g.lineTo(0, VH); g.closePath(); g.clip();
+    g.fillStyle = '#0b0f14'; g.fillRect(0, 0, VW, VH);
+    for (let i = 0; i < 26; i++) { const y = (i * 53 + t * 900) % (VH + 40) - 20, x = ((i * 131) % VW); g.fillStyle = i % 3 ? rgba(col, 0.55) : 'rgba(255,255,255,0.35)'; g.fillRect(x - 200, y, 160 + (i * 37) % 200, i % 4 ? 2 : 3); }
+    if (S.zone) { for (let r = 0; r < 4; r++) { const rr = ((t * 160 + r * 60) % 240) + 20; g.strokeStyle = rgba(col, Math.max(0, 0.7 - rr / 300)); g.lineWidth = 3; g.beginPath(); g.ellipse(VW * split / 2, VH * 0.48, rr * 1.4, rr, 0, 0, Math.PI * 2); g.stroke(); } }
+    const ph = VH * (0.92 + Math.min(0.12, t * 0.08));
+    this.drawPortrait(g, S.pl, VW * split / 2 - (S.other ? 20 : 0), VH * 0.4, ph);
+    // eye glint
+    if (t > 0.22 && t < 0.6) { const k = 1 - Math.abs(t - 0.4) / 0.2, ex = VW * split / 2 - (S.other ? 20 : 0) + ph * 0.1, ey = VH * 0.4 - ph * 0.12, r = 4 + k * 18;
+      g.fillStyle = '#fff'; g.fillRect(ex - r, ey - 1, r * 2, 3); g.fillRect(ex - 1, ey - r, 3, r * 2); g.fillRect(ex - 3, ey - 3, 7, 7); }
+    g.restore();
+    // right panel: the opponent bracing
+    if (S.other) {
+      g.save(); g.beginPath(); g.moveTo(VW * split + 46, 0); g.lineTo(VW, 0); g.lineTo(VW, VH); g.lineTo(VW * split - 34, VH); g.closePath(); g.clip();
+      g.fillStyle = '#141824'; g.fillRect(0, 0, VW, VH);
+      for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(VW * split, (i * 37 + t * 300) % VH, VW, 1); }
+      this.drawPortrait(g, S.other, VW * (split + 1) / 2 + 10, VH * 0.45, VH * 0.62, true);
+      g.restore();
+      g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(VW * split + 43, 0); g.lineTo(VW * split - 37, VH); g.stroke();
+    }
+    // the name, slammed in
+    const pop = t < 0.14 ? 1.8 - t / 0.14 * 0.8 : 1, shake = t < 0.4 ? (Math.random() - 0.5) * 4 : 0;
+    const size = Math.round(Math.min(60, VW * 0.075) * pop);
+    g.translate(VW / 2 + shake, VH * 0.8 + shake); g.transform(1, 0, -0.22, 1, 0, 0);
+    g.font = `900 ${size}px ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineJoin = 'round'; g.strokeStyle = '#000'; g.lineWidth = 12; g.strokeText(S.text, 4, 4);
+    g.strokeStyle = rgb(col); g.lineWidth = 8; g.strokeText(S.text, 0, 0);
+    g.fillStyle = '#fff'; g.fillText(S.text, 0, 0);
+    if (S.sub) { g.font = 'bold 14px ui-monospace, monospace'; g.fillStyle = rgb(col); g.fillText(S.sub, 0, -size * 0.75); }
+    g.restore();
   }
 
   beginClash(h) {
@@ -1008,7 +1070,10 @@ export class LiveMatch {
   updateCut(dt) {
     const c = this.cut;
     if (c.clash) return this.updateClash(dt);
+    if (c.shout) { c.t += dt; if (c.t > c.dur) this.endCut(); return; }
     c.t += dt;
+    if (c.stage === 'panel') { c.tPanel += dt; if (c.tPanel > 1.05) { c.stage = 'in'; c.tIn = 0; } return; }
+    if (c.stage === 'in' || c.stage === 'play') c.tShout = (c.tShout || 0) + dt;
     if (c.stage === 'load') { c.tIn = 0; if (c.t > 1.6) this.endCut(); return; }
     if (c.stage === 'in') { c.tIn = (c.tIn || 0) + dt; if (c.tIn > 0.22) c.stage = 'play'; return; }
     if (c.stage === 'play') {
@@ -1086,6 +1151,13 @@ export class LiveMatch {
     return null;
   }
   drawAura(g, pl, layer, ox, oy) {
+    if (pl.zone && layer === 'back') {
+      const X = Math.round(sx(pl.x) - ox), Y = Math.round(sy(pl.y) - oy), col = this.typeCol(pl), k = (Math.sin(this.t * 8) + 1) / 2;
+      g.save(); g.globalCompositeOperation = 'lighter';
+      g.fillStyle = rgba(col, 0.18 + k * 0.12); g.beginPath(); g.ellipse(X, Y - 18, 13 + k * 3, 26 + k * 4, 0, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 5; i++) { const ph = (this.t * 1.6 + i / 5) % 1; g.fillStyle = rgba(col, 1 - ph); g.fillRect(X - 10 + ((i * 7) % 20), Y - 6 - ph * 44, 2, 3); }
+      g.restore();
+    }
     const au = this.auraFor(pl); if (!au) return;
     const typ = au.type === 'tech' ? 'technique' : au.type;
     const img = this.fxImg(`aura_${au.tier.toLowerCase()}_${layer}_${typ}.png`); if (!img) return;
@@ -1405,11 +1477,12 @@ export class LiveMatch {
     const c = E.ball.owner;
     if (c && !this.cut) {
       g.font = 'bold 12px ui-monospace, monospace';
-      const w = g.measureText(c.p.name).width + 46;
+      const w = g.measureText((c.ace ? '★ ' : '') + c.p.name + (c.zone ? '  ZONE' : '')).width + 46;
       g.fillStyle = '#0b0f14cc'; g.fillRect(12, this.VH - 36, w, 24);
       g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[c.side].kit.jersey]); g.fillRect(12, this.VH - 36, 4, 24);
       g.fillStyle = '#9fb0c4'; g.fillText(String(c.p.num).padStart(2, ' '), 22, this.VH - 24);
-      g.fillStyle = '#fff'; g.fillText(c.p.name, 44, this.VH - 24);
+      g.fillStyle = c.ace ? '#f2c230' : '#fff'; g.fillText((c.ace ? '★ ' : '') + c.p.name, 44, this.VH - 24);
+      if (c.zone) { const nw = g.measureText((c.ace ? '★ ' : '') + c.p.name + '  ').width; g.fillStyle = rgb(this.typeCol(c)); g.fillText('ZONE', 44 + nw, this.VH - 24); }
     }
     // possession bar under the score bug
     if (!E.so) {
@@ -1590,7 +1663,9 @@ export class LiveMatch {
   drawCut(g) {
     const c = this.cut;
     if (c.clash) return this.drawClash(g);
-    if (c.stage === 'load') return;                       // nothing until the frames are ready (no empty band)
+    if (c.shout) return this.drawShout(g, c, c.t, c.dur);
+    if (c.stage === 'load') return;
+    if (c.stage === 'panel') return this.drawShout(g, { pl: c.pl, other: c.other, text: c.name.toUpperCase() + '!', sub: c.pl.p.name, col: c.colT }, c.tPanel, 1.05);                       // nothing until the frames are ready (no empty band)
     const kin = c.stage === 'in' ? Math.min(1, (c.tIn || 0) / 0.22) : 1;
     const kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.45) : 0;
     const vis = kin * (1 - kout);
@@ -1631,5 +1706,14 @@ export class LiveMatch {
     g.font = 'bold 13px ui-monospace, monospace'; g.fillStyle = '#cbbcff';
     g.fillText(`#${c.pl.p.num} ${c.pl.p.name}`, x + 6, cy + bh / 2 + 18);
     g.restore();
+    // A-tier: the name is shouted across the band as it opens
+    const ts = c.tShout || 0;
+    if (c.ab && c.ab.tier !== 'B' && !c.panels && ts < 0.75) {
+      const pop = ts < 0.12 ? 1.7 - ts / 0.12 * 0.7 : 1, a = Math.min(1, (0.75 - ts) / 0.2), size = Math.round(Math.min(54, this.VW * 0.065) * pop), col = TYPES[c.ab.type].col;
+      g.save(); g.globalAlpha = a; g.translate(this.VW / 2 + (ts < 0.3 ? (Math.random() - 0.5) * 4 : 0), cy - bh * 0.22); g.transform(1, 0, -0.22, 1, 0, 0);
+      g.font = `900 ${size}px ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.strokeStyle = '#000'; g.lineWidth = 11; g.strokeText(label, 3, 3); g.strokeStyle = rgb(col); g.lineWidth = 7; g.strokeText(label, 0, 0); g.fillStyle = '#fff'; g.fillText(label, 0, 0);
+      g.restore();
+    }
   }
 }
