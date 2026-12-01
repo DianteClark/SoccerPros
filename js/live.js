@@ -281,7 +281,14 @@ export class LiveMatch {
     A.throw_in = await atlas('set_pieces', 'throw_in');
     for (const m of ['ref_whistle', 'ref_card_yellow', 'ref_card_red', 'ref_point', 'linesman_flag_up', 'linesman_run']) A[m] = await atlas('officials', m);
     for (const o of this.refs) o.look.runA = o.kind === 'ar' && A.linesman_run ? A.linesman_run : null;
-    this.fxShadows = !!(A.run && A.run.fx);            // v3 exports carry a ground shadow in fx.png
+    this.fxShadows = !!(A.run && A.run.fx);
+    // art ball (8 px, 8 roll frames) + its shadow
+    try {
+      const bm = await (await fetch('assets/sprites/ball/ball.json')).json();
+      const sz = bm.sizes.find(z => z.size === 8) || bm.sizes[0];
+      const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/sprites/ball/' + src; });
+      this.ballArt = { ...sz, img: await img(sz.file), sh: await img(sz.shadow) };
+    } catch (e) { this.ballArt = null; }            // v3 exports carry a ground shadow in fx.png
     for (const c of CELEB) A[c] = await atlas('celebrations', c);
     // special-move atlases for everything the 22 players can do (json only; frames are dressed on demand)
     this.moves = {};
@@ -618,7 +625,10 @@ export class LiveMatch {
     const R = E.restart;
     const ballHidden = b.dead && !E.pendingGoal && (!R || (R.kind === 'kickoff' ? R.wait < 1.2 && b.inNet != null : !R.placed));   // ball boys: never show it snapping
     // ball shadow shrinks as it rises
-    if (!ballHidden) { const s = Math.max(2, 5 - b.z * 0.8); g.fillStyle = '#00000055'; g.fillRect(Math.round(sx(b.x) - ox - s), Math.round(sy(b.y) - oy), Math.round(2 * s), 2); }
+    if (!ballHidden && this.ballArt) {
+      const BA = this.ballArt, a = Math.max(0.25, 1 - b.z * 0.18);
+      g.globalAlpha = a; g.drawImage(BA.sh, Math.round(sx(b.x) - ox - BA.sh.width / 2), Math.round(sy(b.y) - oy - BA.sh.height / 2)); g.globalAlpha = 1;
+    } else if (!ballHidden) { const s = Math.max(2, 5 - b.z * 0.8); g.fillStyle = '#00000055'; g.fillRect(Math.round(sx(b.x) - ox - s), Math.round(sy(b.y) - oy), Math.round(2 * s), 2); }
     const carrier = b.owner;
     for (const it of order) {
       if (it.goals) { for (const G of this.goalArt) g.drawImage(G.img, G.x - ox, G.y - oy); continue; }
@@ -626,7 +636,7 @@ export class LiveMatch {
         const L = this.lookOf(it.pl);
         this.drawActor(g, L, it.pl.x, it.pl.y, ox, oy);
         if (it.pl === carrier && !this.cut) {
-          const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) - 62;
+          const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) - 54;
           g.fillStyle = '#111'; g.fillRect(X - 4, Y - 1, 9, 5);
           g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[it.pl.side].kit.jersey]); g.fillRect(X - 3, Y, 7, 1); g.fillRect(X - 2, Y + 1, 5, 1); g.fillRect(X - 1, Y + 2, 3, 1);
         }
@@ -635,8 +645,13 @@ export class LiveMatch {
         if (it.o.kind === 'ar') { const X = Math.round(sx(it.o.x) - ox) + 7, Y = Math.round(sy(it.o.y) - oy) - 34; g.fillStyle = '#ddd'; g.fillRect(X, Y, 1, 12); g.fillStyle = '#f2c230'; g.fillRect(X + 1, Y, 5, 4); g.fillStyle = '#d0302a'; g.fillRect(X + 1, Y + 2, 5, 2); }
       } else if (it.ball) {
         if (ballHidden) continue;
-        const f = Math.floor(this.ballRoll) % 4;
-        g.drawImage(this.ballF[f], Math.round(sx(b.x) - ox - 4), Math.round(sy(b.y) - oy - 7 - b.z * ZP));
+        if (this.ballArt) {
+          const BA = this.ballArt, f = Math.floor(this.ballRoll * 2) % BA.frames;
+          g.drawImage(BA.img, f * BA.frame, 0, BA.frame, BA.frame, Math.round(sx(b.x) - ox - BA.centre[0]), Math.round(sy(b.y) - oy - BA.frame + 1 - b.z * ZP), BA.frame, BA.frame);
+        } else {
+          const f = Math.floor(this.ballRoll) % 4;
+          g.drawImage(this.ballF[f], Math.round(sx(b.x) - ox - 4), Math.round(sy(b.y) - oy - 7 - b.z * ZP));
+        }
       } else if (it.goal !== undefined) drawGoalFront(g, it.goal, ox, oy);
     }
     this.drawHUD(g);
