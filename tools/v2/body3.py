@@ -11,6 +11,7 @@ L_THIGH, L_SHIN, L_FOOT = 2.9, 2.8, 2.2
 SHOULDER_W, HIP_W = 3.4, 1.5
 HEAD_R = (2.15, 2.5, 2.3)         # lateral, up, forward (world units) -> 8.6 x 10 px head
 RIM = False
+SELOUT = False      # v3.3: uniform dark outline (consistent silhouettes); True = old selective outline
 SMOOTH_LIGHT = True
 TILT = 0.38   # head/hair sprite tilt (body + scene tilt live in v2.py)
 S = 2.0
@@ -359,7 +360,7 @@ def finish(c, t, grp, back_mask=None):
         if x + 1 < W and filled[y, x + 1]:
             inner.append(c[y, x + 1])
         below_only = not ((y > 0 and filled[y - 1, x]) or (x > 0 and filled[y, x - 1]))
-        if inner and below_only:
+        if inner and below_only and SELOUT:
             bt = TONE_OF.get(inner[0])
             if bt and bt[1] in ('hi', 'mid'):
                 ch = deep_of(inner[0])

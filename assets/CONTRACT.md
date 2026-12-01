@@ -198,3 +198,27 @@ body_feint use the opposite facing row's sheet flipped horizontally, or just use
   `button_primary_hover`, `button_primary_pressed`, `button_gold` (48x24, slice 6), `tab`, `tab_active` (32x20, slice 5).
 * `menu_bg.png` - 64x64 seamless, very subtle tile (pinstripes, seat dots, ghost centre-circle).
 * `splash.png` 480x270 (+ `splash_2x.png`) - original dusk stadium title illustration, opaque.
+
+### Art tuning pass (v3.3, full re-export via tools/v2/export_everything.sh)
+* Uniform dark outline on every actor (the old selective "deep-tone" outline on lit edges is off: `body3.SELOUT`).
+  No contract change - outline pixels are the existing fixed `K` slot.
+* Hair hugs the head: short/medium styles are narrower at the sides, and the hair shell no longer covers face/ears
+  that lie below the hairline (eyes stay readable in side and 3/4 views). Same hair.json layout and ids.
+* All sheets re-exported (frame sizes/origins may shift by a pixel or two - always read them from the atlas).
+
+### Flashy cut-in moves for A/S abilities (multi-actor, ball + FX in the sheet, for full-screen cut-ins)
+Atlas extras: `cutin: true`, `tier` ("A"/"S"), `ability_type` (suggested: speed/power/technique/read), `note`.
+| move | category | tier | type |
+|---|---|---|---|
+| phoenix_drive | shots | S | power |
+| twin_comet | shots | A | technique |
+| cyclone_rise | shots | S | speed |
+| starlight_through | passes | A | read |
+| skyline_switch | passes | S | power |
+| mirage_step | dribbles | A | technique |
+| lightning_zigzag | dribbles | S | speed |
+| iron_wall_block | defense | S | power |
+| shadow_snatch | defense | A | read |
+| titan_palm | keeper | S | power |
+| guardian_catch | keeper | A | read |
+Actors: `main` (or `main_keeper`), `opp1..`, `mate1`, `keeper1` as in the older cut-ins.

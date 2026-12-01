@@ -301,7 +301,8 @@ def shell_geom(style, R, U, F):
     vol = style['vol']
     lift = style.get('lift', 0.0) * HR[1]
     e = vol - 1.0
-    rr = HR * np.array([1 + e * 0.9, 1 + e, 1 + e * 0.75])
+    side = 0.5 if vol < 1.25 else 0.9          # v3.3: short/medium hair hugs the skull at the sides
+    rr = HR * np.array([1 + e * side, 1 + e, 1 + e * 0.75])
     c0 = U * (lift + e * HR[1] * 0.25) - F * (e * HR[2] * 0.3)
     return rr, c0
 
@@ -397,6 +398,9 @@ def render_hair(style, d):
     A = np.array([R, U, F])
     hmask, ht = head_mask(d)
     (t1, q1, n1), (t2, q2, n2) = _shell_cast(style, cam)[0]
+    # v3.3: the skull hit under each pixel - where the skull itself is below the hairline (face, ears) the
+    # inflated shell must not cover it (keeps eyes/brows readable in side and 3/4 views)
+    (ts, qs, _), _ = _shell_cast(dict(vol=1.0, hl=style['hl']), cam)[0]
     tb = np.full((H, W), -np.inf)
     ch = np.full((H, W), '.', dtype='<U1')
     grp = np.zeros((H, W), int)
@@ -412,6 +416,10 @@ def render_hair(style, d):
                 if k_ == 1 and np.isfinite(ht[y, x]):
                     continue
                 qq = q[y, x]
+                if k_ == 0 and hmask[y, x] and np.isfinite(ts[y, x]) and not style.get('fringe_c') and not style.get('sweep'):
+                    qs_ = qs[y, x]
+                    if not _hairline_thr(style, qs_[0], qs_[1], qs_[2]) and qs_[2] > -0.2:
+                        break
                 if flat and qq[1] * HR[1] * style['vol'] + lift > flat * HR[1] and not style.get('flat_tuft'):
                     continue
                 if not _hairline_thr(style, qq[0], qq[1], qq[2]):
