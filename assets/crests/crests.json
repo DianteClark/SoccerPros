@@ -1,0 +1,1292 @@
+{
+ "size": 32,
+ "count": 128,
+ "slots": {
+  "primary_hi": {
+   "base": "primary",
+   "tone": "hi",
+   "rgb": [
+    250,
+    0,
+    0
+   ]
+  },
+  "primary_mid": {
+   "base": "primary",
+   "tone": "mid",
+   "rgb": [
+    200,
+    0,
+    0
+   ]
+  },
+  "primary_shade": {
+   "base": "primary",
+   "tone": "shade",
+   "rgb": [
+    150,
+    0,
+    0
+   ]
+  },
+  "primary_deep": {
+   "base": "primary",
+   "tone": "deep",
+   "rgb": [
+    100,
+    0,
+    0
+   ]
+  },
+  "secondary_hi": {
+   "base": "secondary",
+   "tone": "hi",
+   "rgb": [
+    0,
+    250,
+    0
+   ]
+  },
+  "secondary_mid": {
+   "base": "secondary",
+   "tone": "mid",
+   "rgb": [
+    0,
+    200,
+    0
+   ]
+  },
+  "secondary_shade": {
+   "base": "secondary",
+   "tone": "shade",
+   "rgb": [
+    0,
+    150,
+    0
+   ]
+  },
+  "secondary_deep": {
+   "base": "secondary",
+   "tone": "deep",
+   "rgb": [
+    0,
+    100,
+    0
+   ]
+  },
+  "emblem_hi": {
+   "base": "emblem",
+   "tone": "hi",
+   "rgb": [
+    0,
+    0,
+    250
+   ]
+  },
+  "emblem_mid": {
+   "base": "emblem",
+   "tone": "mid",
+   "rgb": [
+    0,
+    0,
+    200
+   ]
+  },
+  "emblem_shade": {
+   "base": "emblem",
+   "tone": "shade",
+   "rgb": [
+    0,
+    0,
+    150
+   ]
+  },
+  "emblem_deep": {
+   "base": "emblem",
+   "tone": "deep",
+   "rgb": [
+    0,
+    0,
+    100
+   ]
+  },
+  "metal_hi": {
+   "base": "metal",
+   "tone": "hi",
+   "rgb": [
+    250,
+    0,
+    250
+   ]
+  },
+  "metal_mid": {
+   "base": "metal",
+   "tone": "mid",
+   "rgb": [
+    200,
+    0,
+    200
+   ]
+  },
+  "metal_shade": {
+   "base": "metal",
+   "tone": "shade",
+   "rgb": [
+    150,
+    0,
+    150
+   ]
+  },
+  "metal_deep": {
+   "base": "metal",
+   "tone": "deep",
+   "rgb": [
+    100,
+    0,
+    100
+   ]
+  },
+  "outline_fixed": {
+   "base": "outline",
+   "tone": "fixed",
+   "rgb": [
+    20,
+    12,
+    28
+   ]
+  }
+ },
+ "crests": [
+  {
+   "id": 0,
+   "file": "crest_000.png",
+   "shape": "banner",
+   "division": "cross",
+   "charge": "ball",
+   "k": 1
+  },
+  {
+   "id": 1,
+   "file": "crest_001.png",
+   "shape": "oval",
+   "division": "hoops",
+   "charge": "star",
+   "k": 2
+  },
+  {
+   "id": 2,
+   "file": "crest_002.png",
+   "shape": "roundel",
+   "division": "stripes",
+   "charge": "bolt",
+   "k": 1,
+   "ring_dots": 6
+  },
+  {
+   "id": 3,
+   "file": "crest_003.png",
+   "shape": "heater",
+   "division": "saltire",
+   "charge": "crown",
+   "k": 1
+  },
+  {
+   "id": 4,
+   "file": "crest_004.png",
+   "shape": "roundel",
+   "division": "saltire",
+   "charge": "eagle",
+   "k": 2,
+   "ring_dots": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 5,
+   "file": "crest_005.png",
+   "shape": "oval",
+   "division": "saltire",
+   "charge": "eagle",
+   "k": 1
+  },
+  {
+   "id": 6,
+   "file": "crest_006.png",
+   "shape": "oval",
+   "division": "cross",
+   "charge": "wolf",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 7,
+   "file": "crest_007.png",
+   "shape": "round",
+   "division": "chevron",
+   "charge": "ship",
+   "k": 1
+  },
+  {
+   "id": 8,
+   "file": "crest_008.png",
+   "shape": "round",
+   "division": "pale",
+   "charge": "castle",
+   "k": 1
+  },
+  {
+   "id": 9,
+   "file": "crest_009.png",
+   "shape": "heater",
+   "division": "stripes",
+   "charge": "tree",
+   "k": 0
+  },
+  {
+   "id": 10,
+   "file": "crest_010.png",
+   "shape": "hex",
+   "division": "stripes",
+   "charge": "eagle",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 11,
+   "file": "crest_011.png",
+   "shape": "heater",
+   "division": "chevron",
+   "charge": "crown",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 12,
+   "file": "crest_012.png",
+   "shape": "oval",
+   "division": "chief",
+   "charge": "castle",
+   "k": 1,
+   "stars": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 13,
+   "file": "crest_013.png",
+   "shape": "hex",
+   "division": "stripes",
+   "charge": "bull",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 14,
+   "file": "crest_014.png",
+   "shape": "banner",
+   "division": "chevron",
+   "charge": "bull",
+   "k": 2
+  },
+  {
+   "id": 15,
+   "file": "crest_015.png",
+   "shape": "oval",
+   "division": "pale",
+   "charge": "star",
+   "k": 0
+  },
+  {
+   "id": 16,
+   "file": "crest_016.png",
+   "shape": "hex",
+   "division": "quarters",
+   "charge": "wolf",
+   "k": 0
+  },
+  {
+   "id": 17,
+   "file": "crest_017.png",
+   "shape": "modern",
+   "division": "plain",
+   "charge": "wolf",
+   "k": 0
+  },
+  {
+   "id": 18,
+   "file": "crest_018.png",
+   "shape": "round",
+   "division": "plain",
+   "charge": "bull",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 19,
+   "file": "crest_019.png",
+   "shape": "peaked",
+   "division": "bend",
+   "charge": "crown",
+   "k": 0,
+   "stars": 1
+  },
+  {
+   "id": 20,
+   "file": "crest_020.png",
+   "shape": "oval",
+   "division": "plain",
+   "charge": "tree",
+   "k": 1
+  },
+  {
+   "id": 21,
+   "file": "crest_021.png",
+   "shape": "banner",
+   "division": "saltire",
+   "charge": "bull",
+   "k": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 22,
+   "file": "crest_022.png",
+   "shape": "oval",
+   "division": "saltire",
+   "charge": "wolf",
+   "k": 2
+  },
+  {
+   "id": 23,
+   "file": "crest_023.png",
+   "shape": "diamond",
+   "division": "halves",
+   "charge": "ship",
+   "k": 1
+  },
+  {
+   "id": 24,
+   "file": "crest_024.png",
+   "shape": "hex",
+   "division": "plain",
+   "charge": "lion",
+   "k": 0
+  },
+  {
+   "id": 25,
+   "file": "crest_025.png",
+   "shape": "oval",
+   "division": "pale",
+   "charge": "key",
+   "k": 1
+  },
+  {
+   "id": 26,
+   "file": "crest_026.png",
+   "shape": "banner",
+   "division": "bend",
+   "charge": "flame",
+   "k": 0
+  },
+  {
+   "id": 27,
+   "file": "crest_027.png",
+   "shape": "roundel",
+   "division": "halves",
+   "charge": "bolt",
+   "k": 2,
+   "ring_dots": 0
+  },
+  {
+   "id": 28,
+   "file": "crest_028.png",
+   "shape": "oval",
+   "division": "pale",
+   "charge": "eagle",
+   "k": 0
+  },
+  {
+   "id": 29,
+   "file": "crest_029.png",
+   "shape": "heater",
+   "division": "plain",
+   "charge": "bull",
+   "k": 1
+  },
+  {
+   "id": 30,
+   "file": "crest_030.png",
+   "shape": "roundel",
+   "division": "stripes",
+   "charge": "anchor",
+   "k": 0,
+   "ring_dots": 10
+  },
+  {
+   "id": 31,
+   "file": "crest_031.png",
+   "shape": "diamond",
+   "division": "saltire",
+   "charge": "bull",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 32,
+   "file": "crest_032.png",
+   "shape": "peaked",
+   "division": "pale",
+   "charge": "castle",
+   "k": 0,
+   "stars": 3,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 33,
+   "file": "crest_033.png",
+   "shape": "diamond",
+   "division": "sash",
+   "charge": "key",
+   "k": 0
+  },
+  {
+   "id": 34,
+   "file": "crest_034.png",
+   "shape": "roundel",
+   "division": "sash",
+   "charge": "anchor",
+   "k": 0,
+   "ring_dots": 10
+  },
+  {
+   "id": 35,
+   "file": "crest_035.png",
+   "shape": "hex",
+   "division": "plain",
+   "charge": "ball",
+   "k": 1
+  },
+  {
+   "id": 36,
+   "file": "crest_036.png",
+   "shape": "hex",
+   "division": "quarters",
+   "charge": "tree",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 37,
+   "file": "crest_037.png",
+   "shape": "round",
+   "division": "bend",
+   "charge": "sun",
+   "k": 1
+  },
+  {
+   "id": 38,
+   "file": "crest_038.png",
+   "shape": "banner",
+   "division": "chevron",
+   "charge": "bolt",
+   "k": 2,
+   "stars": 3,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 39,
+   "file": "crest_039.png",
+   "shape": "round",
+   "division": "chevron",
+   "charge": "eagle",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 40,
+   "file": "crest_040.png",
+   "shape": "banner",
+   "division": "bend",
+   "charge": "sun",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 41,
+   "file": "crest_041.png",
+   "shape": "oval",
+   "division": "cross",
+   "charge": "bull",
+   "k": 1
+  },
+  {
+   "id": 42,
+   "file": "crest_042.png",
+   "shape": "oval",
+   "division": "sash",
+   "charge": "crown",
+   "k": 2
+  },
+  {
+   "id": 43,
+   "file": "crest_043.png",
+   "shape": "oval",
+   "division": "halves",
+   "charge": "crown",
+   "k": 0
+  },
+  {
+   "id": 44,
+   "file": "crest_044.png",
+   "shape": "roundel",
+   "division": "hoops",
+   "charge": "bolt",
+   "k": 1,
+   "ring_dots": 0
+  },
+  {
+   "id": 45,
+   "file": "crest_045.png",
+   "shape": "modern",
+   "division": "hoops",
+   "charge": "lion",
+   "k": 1
+  },
+  {
+   "id": 46,
+   "file": "crest_046.png",
+   "shape": "hex",
+   "division": "quarters",
+   "charge": "ship",
+   "k": 2
+  },
+  {
+   "id": 47,
+   "file": "crest_047.png",
+   "shape": "banner",
+   "division": "sash",
+   "charge": "lion",
+   "k": 0
+  },
+  {
+   "id": 48,
+   "file": "crest_048.png",
+   "shape": "modern",
+   "division": "saltire",
+   "charge": "anchor",
+   "k": 1
+  },
+  {
+   "id": 49,
+   "file": "crest_049.png",
+   "shape": "roundel",
+   "division": "quarters",
+   "charge": "bolt",
+   "k": 0,
+   "ring_dots": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 50,
+   "file": "crest_050.png",
+   "shape": "roundel",
+   "division": "plain",
+   "charge": "ship",
+   "k": 0,
+   "ring_dots": 10
+  },
+  {
+   "id": 51,
+   "file": "crest_051.png",
+   "shape": "peaked",
+   "division": "stripes",
+   "charge": "ship",
+   "k": 0
+  },
+  {
+   "id": 52,
+   "file": "crest_052.png",
+   "shape": "roundel",
+   "division": "pale",
+   "charge": "eagle",
+   "k": 1,
+   "ring_dots": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 53,
+   "file": "crest_053.png",
+   "shape": "peaked",
+   "division": "cross",
+   "charge": "key",
+   "k": 2
+  },
+  {
+   "id": 54,
+   "file": "crest_054.png",
+   "shape": "roundel",
+   "division": "quarters",
+   "charge": "ball",
+   "k": 2,
+   "ring_dots": 6
+  },
+  {
+   "id": 55,
+   "file": "crest_055.png",
+   "shape": "hex",
+   "division": "hoops",
+   "charge": "bolt",
+   "k": 1
+  },
+  {
+   "id": 56,
+   "file": "crest_056.png",
+   "shape": "heater",
+   "division": "quarters",
+   "charge": "flame",
+   "k": 2
+  },
+  {
+   "id": 57,
+   "file": "crest_057.png",
+   "shape": "peaked",
+   "division": "chevron",
+   "charge": "anchor",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 58,
+   "file": "crest_058.png",
+   "shape": "round",
+   "division": "halves",
+   "charge": "wolf",
+   "k": 1
+  },
+  {
+   "id": 59,
+   "file": "crest_059.png",
+   "shape": "diamond",
+   "division": "sash",
+   "charge": "castle",
+   "k": 2
+  },
+  {
+   "id": 60,
+   "file": "crest_060.png",
+   "shape": "round",
+   "division": "plain",
+   "charge": "bolt",
+   "k": 1
+  },
+  {
+   "id": 61,
+   "file": "crest_061.png",
+   "shape": "banner",
+   "division": "plain",
+   "charge": "wolf",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 62,
+   "file": "crest_062.png",
+   "shape": "diamond",
+   "division": "sash",
+   "charge": "ship",
+   "k": 0
+  },
+  {
+   "id": 63,
+   "file": "crest_063.png",
+   "shape": "diamond",
+   "division": "chief",
+   "charge": "key",
+   "k": 1
+  },
+  {
+   "id": 64,
+   "file": "crest_064.png",
+   "shape": "round",
+   "division": "halves",
+   "charge": "bolt",
+   "k": 2
+  },
+  {
+   "id": 65,
+   "file": "crest_065.png",
+   "shape": "diamond",
+   "division": "chief",
+   "charge": "bull",
+   "k": 2
+  },
+  {
+   "id": 66,
+   "file": "crest_066.png",
+   "shape": "modern",
+   "division": "bend",
+   "charge": "ship",
+   "k": 1
+  },
+  {
+   "id": 67,
+   "file": "crest_067.png",
+   "shape": "oval",
+   "division": "bend",
+   "charge": "ball",
+   "k": 0
+  },
+  {
+   "id": 68,
+   "file": "crest_068.png",
+   "shape": "banner",
+   "division": "halves",
+   "charge": "crown",
+   "k": 2,
+   "stars": 1
+  },
+  {
+   "id": 69,
+   "file": "crest_069.png",
+   "shape": "heater",
+   "division": "cross",
+   "charge": "eagle",
+   "k": 2
+  },
+  {
+   "id": 70,
+   "file": "crest_070.png",
+   "shape": "round",
+   "division": "chevron",
+   "charge": "lion",
+   "k": 2,
+   "stars": 3
+  },
+  {
+   "id": 71,
+   "file": "crest_071.png",
+   "shape": "hex",
+   "division": "bend",
+   "charge": "wolf",
+   "k": 1
+  },
+  {
+   "id": 72,
+   "file": "crest_072.png",
+   "shape": "banner",
+   "division": "cross",
+   "charge": "anchor",
+   "k": 0
+  },
+  {
+   "id": 73,
+   "file": "crest_073.png",
+   "shape": "modern",
+   "division": "hoops",
+   "charge": "key",
+   "k": 0,
+   "stars": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 74,
+   "file": "crest_074.png",
+   "shape": "modern",
+   "division": "sash",
+   "charge": "key",
+   "k": 1
+  },
+  {
+   "id": 75,
+   "file": "crest_075.png",
+   "shape": "banner",
+   "division": "pale",
+   "charge": "tree",
+   "k": 0
+  },
+  {
+   "id": 76,
+   "file": "crest_076.png",
+   "shape": "oval",
+   "division": "pale",
+   "charge": "flame",
+   "k": 1,
+   "stars": 3
+  },
+  {
+   "id": 77,
+   "file": "crest_077.png",
+   "shape": "oval",
+   "division": "pale",
+   "charge": "ship",
+   "k": 1
+  },
+  {
+   "id": 78,
+   "file": "crest_078.png",
+   "shape": "peaked",
+   "division": "halves",
+   "charge": "wolf",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 79,
+   "file": "crest_079.png",
+   "shape": "oval",
+   "division": "hoops",
+   "charge": "key",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 80,
+   "file": "crest_080.png",
+   "shape": "hex",
+   "division": "cross",
+   "charge": "star",
+   "k": 2
+  },
+  {
+   "id": 81,
+   "file": "crest_081.png",
+   "shape": "heater",
+   "division": "stripes",
+   "charge": "wolf",
+   "k": 2
+  },
+  {
+   "id": 82,
+   "file": "crest_082.png",
+   "shape": "peaked",
+   "division": "stripes",
+   "charge": "key",
+   "k": 2
+  },
+  {
+   "id": 83,
+   "file": "crest_083.png",
+   "shape": "oval",
+   "division": "stripes",
+   "charge": "bolt",
+   "k": 0,
+   "stars": 3
+  },
+  {
+   "id": 84,
+   "file": "crest_084.png",
+   "shape": "banner",
+   "division": "hoops",
+   "charge": "wolf",
+   "k": 0,
+   "stars": 1
+  },
+  {
+   "id": 85,
+   "file": "crest_085.png",
+   "shape": "modern",
+   "division": "chief",
+   "charge": "lion",
+   "k": 2,
+   "stars": 3
+  },
+  {
+   "id": 86,
+   "file": "crest_086.png",
+   "shape": "round",
+   "division": "sash",
+   "charge": "crown",
+   "k": 1
+  },
+  {
+   "id": 87,
+   "file": "crest_087.png",
+   "shape": "oval",
+   "division": "saltire",
+   "charge": "anchor",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 88,
+   "file": "crest_088.png",
+   "shape": "oval",
+   "division": "hoops",
+   "charge": "crown",
+   "k": 1
+  },
+  {
+   "id": 89,
+   "file": "crest_089.png",
+   "shape": "oval",
+   "division": "saltire",
+   "charge": "bull",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 90,
+   "file": "crest_090.png",
+   "shape": "round",
+   "division": "pale",
+   "charge": "sun",
+   "k": 2
+  },
+  {
+   "id": 91,
+   "file": "crest_091.png",
+   "shape": "oval",
+   "division": "cross",
+   "charge": "tree",
+   "k": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 92,
+   "file": "crest_092.png",
+   "shape": "round",
+   "division": "pale",
+   "charge": "key",
+   "k": 0
+  },
+  {
+   "id": 93,
+   "file": "crest_093.png",
+   "shape": "hex",
+   "division": "halves",
+   "charge": "key",
+   "k": 0
+  },
+  {
+   "id": 94,
+   "file": "crest_094.png",
+   "shape": "banner",
+   "division": "stripes",
+   "charge": "eagle",
+   "k": 1
+  },
+  {
+   "id": 95,
+   "file": "crest_095.png",
+   "shape": "heater",
+   "division": "halves",
+   "charge": "castle",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 96,
+   "file": "crest_096.png",
+   "shape": "hex",
+   "division": "saltire",
+   "charge": "bull",
+   "k": 2
+  },
+  {
+   "id": 97,
+   "file": "crest_097.png",
+   "shape": "banner",
+   "division": "chief",
+   "charge": "wolf",
+   "k": 2,
+   "stars": 2
+  },
+  {
+   "id": 98,
+   "file": "crest_098.png",
+   "shape": "hex",
+   "division": "cross",
+   "charge": "eagle",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 99,
+   "file": "crest_099.png",
+   "shape": "modern",
+   "division": "bend",
+   "charge": "castle",
+   "k": 1
+  },
+  {
+   "id": 100,
+   "file": "crest_100.png",
+   "shape": "diamond",
+   "division": "saltire",
+   "charge": "ball",
+   "k": 0
+  },
+  {
+   "id": 101,
+   "file": "crest_101.png",
+   "shape": "round",
+   "division": "cross",
+   "charge": "tree",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 102,
+   "file": "crest_102.png",
+   "shape": "hex",
+   "division": "chevron",
+   "charge": "crown",
+   "k": 1
+  },
+  {
+   "id": 103,
+   "file": "crest_103.png",
+   "shape": "peaked",
+   "division": "cross",
+   "charge": "castle",
+   "k": 1
+  },
+  {
+   "id": 104,
+   "file": "crest_104.png",
+   "shape": "modern",
+   "division": "chief",
+   "charge": "key",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 105,
+   "file": "crest_105.png",
+   "shape": "peaked",
+   "division": "pale",
+   "charge": "crown",
+   "k": 0
+  },
+  {
+   "id": 106,
+   "file": "crest_106.png",
+   "shape": "peaked",
+   "division": "stripes",
+   "charge": "star",
+   "k": 0
+  },
+  {
+   "id": 107,
+   "file": "crest_107.png",
+   "shape": "oval",
+   "division": "plain",
+   "charge": "flame",
+   "k": 0
+  },
+  {
+   "id": 108,
+   "file": "crest_108.png",
+   "shape": "banner",
+   "division": "hoops",
+   "charge": "ball",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 109,
+   "file": "crest_109.png",
+   "shape": "hex",
+   "division": "chevron",
+   "charge": "lion",
+   "k": 0
+  },
+  {
+   "id": 110,
+   "file": "crest_110.png",
+   "shape": "modern",
+   "division": "chief",
+   "charge": "tree",
+   "k": 2
+  },
+  {
+   "id": 111,
+   "file": "crest_111.png",
+   "shape": "diamond",
+   "division": "hoops",
+   "charge": "castle",
+   "k": 2
+  },
+  {
+   "id": 112,
+   "file": "crest_112.png",
+   "shape": "diamond",
+   "division": "bend",
+   "charge": "star",
+   "k": 2
+  },
+  {
+   "id": 113,
+   "file": "crest_113.png",
+   "shape": "modern",
+   "division": "saltire",
+   "charge": "ship",
+   "k": 2
+  },
+  {
+   "id": 114,
+   "file": "crest_114.png",
+   "shape": "modern",
+   "division": "halves",
+   "charge": "wolf",
+   "k": 0
+  },
+  {
+   "id": 115,
+   "file": "crest_115.png",
+   "shape": "oval",
+   "division": "chief",
+   "charge": "eagle",
+   "k": 2,
+   "stars": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 116,
+   "file": "crest_116.png",
+   "shape": "heater",
+   "division": "saltire",
+   "charge": "eagle",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 117,
+   "file": "crest_117.png",
+   "shape": "round",
+   "division": "chief",
+   "charge": "bull",
+   "k": 2
+  },
+  {
+   "id": 118,
+   "file": "crest_118.png",
+   "shape": "banner",
+   "division": "chevron",
+   "charge": "anchor",
+   "k": 0
+  },
+  {
+   "id": 119,
+   "file": "crest_119.png",
+   "shape": "roundel",
+   "division": "stripes",
+   "charge": "star",
+   "k": 0,
+   "ring_dots": 10
+  },
+  {
+   "id": 120,
+   "file": "crest_120.png",
+   "shape": "oval",
+   "division": "chevron",
+   "charge": "crown",
+   "k": 2
+  },
+  {
+   "id": 121,
+   "file": "crest_121.png",
+   "shape": "peaked",
+   "division": "hoops",
+   "charge": "ship",
+   "k": 2
+  },
+  {
+   "id": 122,
+   "file": "crest_122.png",
+   "shape": "roundel",
+   "division": "quarters",
+   "charge": "ship",
+   "k": 1,
+   "ring_dots": 0
+  },
+  {
+   "id": 123,
+   "file": "crest_123.png",
+   "shape": "diamond",
+   "division": "stripes",
+   "charge": "crown",
+   "k": 2
+  },
+  {
+   "id": 124,
+   "file": "crest_124.png",
+   "shape": "banner",
+   "division": "bend",
+   "charge": "ball",
+   "k": 0,
+   "stars": 1
+  },
+  {
+   "id": 125,
+   "file": "crest_125.png",
+   "shape": "modern",
+   "division": "hoops",
+   "charge": "wolf",
+   "k": 1
+  },
+  {
+   "id": 126,
+   "file": "crest_126.png",
+   "shape": "round",
+   "division": "sash",
+   "charge": "key",
+   "k": 1
+  },
+  {
+   "id": 127,
+   "file": "crest_127.png",
+   "shape": "modern",
+   "division": "chevron",
+   "charge": "flame",
+   "k": 1,
+   "charge_slot": "metal"
+  }
+ ],
+ "tones": "same ramp as assets/sprites (CONTRACT.md): hi/mid/shade/deep from the base colour; outline fixed",
+ "bases": {
+  "primary": "team main colour",
+  "secondary": "team second colour",
+  "emblem": "charge colour (often white or the 2nd colour)",
+  "metal": "stars / rims (gold [240,190,40] or silver [200,200,210])"
+ },
+ "charges": [
+  "eagle",
+  "lion",
+  "bull",
+  "wolf",
+  "castle",
+  "anchor",
+  "crown",
+  "bolt",
+  "flame",
+  "tree",
+  "ship",
+  "key",
+  "star",
+  "ball",
+  "sun"
+ ],
+ "shapes": [
+  "heater",
+  "round",
+  "roundel",
+  "oval",
+  "modern",
+  "peaked",
+  "hex",
+  "banner",
+  "diamond"
+ ],
+ "divisions": [
+  "plain",
+  "stripes",
+  "hoops",
+  "halves",
+  "bend",
+  "sash",
+  "quarters",
+  "chevron",
+  "cross",
+  "saltire",
+  "chief",
+  "pale"
+ ]
+}
