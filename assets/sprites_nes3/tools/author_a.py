@@ -47,12 +47,15 @@ def cycles():
     bp = gait(n, -1.8, 5, 1.9, 7.6, -6, 28, 55, bob=0.6, arm_abd=30, twist=12, contact_pitch=5, push_pitch=-10)
     write("backpedal", bp, [90] * n, loop=True, cycle="distance", body_travel_px_per_frame=-1.8, events={},
           atlas={"note": "travels BACKWARDS (opposite to the row's facing); frames advance by |distance|"})
-    jr = gait(8, 1.5, 4, 1.4, 6.9, 12, 10, 40, axis="y", hip_y=2.4, bob=0.5, arm_abd=50, twist=2,
+    jr = gait(8, 1.5, 4, 1.4, 6.9, 12, 10, 40, axis="y", hip_y=2.4, bob=0.7, arm_abd=50, twist=2,
               contact_pitch=0, push_pitch=0)
+    for p in jr:
+        p["roll"] = 8  # lean into the shuffle
+    rmods = {"E": {"roll_k": 2.4, "lean_add": 4}, "W": {"roll_k": 2.4, "lean_add": 4}}
     write("jockey_R", jr, [90] * 8, loop=True, cycle="distance", body_travel_px_per_frame=1.5, travel_axis="y",
-          events={}, atlas={"note": "side shuffle to the facing's RIGHT (screen-clockwise); row = direction to the ball"})
+          events={}, row_mods=rmods, atlas={"note": "side shuffle to the facing's RIGHT (screen-clockwise); row = direction to the ball"})
     write("jockey_L", [mirror(p) for p in jr], [90] * 8, loop=True, cycle="distance",
-          body_travel_px_per_frame=-1.5, travel_axis="y", events={},
+          body_travel_px_per_frame=-1.5, travel_axis="y", events={}, row_mods=rmods,
           atlas={"note": "side shuffle to the facing's LEFT; row = direction to the ball"})
 
 
@@ -132,14 +135,14 @@ def crossed_stumble():
     K = [
         (0, pose(pelvis=[0, 0, 6.9], lean=12, R=dict(foot=[0.3, 2.6, ANKLE]), L=dict(foot=[0.3, -2.6, ANKLE]),
                  armR=[0, 50, 40], armL=[0, 50, 40]), "inout"),
-        (2, pose(pelvis=[0.2, 1.4, 6.4], lean=14, roll=12, twist=-10, R=dict(foot=[0.6, 4.6, ANKLE]),
+        (2, pose(pelvis=[0.2, 2.0, 6.4], lean=14, roll=14, twist=-10, R=dict(foot=[0.6, 4.6, ANKLE]),
                  L=dict(foot=[0.0, -1.6, ANKLE + 0.6], foot_pitch=30), armR=[10, 60, 30], armL=[-20, 60, 40],
                  squash=0.08), "out"),
-        (4, pose(pelvis=[0.2, 2.2, 6.0], lean=10, roll=22, twist=-18, R=dict(foot=[0.8, 5.4, ANKLE]),
+        (4, pose(pelvis=[0.2, 3.4, 6.0], lean=10, roll=26, twist=-18, R=dict(foot=[0.8, 5.4, ANKLE]),
                  L=dict(foot=[-0.6, -0.4, ANKLE + 1.6], foot_pitch=40), armR=[30, 75, 20], armL=[-40, 80, 30]), "in"),
-        (5, pose(pelvis=[0.0, 2.0, 5.2], lean=-6, roll=8, twist=10, R=dict(foot=[2.2, 6.0, ANKLE + 0.6], foot_pitch=-20),
+        (5, pose(pelvis=[0.0, 3.2, 5.2], lean=-6, roll=10, twist=10, R=dict(foot=[2.2, 6.0, ANKLE + 0.6], foot_pitch=-20),
                  L=dict(foot=[-1.2, -0.6, ANKLE]), armR=[60, 85, 10], armL=[-60, 70, 20], squash=0.1), "out"),
-        (6, pose(pelvis=[-0.8, 1.6, 4.6], lean=-16, roll=-6, twist=16, R=dict(foot=[2.6, 5.4, ANKLE + 1.4], foot_pitch=-30),
+        (6, pose(pelvis=[-0.8, 2.6, 4.6], lean=-16, roll=-6, twist=16, R=dict(foot=[2.6, 5.4, ANKLE + 1.4], foot_pitch=-30),
                  L=dict(foot=[-1.2, -0.6, ANKLE]), armR=[80, 70, 20], armL=[-80, 60, 10]), "inout"),
         (8, pose(pelvis=[-0.6, 0.8, 5.6], lean=6, roll=-10, twist=6, R=dict(foot=[1.2, 3.4, ANKLE]),
                  L=dict(foot=[-1.6, -2.4, ANKLE + 1.2], foot_pitch=20), armR=[30, 50, 40], armL=[-30, 70, 40]), "inout"),
@@ -165,6 +168,7 @@ def crossed_stumble():
     write("crossed_stumble", fr, [80, 70, 60, 60, 50, 70, 90, 90, 90, 100, 110, 140], loop=False,
           root_local_px=rl,
           events={"commit": 2, "slip": 5, "stun_until": 11},
+          row_mods={"E": {"roll_k": 1.8, "lean_k": 1.4}, "W": {"roll_k": 1.8, "lean_k": 1.4}},
           atlas={"note": "defender gets crossed: commits to its right, slips, flails, recovers hunched; chain to "
                          "'stunned' or play 'beaten_spin' when beaten the other way"})
 

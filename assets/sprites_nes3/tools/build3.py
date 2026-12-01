@@ -44,18 +44,28 @@ def L2W(p, facing):
 def dust_layer(pose, facing):
     im = np.zeros((CH, CW, 4), np.uint8)
     yy, xx = np.mgrid[0:CH, 0:CW] + 0.5
-    n_sp = pose.get("speed", 0)
+    n_sp = int(round(pose.get("speed", 0) or 0))
     if n_sp:
         a = math.radians(facing)
         fx_, fy_ = -math.cos(a), -math.sin(a) * 0.75
         nrm = math.hypot(fx_, fy_)
         fx_, fy_ = fx_ / nrm, fy_ / nrm
-        for i, (h, ln, st) in enumerate(((5, 7, 6), (11, 9, 5), (16, 6, 7))[:n_sp]):
-            for t in range(ln):
-                x = int(round(GX + fx_ * (st + t) + (i - 1) * 2 * -fy_))
-                y = int(round(GY - h + fy_ * (st + t)))
-                if 0 <= x < CW and 0 <= y < CH:
-                    im[y, x] = (255, 255, 240, 200 - t * 18)
+        if abs(math.sin(a)) > 0.85:
+            # N/S rows: short streaks beside the hips / legs on both sides (never above the head)
+            for side in (-1, 1):
+                for i, (h, ln) in enumerate(((4, 4), (8, 5), (12, 3))[:n_sp]):
+                    for t in range(ln):
+                        x = GX + side * (7 + (i % 2))
+                        y = int(round(GY - h + (t if fy_ > 0 else -t)))
+                        if 0 <= x < CW and 0 <= y < CH:
+                            im[y, x] = (255, 255, 240, 200 - t * 30)
+        else:
+            for i, (h, ln, st) in enumerate(((5, 7, 6), (11, 9, 5), (16, 6, 7))[:n_sp]):
+                for t in range(ln):
+                    x = int(round(GX + fx_ * (st + t) + (i - 1) * 2 * -fy_))
+                    y = int(round(GY - h + fy_ * (st + t)))
+                    if 0 <= x < CW and 0 <= y < CH:
+                        im[y, x] = (255, 255, 240, 200 - t * 18)
     for (x, y, r) in pose.get("dust", ()):
         w = L2W((x, y, 0), facing)
         cx, cy = round(GX + w[0]) + 0.5, round(GY + w[1] * 0.75 - r * 0.6) + 0.5
@@ -109,17 +119,72 @@ def from_rgba(arr):
     return s
 
 
+def ball_hidden_run(frames_d, face):
+    """longest run of frames in which the ball (drawn at true depth) is fully covered by the body"""
+    run = best = 0
+    for pose in frames_d:
+        hidden = False
+        if pose.get("ball") is not None:
+            fc = face + pose.get("yaw", 0)
+            s, sk = R.draw(pose, fc, CW, CH, GX, GY)
+            w = L2W(pose["ball"], fc)
+            if not (w[1] > sk["pel"][1]):
+                cx, cy = int(round(GX + w[0])), int(round(GY + w[1] * 0.75 - pose["ball"][2] - 2))
+                cov = sum(1 for yy in range(cy - 2, cy + 3) for xx in range(cx - 2, cx + 3)
+                          if 0 <= yy < CH and 0 <= xx < CW and s[yy, xx] >= 0)
+                hidden = cov >= 24
+        run = run + 1 if hidden else 0
+        best = max(best, run)
+    return best
+
+
+def solve_row(mv, d, frames):
+    """ball choreography solver: pick the smallest body-facing offset (and/or mirrored version) that keeps the
+    ball from being hidden for more than one frame in a row on this row."""
+    from keys import mirror
+    base = R.body_facing(R.DIR_ANGLE[d], mv.get("cheat", False))
+    mirrored = [mirror(p) for p in frames]
+    best = None
+    mdir = R.DIR_ANGLE[d]
+    for off in (0, -15, 15, -30, 30, -40, 40, -50, 50):
+        rel = (base + off - mdir + 180) % 360 - 180
+        if abs(rel) > 50:  # never turn the body more than 50 deg away from the move direction
+            continue
+        for mir, fr in ((False, frames), (True, mirrored)):
+            h = ball_hidden_run(fr, base + off)
+            score = (max(0, h - 1), abs(off) + (10 if mir else 0))
+            if best is None or score < best[0]:
+                best = (score, off, mir, fr)
+            if h <= 1:
+                return base + off, mir, fr
+    return base + best[1], best[2], best[3]
+
+
 def render(mv):
     out = {}
+    solved = {}
     for d in R.DIRS:
         move_deg = R.DIR_ANGLE[d]
         face = R.body_facing(move_deg, mv.get("cheat", False))
+        if mv.get("ball_solve"):
+            face, mir, fr_solved = solve_row(mv, d, mv["frames"])
+            solved[d] = (face, mir)
         frs = []
         face0 = face
         frames_d = mv["frames"]
-        if d in mv.get("mirror_rows", ()):  # choreography: use the mirrored (left-side) version on this row
+        if mv.get("ball_solve"):
+            frames_d = fr_solved
+        elif d in mv.get("mirror_rows", ()):  # choreography: use the mirrored (left-side) version on this row
             from keys import mirror
             frames_d = [mirror(p) for p in frames_d]
+        rm = mv.get("row_mods", {}).get(d)
+        if rm:  # per-row readability boost (e.g. stronger tilt on rows where the motion is in depth)
+            import copy
+            frames_d = [copy.deepcopy(p) for p in frames_d]
+            for p in frames_d:
+                p["roll"] = p.get("roll", 0) * rm.get("roll_k", 1) + rm.get("roll_add", 0)
+                p["lean"] = p.get("lean", 0) * rm.get("lean_k", 1) + rm.get("lean_add", 0)
+                p["twist"] = p.get("twist", 0) * rm.get("twist_k", 1)
         for f, pose in enumerate(frames_d):
             face = face0 + pose.get("yaw", 0)
             base, sk = R.draw(pose, face, CW, CH, GX, GY)
@@ -154,12 +219,15 @@ def render(mv):
             frs.append(dict(base=base, pat=pats, hair=hairs, band=bands, fx=fx, fxo=fxo, ball=ball, shadow=shadow,
                             toes=toes, face=face0))
         out[d] = frs
+    if solved:
+        out["_solved"] = solved
     return out
 
 
 def build(name):
     mv = load_move(name)
     data = render(mv)
+    solved = data.pop("_solved", None)
     frames = len(mv["frames"])
     acc = np.zeros((CH, CW), bool)
     for d in R.DIRS:
@@ -267,6 +335,10 @@ def build(name):
         atlas["fx_over_note"] = "literal colours (stars etc.); draw OVER the body"
     if "fx" in atlas:
         atlas["fx_note"] = "literal colours (dust, speed lines); draw UNDER the body"
+    if solved:
+        atlas["mirrored_rows"] = [d for d in R.DIRS if solved[d][1]]
+        atlas["solver_note"] = ("ball choreography solver: per row, the body facing was turned by the smallest "
+                                "offset (and/or the move mirrored to the left foot) that keeps the ball visible")
     atlas.update(mv.get("atlas", {}))
     with open(os.path.join(odir, "atlas.json"), "w") as f:
         json.dump(atlas, f, indent=1)

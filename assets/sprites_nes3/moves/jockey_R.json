@@ -15,6 +15,16 @@
  "body_travel_px_per_frame": 1.5,
  "travel_axis": "y",
  "events": {},
+ "row_mods": {
+  "E": {
+   "roll_k": 2.4,
+   "lean_add": 4
+  },
+  "W": {
+   "roll_k": 2.4,
+   "lean_add": 4
+  }
+ },
  "atlas": {
   "note": "side shuffle to the facing's RIGHT (screen-clockwise); row = direction to the ball"
  },
@@ -23,11 +33,11 @@
    "pelvis": [
     0,
     0,
-    6.4
+    6.2
    ],
    "lean": 12,
    "twist": 1.85,
-   "roll": 0,
+   "roll": 8,
    "squash": 0.0,
    "yaw": 0,
    "R": {
@@ -61,11 +71,11 @@
    "pelvis": [
     0,
     0,
-    6.65
+    6.55
    ],
    "lean": 12,
    "twist": 0.77,
-   "roll": 0,
+   "roll": 8,
    "squash": 0.0,
    "yaw": 0,
    "R": {
@@ -103,7 +113,7 @@
    ],
    "lean": 12,
    "twist": -0.77,
-   "roll": 0,
+   "roll": 8,
    "squash": 0.0,
    "yaw": 0,
    "R": {
@@ -137,11 +147,11 @@
    "pelvis": [
     0,
     0,
-    6.65
+    6.55
    ],
    "lean": 12,
    "twist": -1.85,
-   "roll": 0,
+   "roll": 8,
    "squash": 0.0,
    "yaw": 0,
    "R": {
@@ -175,11 +185,11 @@
    "pelvis": [
     0,
     0,
-    6.4
+    6.2
    ],
    "lean": 12,
    "twist": -1.85,
-   "roll": 0,
+   "roll": 8,
    "squash": 0.0,
    "yaw": 0,
    "R": {
@@ -213,11 +223,11 @@
    "pelvis": [
     0,
     0,
-    6.65
+    6.55
    ],
    "lean": 12,
    "twist": -0.77,
-   "roll": 0,
+   "roll": 8,
    "squash": 0.0,
    "yaw": 0,
    "R": {
@@ -255,7 +265,7 @@
    ],
    "lean": 12,
    "twist": 0.77,
-   "roll": 0,
+   "roll": 8,
    "squash": 0.0,
    "yaw": 0,
    "R": {
@@ -289,11 +299,11 @@
    "pelvis": [
     0,
     0,
-    6.65
+    6.55
    ],
    "lean": 12,
    "twist": 1.85,
-   "roll": 0,
+   "roll": 8,
    "squash": 0.0,
    "yaw": 0,
    "R": {

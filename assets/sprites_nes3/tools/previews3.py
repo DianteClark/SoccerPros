@@ -135,7 +135,7 @@ def grid_gif(anim, look=LOOK_A, k=3):
     spans = [root_span(at, d) for d in DIRS]
     rx = max(max(abs(s[0]), abs(s[1])) for s in spans)
     ry = max(max(abs(s[2]), abs(s[3])) for s in spans)
-    extra = 60 if anim == "powershot" else 0
+    extra = 60 if anim == "powershot" else (34 if at.get("defender") else 0)
     cw = int(max(fw, 24) + 2 * rx + 12 + extra)
     ch = int(fh + 2 * ry + 10 + extra * 0.6)
     if "ball" in at and anim != "powershot":
@@ -161,7 +161,21 @@ def grid_gif(anim, look=LOOK_A, k=3):
             rx_, ry_, fl = timeline(at, d, f)
             if fl:
                 fl = (gx + int(rx_) + fl[0], gy + int(ry_) + fl[1]) + fl[2:]
-            p.draw(cell, anim, d, f, gx + int(round(rx_)), gy + int(round(ry_)), flight=fl)
+            dfd = at.get("defender")
+            if dfd:  # second actor (suggested reaction) - drawn in depth order with the attacker
+                ang = math.radians(i * 45)
+                off = dfd["offset_local_m"][0] * 16
+                dx_, dy_ = int(round(gx + off * math.cos(ang))), int(round(gy + off * math.sin(ang) * 0.75))
+                dd = DIRS[(i + 4) % 8]
+                dat = DEF.get(dfd["anim"])[0]
+                df = max(0, min(dat["frames"] - 1, f - dfd["start_on_attacker_frame"]))
+                if dy_ < gy:
+                    DEF.draw(cell, dfd["anim"], dd, df, dx_, dy_)
+                p.draw(cell, anim, d, f, gx + int(round(rx_)), gy + int(round(ry_)), flight=fl)
+                if dy_ >= gy:
+                    DEF.draw(cell, dfd["anim"], dd, df, dx_, dy_)
+            else:
+                p.draw(cell, anim, d, f, gx + int(round(rx_)), gy + int(round(ry_)), flight=fl)
             im.alpha_composite(cell, ((i % 4) * cw, (i // 4) * ch))
         frames.append(up(im, k))
         durs.append(ms)
@@ -253,6 +267,8 @@ def ingame(k=2):
     print("preview_ingame.png", (W * k, H * k))
 
 
+DEF = None
+BATCH_B = ["dribble", "crossover", "stepover", "drag_back", "cruyff", "nutmeg", "elastico", "burst_cut", "shield"]
 BATCH_A = ["idle", "walk", "jog", "sprint", "backpedal", "jockey_R", "jockey_L", "turn_R", "turn_L", "first_touch",
            "crossed_stumble", "stunned", "fall", "get_up", "beaten_spin"]
 
@@ -261,6 +277,12 @@ if __name__ == "__main__":
         for a in BATCH_A:
             grid_gif(a)
         batch_showcase("batchA_showcase.gif", BATCH_A)
+        sys.exit(0)
+    DEF = Player(LOOK_B)
+    if sys.argv[1:2] == ["batchB"]:
+        for a in BATCH_B:
+            grid_gif(a)
+        batch_showcase("batchB_showcase.gif", BATCH_B)
         sys.exit(0)
     if sys.argv[1:2] == ["grid"]:
         for a in sys.argv[2:]:

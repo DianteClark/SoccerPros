@@ -92,3 +92,29 @@ Shared files: `slots.json` (the same slot table as NES2), `ball.png` (5x5, 2 rol
 * Pose keys added: `yaw` (body turn during a move), `stars` (fx_over), `speed` (speed lines).
 * **Ball depth (owner's rule):** the ball is drawn at its true depth, with a 1 px dark outline. The QA `ball_hidden` check fails any move where the ball is fully hidden for 2 or more frames in a row. `crossover` and `powershot` still use the old `ball_on_top` cheat until they are reworked in Batches B and C.
 * Build: `python3 tools/author_a.py && python3 tools/build3.py && python3 tools/qa3.py && python3 tools/previews3.py batchA`
+
+### Batch A tweaks
+* `jockey_R` / `jockey_L`: the body leans into the shuffle. On the E and W rows the move file has `row_mods` that roughly double the tilt and add lean.
+* `crossed_stumble`: larger sideways weight shift (moved by the engine through `root_local_m`), with extra tilt on the E and W rows.
+* `sprint`: on the S and N rows the speed lines are short streaks beside the hips and legs on both sides. Other rows keep the trailing streaks.
+
+## Batch B: ball skills (ball at true depth)
+| move | frames | type | events / notes |
+|---|---|---|---|
+| dribble | 10 | distance loop, `stride_m` 2.0 | `touch_R` 9; ball rolls ahead in the right lane |
+| crossover | 12 | distance loop, `stride_m` 0.75 | push f0, ball crosses between the feet in **one frame** (f1/f7), receive f2/f8, cushion and set, push back f6 |
+| stepover | 12 | one-shot | right leg circles over the ball (`fake` 4), plants outside (6), weight sells right, left foot takes it away (`touch_L` 8) |
+| drag_back | 10 | one-shot, `end_turn` 4 | sole on the ball (`sole` 2), rolls it back past the right foot, hop, 180° turn |
+| cruyff | 12 | one-shot, `end_turn` 4 | plant (1), fake shot (3), inside drag behind the standing leg (`touch_R` 4), 180° turn left |
+| nutmeg | 12 | one-shot, 2 actors | feint (2), toe-poke (`touch_R` 4), `through_legs` 8; the attacker skips round. See `atlas.defender` below. |
+| elastico | 12 | one-shot | outside push (`touch_R` 2), snap round the ball (5), inside drag back (`touch_R` 6), explode left |
+| burst_cut | 10 | one-shot, `end_turn` -1 | inside touch (1), hard plant with dust (2), 45° burst left with speed lines (3) |
+| shield | 8 | loop | side-on hold-up; left arm toward the opponent (the row direction); right sole rolls the ball |
+
+`atlas.defender` (nutmeg) = `{anim: crossed_stumble, offset_local_m: [1.25, 0], facing: opposite, start_on_attacker_frame: 2}`.
+
+**Ball choreography solver** (`ball_solve` in the move file): for each row, `build3.py` tries the smallest body turn (never more than 50° from the move direction) and/or the left-foot mirror of the move. It picks the first one that keeps the ball from being hidden 2+ frames in a row. The result is in `atlas.body_facing_deg` and `atlas.mirrored_rows`. Ball lanes sit just outside the feet (y ≈ ±4.5 to ±5.5) and cross the centre in a single frame.
+
+**Known exceptions** (in the move file as `ball_hidden_allow`, which QA respects): on the **N row** only, the ball is behind the body for up to 2 frames in crossover and up to 3 frames in stepover, cruyff, nutmeg and elastico. Fixing that would need either a turn of more than 50° or an engine "x-ray" ball outline.
+
+Build: `python3 tools/author_b.py && python3 tools/build3.py <moves> && python3 tools/qa3.py && python3 tools/previews3.py batchB`

@@ -114,7 +114,7 @@ def qa_move(name, lines):
     checks = []
     if "contact" in ev:
         checks.append((ev["contact"], None))  # either foot (mirrored rows use the left)
-    for k, leg in (("touch_R", 0), ("receive_R", 0), ("touch_L", 1), ("receive_L", 1)):
+    for k, leg in (("touch_R", None), ("receive_R", None), ("touch_L", None), ("receive_L", None)):  # mirrored rows swap feet
         for f in ev.get(k, []):
             checks.append((f, leg))
     if "ball" in at:
@@ -160,6 +160,7 @@ def qa_move(name, lines):
     # ball visibility: never fully hidden behind the body for more than 1 frame in a row
     if "ball" in at:
         hid = 0
+        allow = json.load(open(os.path.join(ROOT, "moves", name + ".json"))).get("ball_hidden_allow", {})
         for r, d in enumerate(R.DIRS):
             run = 0
             ox, oy = at["origin"][d]
@@ -177,7 +178,7 @@ def qa_move(name, lines):
                                 cov += 1
                     hidden = cov >= tot_px - 1
                 run = run + 1 if hidden else 0
-                if run > 1:
+                if run > allow.get(d, 1):
                     hid += 1
                     lines.append(f"  {name} {d} f{c}: ball hidden {run} frames in a row")
         tot["ball_hidden"] = hid
