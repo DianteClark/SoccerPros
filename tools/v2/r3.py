@@ -157,3 +157,34 @@ def tone_for(lam, bias=0.0):
     if lam > 0.18:
         return 'mid'
     return 'shade'
+
+
+def smooth_by_key(lam, key):
+    """3x3 average of lam inside regions of equal key (key < 0 = empty). Returns a new array."""
+    m = key >= 0
+    if not m.any():
+        return lam
+    ys, xs = np.nonzero(m)
+    H, W = lam.shape
+    y0, y1 = max(0, ys.min() - 1), min(H, ys.max() + 2)
+    x0, x1 = max(0, xs.min() - 1), min(W, xs.max() + 2)
+    K = key[y0:y1, x0:x1]; L0 = lam[y0:y1, x0:x1]
+    sm = L0.copy()
+    hh, ww = K.shape
+    for kv in np.unique(K):
+        if kv < 0:
+            continue
+        mk = (K == kv).astype(float)
+        Lm = np.where(mk > 0, L0, 0.0)
+        pL, pm = np.pad(Lm, 1), np.pad(mk, 1)
+        num, den = Lm * 2.0, mk * 2.0
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx or dy:
+                    num += pL[1 + dy:1 + dy + hh, 1 + dx:1 + dx + ww]
+                    den += pm[1 + dy:1 + dy + hh, 1 + dx:1 + dx + ww]
+        sel = mk > 0
+        sm[sel] = num[sel] / den[sel]
+    out = lam.copy()
+    out[y0:y1, x0:x1] = sm
+    return out

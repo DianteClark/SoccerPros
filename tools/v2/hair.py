@@ -433,16 +433,22 @@ def render_hair(style, d):
             prims.append(pr)
         t, idx, n, pts = r3.cast(prims, W, H, CX, CY, S, TILT)
         flat_lim = flat * HR[1] if flat else None
+        # per-pixel light, hanging hair as vertical strands, then smoothed inside each tuft group
+        nn_all = n.copy()
+        kinds = np.array([p.kind for p in prims] + [''], dtype=object)[idx]
+        hang = np.isin(kinds, ['long', 'tail', 'dread', 'braid'])
+        nn_all[hang, 1] = 0.25
+        nn_all /= np.linalg.norm(nn_all, axis=-1, keepdims=True) + 1e-9
+        lam_t = nn_all @ LIGHT3
+        gkey = np.where(idx >= 0, np.array([p.grp for p in prims] + [-1])[idx], -1)
+        lam_t = r3.smooth_by_key(lam_t, gkey)
         for y, x in zip(*np.nonzero(idx >= 0)):
             if t[y, x] <= tb[y, x] or t[y, x] <= ht[y, x] + 0.05:
                 continue
             pr = prims[idx[y, x]]
             if flat_lim is not None and style.get('flat_tuft') and pts[y, x][1] > flat_lim:
                 continue
-            nn = n[y, x]
-            if pr.kind in ('long', 'tail', 'dread', 'braid'):
-                nn = np.array([nn[0], 0.25, nn[2]]); nn = nn / (np.linalg.norm(nn) + 1e-9)   # hanging hair = vertical cylinders
-            lam = float(nn @ LIGHT3)
+            lam = float(lam_t[y, x])
             tone = r3.tone_for(lam, 0.0)
             if pr.kind in ('braid', 'dread'):
                 # segment ridges along the length
