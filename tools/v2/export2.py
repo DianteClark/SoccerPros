@@ -8,7 +8,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from v2 import SLOTS, FXPAL, DIRS, DIRNAMES, BODYCH, FILLCH, Layer, shade, SKIN_TONES, HAIR_COLOURS
 import scene
-from scene import render_move, CW, CH
+from scene import render_move, CW, CH, CX, CY
 import hair as HAIR
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -31,7 +31,7 @@ def registry():
     try:
         import moves12
         for n, v in moves12.MOVES.items():
-            reg[n] = v
+            reg[n] = v[:3]
     except ModuleNotFoundError:
         pass
     return reg
@@ -238,7 +238,9 @@ def export_move(cat, name, fn, fw1, fh1, seed=1):
         sheets[aid].save(os.path.join(out_dir, f'actor_{aid}.png'))
         uvs[aid].save(os.path.join(out_dir, f'actor_{aid}_uv.png'))
     fx.save(os.path.join(out_dir, 'fx.png'))
-    atlas = dict(name=name, category=cat, frame_w=fw, frame_h=fh, frames=n, durations=durs, dirs=DIRS,
+    origin = {d: [int(CX - per_dir[d][1]), int(CY - per_dir[d][2])] for d in DIRS}   # where the move's start spot (world 0,0) sits in each frame
+    atlas = dict(name=name, category=cat, frame_w=fw, frame_h=fh, frames=n, durations=durs, dirs=DIRS, origin=origin,
+                 scale=2, scene_tilt=scene.SCENE_TILT,
                  actors=actor_ids, sheets={aid: f'actor_{aid}.png' for aid in actor_ids},
                  uv={aid: f'actor_{aid}_uv.png' for aid in actor_ids}, fx='fx.png', cells=cells)
     with open(os.path.join(out_dir, 'atlas.json'), 'w') as f:
@@ -338,6 +340,14 @@ if __name__ == '__main__':
     names = sys.argv[2:]
     reg = registry()
     write_slots()
+    if cat == 'moves12':
+        import moves12
+        todo = [(v[3], n) for n, v in moves12.MOVES.items() if not names or n in names]
+        for c, nm in todo:
+            fn, w, h = resolve(reg, nm)
+            iss = export_move(c, nm, fn, w, h)
+            print(c, nm, 'OK' if not iss else iss, flush=True)
+        sys.exit()
     if cat == 'hair':
         export_hair(); print('hair done'); sys.exit()
     for nm in names:
