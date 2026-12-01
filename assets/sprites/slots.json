@@ -1,4 +1,5 @@
 {
+ "version": 3,
  "slots": {
   "K": {
    "name": "outline",
@@ -6,7 +7,9 @@
     20,
     12,
     28
-   ]
+   ],
+   "base": "outline",
+   "tone": "fixed"
   },
   "S": {
    "name": "skin",
@@ -14,7 +17,9 @@
     255,
     0,
     0
-   ]
+   ],
+   "base": "skin",
+   "tone": "mid"
   },
   "s": {
    "name": "skin_shade",
@@ -22,7 +27,9 @@
     160,
     0,
     0
-   ]
+   ],
+   "base": "skin",
+   "tone": "shade"
   },
   "J": {
    "name": "jersey",
@@ -30,7 +37,9 @@
     0,
     255,
     0
-   ]
+   ],
+   "base": "jersey",
+   "tone": "mid"
   },
   "j": {
    "name": "jersey_shade",
@@ -38,7 +47,9 @@
     0,
     160,
     0
-   ]
+   ],
+   "base": "jersey",
+   "tone": "shade"
   },
   "T": {
    "name": "trim",
@@ -46,7 +57,9 @@
     0,
     0,
     255
-   ]
+   ],
+   "base": "trim",
+   "tone": "mid"
   },
   "t": {
    "name": "trim_shade",
@@ -54,7 +67,9 @@
     0,
     0,
     160
-   ]
+   ],
+   "base": "trim",
+   "tone": "shade"
   },
   "U": {
    "name": "sleeve",
@@ -62,7 +77,9 @@
     255,
     255,
     0
-   ]
+   ],
+   "base": "sleeve",
+   "tone": "mid"
   },
   "u": {
    "name": "sleeve_shade",
@@ -70,7 +87,9 @@
     160,
     160,
     0
-   ]
+   ],
+   "base": "sleeve",
+   "tone": "shade"
   },
   "A": {
    "name": "armband",
@@ -78,7 +97,9 @@
     255,
     128,
     0
-   ]
+   ],
+   "base": "armband",
+   "tone": "mid"
   },
   "a": {
    "name": "armband_shade",
@@ -86,7 +107,9 @@
     160,
     80,
     0
-   ]
+   ],
+   "base": "armband",
+   "tone": "shade"
   },
   "L": {
    "name": "forearm",
@@ -94,7 +117,9 @@
     255,
     0,
     255
-   ]
+   ],
+   "base": "forearm",
+   "tone": "mid"
   },
   "l": {
    "name": "forearm_shade",
@@ -102,7 +127,9 @@
     160,
     0,
     160
-   ]
+   ],
+   "base": "forearm",
+   "tone": "shade"
   },
   "N": {
    "name": "hand",
@@ -110,7 +137,9 @@
     0,
     255,
     255
-   ]
+   ],
+   "base": "hand",
+   "tone": "mid"
   },
   "n": {
    "name": "hand_shade",
@@ -118,7 +147,9 @@
     0,
     160,
     160
-   ]
+   ],
+   "base": "hand",
+   "tone": "shade"
   },
   "H": {
    "name": "shorts",
@@ -126,7 +157,9 @@
     128,
     0,
     255
-   ]
+   ],
+   "base": "shorts",
+   "tone": "mid"
   },
   "h": {
    "name": "shorts_shade",
@@ -134,7 +167,9 @@
     80,
     0,
     160
-   ]
+   ],
+   "base": "shorts",
+   "tone": "shade"
   },
   "Q": {
    "name": "shin",
@@ -142,7 +177,9 @@
     255,
     0,
     128
-   ]
+   ],
+   "base": "shin",
+   "tone": "mid"
   },
   "q": {
    "name": "shin_shade",
@@ -150,7 +187,9 @@
     160,
     0,
     80
-   ]
+   ],
+   "base": "shin",
+   "tone": "shade"
   },
   "O": {
    "name": "sock",
@@ -158,7 +197,9 @@
     0,
     128,
     255
-   ]
+   ],
+   "base": "sock",
+   "tone": "mid"
   },
   "o": {
    "name": "sock_shade",
@@ -166,7 +207,9 @@
     0,
     80,
     160
-   ]
+   ],
+   "base": "sock",
+   "tone": "shade"
   },
   "F": {
    "name": "boot",
@@ -174,7 +217,9 @@
     128,
     255,
     0
-   ]
+   ],
+   "base": "boot",
+   "tone": "mid"
   },
   "f": {
    "name": "boot_shade",
@@ -182,7 +227,9 @@
     80,
     160,
     0
-   ]
+   ],
+   "base": "boot",
+   "tone": "shade"
   },
   "E": {
    "name": "eye",
@@ -190,7 +237,9 @@
     64,
     64,
     64
-   ]
+   ],
+   "base": "eye",
+   "tone": "fixed"
   },
   "C": {
    "name": "hair",
@@ -198,7 +247,9 @@
     255,
     192,
     128
-   ]
+   ],
+   "base": "hair",
+   "tone": "mid"
   },
   "c": {
    "name": "hair_shade",
@@ -206,7 +257,9 @@
     192,
     128,
     64
-   ]
+   ],
+   "base": "hair",
+   "tone": "shade"
   },
   "X": {
    "name": "headband",
@@ -214,7 +267,9 @@
     128,
     255,
     255
-   ]
+   ],
+   "base": "headband",
+   "tone": "mid"
   },
   "x": {
    "name": "headband_shade",
@@ -222,10 +277,387 @@
     80,
     160,
     160
-   ]
+   ],
+   "base": "headband",
+   "tone": "shade"
+  },
+  "B": {
+   "name": "brow",
+   "rgb": [
+    255,
+    64,
+    192
+   ],
+   "base": "brow",
+   "tone": "mid"
+  },
+  "b": {
+   "name": "brow_shade",
+   "rgb": [
+    160,
+    40,
+    120
+   ],
+   "base": "brow",
+   "tone": "shade"
+  },
+  "G": {
+   "name": "boot_trim",
+   "rgb": [
+    64,
+    255,
+    192
+   ],
+   "base": "boot_trim",
+   "tone": "mid"
+  },
+  "g": {
+   "name": "boot_trim_shade",
+   "rgb": [
+    40,
+    160,
+    120
+   ],
+   "base": "boot_trim",
+   "tone": "shade"
+  },
+  "W": {
+   "name": "eye_white",
+   "rgb": [
+    232,
+    232,
+    232
+   ],
+   "base": "eye_white",
+   "tone": "fixed"
+  },
+  "uE000": {
+   "name": "skin_hi",
+   "rgb": [
+    254,
+    127,
+    127
+   ],
+   "base": "skin",
+   "tone": "hi"
+  },
+  "uE001": {
+   "name": "skin_deep",
+   "rgb": [
+    102,
+    0,
+    0
+   ],
+   "base": "skin",
+   "tone": "deep"
+  },
+  "uE004": {
+   "name": "jersey_hi",
+   "rgb": [
+    127,
+    254,
+    127
+   ],
+   "base": "jersey",
+   "tone": "hi"
+  },
+  "uE005": {
+   "name": "jersey_deep",
+   "rgb": [
+    0,
+    102,
+    0
+   ],
+   "base": "jersey",
+   "tone": "deep"
+  },
+  "uE008": {
+   "name": "trim_hi",
+   "rgb": [
+    127,
+    127,
+    254
+   ],
+   "base": "trim",
+   "tone": "hi"
+  },
+  "uE009": {
+   "name": "trim_deep",
+   "rgb": [
+    0,
+    0,
+    102
+   ],
+   "base": "trim",
+   "tone": "deep"
+  },
+  "uE00C": {
+   "name": "sleeve_hi",
+   "rgb": [
+    254,
+    254,
+    127
+   ],
+   "base": "sleeve",
+   "tone": "hi"
+  },
+  "uE00D": {
+   "name": "sleeve_deep",
+   "rgb": [
+    102,
+    102,
+    0
+   ],
+   "base": "sleeve",
+   "tone": "deep"
+  },
+  "uE010": {
+   "name": "armband_hi",
+   "rgb": [
+    254,
+    191,
+    127
+   ],
+   "base": "armband",
+   "tone": "hi"
+  },
+  "uE011": {
+   "name": "armband_deep",
+   "rgb": [
+    102,
+    51,
+    0
+   ],
+   "base": "armband",
+   "tone": "deep"
+  },
+  "uE014": {
+   "name": "forearm_hi",
+   "rgb": [
+    254,
+    127,
+    254
+   ],
+   "base": "forearm",
+   "tone": "hi"
+  },
+  "uE015": {
+   "name": "forearm_deep",
+   "rgb": [
+    102,
+    0,
+    102
+   ],
+   "base": "forearm",
+   "tone": "deep"
+  },
+  "uE018": {
+   "name": "hand_hi",
+   "rgb": [
+    127,
+    254,
+    254
+   ],
+   "base": "hand",
+   "tone": "hi"
+  },
+  "uE019": {
+   "name": "hand_deep",
+   "rgb": [
+    0,
+    102,
+    102
+   ],
+   "base": "hand",
+   "tone": "deep"
+  },
+  "uE01C": {
+   "name": "shorts_hi",
+   "rgb": [
+    191,
+    127,
+    254
+   ],
+   "base": "shorts",
+   "tone": "hi"
+  },
+  "uE01D": {
+   "name": "shorts_deep",
+   "rgb": [
+    51,
+    0,
+    102
+   ],
+   "base": "shorts",
+   "tone": "deep"
+  },
+  "uE020": {
+   "name": "shin_hi",
+   "rgb": [
+    254,
+    127,
+    191
+   ],
+   "base": "shin",
+   "tone": "hi"
+  },
+  "uE021": {
+   "name": "shin_deep",
+   "rgb": [
+    102,
+    0,
+    51
+   ],
+   "base": "shin",
+   "tone": "deep"
+  },
+  "uE024": {
+   "name": "sock_hi",
+   "rgb": [
+    127,
+    191,
+    254
+   ],
+   "base": "sock",
+   "tone": "hi"
+  },
+  "uE025": {
+   "name": "sock_deep",
+   "rgb": [
+    0,
+    51,
+    102
+   ],
+   "base": "sock",
+   "tone": "deep"
+  },
+  "uE028": {
+   "name": "boot_hi",
+   "rgb": [
+    191,
+    254,
+    127
+   ],
+   "base": "boot",
+   "tone": "hi"
+  },
+  "uE029": {
+   "name": "boot_deep",
+   "rgb": [
+    51,
+    102,
+    0
+   ],
+   "base": "boot",
+   "tone": "deep"
+  },
+  "uE02C": {
+   "name": "boot_trim_hi",
+   "rgb": [
+    159,
+    254,
+    223
+   ],
+   "base": "boot_trim",
+   "tone": "hi"
+  },
+  "uE02D": {
+   "name": "boot_trim_deep",
+   "rgb": [
+    25,
+    102,
+    76
+   ],
+   "base": "boot_trim",
+   "tone": "deep"
+  },
+  "uE030": {
+   "name": "hair_hi",
+   "rgb": [
+    254,
+    223,
+    191
+   ],
+   "base": "hair",
+   "tone": "hi"
+  },
+  "uE031": {
+   "name": "hair_deep",
+   "rgb": [
+    102,
+    76,
+    51
+   ],
+   "base": "hair",
+   "tone": "deep"
+  },
+  "uE034": {
+   "name": "headband_hi",
+   "rgb": [
+    191,
+    254,
+    254
+   ],
+   "base": "headband",
+   "tone": "hi"
+  },
+  "uE035": {
+   "name": "headband_deep",
+   "rgb": [
+    51,
+    102,
+    102
+   ],
+   "base": "headband",
+   "tone": "deep"
+  },
+  "uE038": {
+   "name": "brow_hi",
+   "rgb": [
+    254,
+    159,
+    223
+   ],
+   "base": "brow",
+   "tone": "hi"
+  },
+  "uE039": {
+   "name": "brow_deep",
+   "rgb": [
+    102,
+    25,
+    76
+   ],
+   "base": "brow",
+   "tone": "deep"
   }
  },
  "fx": {
+  "w": [
+   255,
+   255,
+   255
+  ],
+  "9": [
+   212,
+   214,
+   226
+  ],
+  "0": [
+   146,
+   146,
+   172
+  ],
+  "p": [
+   30,
+   26,
+   44
+  ],
+  "P": [
+   78,
+   70,
+   98
+  ],
   "1": [
    252,
    252,
@@ -276,6 +708,32 @@
    0,
    0
   ]
+ },
+ "tones": {
+  "mid": "c",
+  "hi": "c + (255-c)*k + (6,4,0), k=0.30 (0.22 if luma<=60)",
+  "shade": "(r*0.75, g*0.64, b*0.70+16)",
+  "deep": "(r*0.45+4, g*0.33+2, b*0.42+18)"
+ },
+ "bases": {
+  "skin": "skin tone",
+  "jersey": "shirt main",
+  "trim": "collar / pattern 2nd colour",
+  "sleeve": "sleeve colour (usually jersey)",
+  "armband": "captain band; = sleeve colour when none",
+  "forearm": "= sleeve (long sleeves) or skin (short)",
+  "hand": "= skin, or glove colour",
+  "shorts": "shorts",
+  "shin": "= sock (long socks) or skin (short)",
+  "sock": "socks",
+  "boot": "boots",
+  "boot_trim": "boot stripe/logo",
+  "hair": "hair colour",
+  "brow": "eyebrows (= hair, or hair shade for light hair)",
+  "headband": "headband / accessory colour",
+  "outline": "fixed",
+  "eye": "fixed",
+  "eye_white": "fixed"
  },
  "patterns": [
   "plain",
@@ -393,5 +851,5 @@
    90
   ]
  ],
- "note": "Body sheets use slot colours; lower-case slots are the shade of the upper-case one. UV sheets: R=u across torso, G=v waist->collar, B=255 where the jersey pattern applies."
+ "note": "See assets/CONTRACT.md. Every pixel colour of actor/hair sheets is an exact slot rgb; recolour = tone(base colour of the look). UV sheets: R=u across torso, G=v waist->collar, B=255 front of shirt, 160 back."
 }

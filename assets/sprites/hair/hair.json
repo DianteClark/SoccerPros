@@ -223,8 +223,113 @@
    "id": 40,
    "name": "silver_swept",
    "file": "hair_40_silver_swept.png"
+  },
+  {
+   "id": 41,
+   "name": "french_crop",
+   "file": "hair_41_french_crop.png"
+  },
+  {
+   "id": 42,
+   "name": "caesar",
+   "file": "hair_42_caesar.png"
+  },
+  {
+   "id": 43,
+   "name": "waves",
+   "file": "hair_43_waves.png"
+  },
+  {
+   "id": 44,
+   "name": "high_top",
+   "file": "hair_44_high_top.png"
+  },
+  {
+   "id": 45,
+   "name": "frohawk",
+   "file": "hair_45_frohawk.png"
+  },
+  {
+   "id": 46,
+   "name": "mullet",
+   "file": "hair_46_mullet.png"
+  },
+  {
+   "id": 47,
+   "name": "bob",
+   "file": "hair_47_bob.png"
+  },
+  {
+   "id": 48,
+   "name": "pixie",
+   "file": "hair_48_pixie.png"
+  },
+  {
+   "id": 49,
+   "name": "box_braids",
+   "file": "hair_49_box_braids.png"
+  },
+  {
+   "id": 50,
+   "name": "space_buns",
+   "file": "hair_50_space_buns.png"
+  },
+  {
+   "id": 51,
+   "name": "wolf_cut",
+   "file": "hair_51_wolf_cut.png"
+  },
+  {
+   "id": 52,
+   "name": "half_up",
+   "file": "hair_52_half_up.png"
+  },
+  {
+   "id": 53,
+   "name": "dread_ponytail",
+   "file": "hair_53_dread_ponytail.png"
+  },
+  {
+   "id": 54,
+   "name": "anime_hero",
+   "file": "hair_54_anime_hero.png"
+  },
+  {
+   "id": 55,
+   "name": "side_swept_long",
+   "file": "hair_55_side_swept_long.png"
   }
  ],
  "headband": "headband.png",
- "note": "front drawn after the body, back before it; rotate by head.rot*90deg clockwise about the head centre"
+ "accessories": [
+  {
+   "name": "headband",
+   "file": "headband.png",
+   "slot": "headband (X)",
+   "layer": "front (after hair)",
+   "hides_hair_top": false
+  },
+  {
+   "name": "hairband",
+   "file": "acc_hairband.png",
+   "slot": "headband (X)",
+   "layer": "front (after hair)",
+   "hides_hair_top": false
+  },
+  {
+   "name": "cap",
+   "file": "acc_cap.png",
+   "slot": "headband (X)",
+   "layer": "front (after hair)",
+   "hides_hair_top": true
+  },
+  {
+   "name": "beanie",
+   "file": "acc_beanie.png",
+   "slot": "headband (X)",
+   "layer": "front (after hair)",
+   "hides_hair_top": true
+  }
+ ],
+ "note": "front drawn after the body, back before it; rotate by head.rot*90deg clockwise about the head centre. Colours are slot colours (slots.json): hair C in 4 tones, outline K; accessories use the headband slot X in 4 tones. Accessory sheets have one row (8 dirs) and are drawn after the hair front layer."
 }

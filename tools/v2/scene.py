@@ -154,7 +154,7 @@ def draw_ball(fr, d, x, h, z, spin, occluders):
     if h > 2.5:
         Xs, Ys, _ = P(cam0(d), x, 0, z)
         shadow(fr, Xs, Ys, 10)
-    src = BALL[spin % 3]
+    src = BALL[spin % len(BALL)]
     n = src.shape[0]
     x0, y0 = int(round(X - n / 2)), int(round(Y - n / 2))
     nearer = [m for (Dp, m) in occluders if Dp > D + 1.0]
@@ -189,6 +189,17 @@ def render_parts(parts, d):
             main_lay = lay
     drawn.sort(key=lambda a: round(a['depth'], 1))
     fr.actors = drawn
+    for a in drawn:      # soft ground shadow under every actor (semi-transparent 'k')
+        p = a['pose']
+        cb = Cam(DIRS[(DIRS.index(d) + a['turn']) % 8])
+        Xa, Ya, _ = P(c0, a['x'], 0, a['z'])
+        (Xs, Ys), _ = cb.proj(np.array([0.0, 0.0, p.get('dz', 0.0)]), Xa, Ya)
+        lying = 'ground' in p and abs(p.get('torso', 0)) > 45
+        rx, ry = (11.0, 3.2) if lying else (7.5, 2.6)
+        for yy in range(int(Ys - ry - 1), int(Ys + ry + 2)):
+            for xx in range(int(Xs - rx - 1), int(Xs + rx + 2)):
+                if ((xx + 0.5 - Xs) / rx) ** 2 + ((yy + 0.5 - Ys - 0.5) / ry) ** 2 < 1:
+                    _put(fr, xx, yy, 'k')
     for g in parts.get('ghost', []):
         pose, turn, x, z = g[:4]
         X, Y, _ = P(c0, x, 0, z)

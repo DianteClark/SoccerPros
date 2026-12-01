@@ -6,7 +6,7 @@ import sys, os, json, random, math
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from v2 import SLOTS, FXPAL, DIRS, DIRNAMES, BODYCH, FILLCH, Layer, shade, SKIN_TONES, HAIR_COLOURS
+from v2 import SLOTS, SLOT_BASE, tone_rgb, FXPAL, DIRS, DIRNAMES, BODYCH, FILLCH, Layer, shade, SKIN_TONES, HAIR_COLOURS
 import scene
 from scene import render_move, CW, CH, CX, CY
 import hair as HAIR
@@ -111,27 +111,40 @@ def random_look(rng, team=None):
 
 
 def look_palette(lk):
+    """slot char -> RGB for one look (reference implementation of the recolour rules)."""
+    key = id(lk)
+    if key in _pal_cache and _pal_cache[key][0] is lk:
+        return _pal_cache[key][1]
     s, j, t = lk['skin'], lk['jersey'], lk['trim']
-    pal = {'K': (20, 12, 28), 'E': (24, 16, 20), 'S': s, 'J': j, 'T': t, 'U': j, 'A': lk['armband'] or j,
-           'L': j if lk['long_sleeve'] else s, 'N': lk['gloves'] or s, 'H': lk['shorts'],
-           'Q': lk['sock'] if lk['long_sock'] else s, 'O': lk['sock'], 'F': lk['boot'],
-           'C': lk['hair_col'], 'X': lk['headband'] or (250, 250, 250)}
-    for k in list(pal):
-        if k.isupper() and k not in 'KE':
-            pal[k.lower()] = shade(pal[k])
+    sleeve = lk.get('sleeve') or j
+    base = {'skin': s, 'jersey': j, 'trim': t, 'sleeve': sleeve, 'armband': lk['armband'] or sleeve,
+            'forearm': sleeve if lk['long_sleeve'] else s, 'hand': lk['gloves'] or s, 'shorts': lk['shorts'],
+            'shin': lk['sock'] if lk['long_sock'] else s, 'sock': lk['sock'], 'boot': lk['boot'],
+            'boot_trim': lk.get('boot_trim') or ((250, 250, 250) if sum(lk['boot']) < 300 else (30, 30, 36)),
+            'hair': lk['hair_col'], 'brow': tone_rgb(lk['hair_col'], 'shade') if sum(lk['hair_col']) > 200 else lk['hair_col'],
+            'headband': lk['headband'] or (250, 250, 250),
+            'outline': (20, 12, 28), 'eye': (24, 16, 20), 'eye_white': (236, 236, 228)}
+    pal = {}
+    for ch, (nm, tone) in SLOT_BASE.items():
+        pal[ch] = base[nm] if tone == 'fixed' else tone_rgb(base[nm], tone)
+    _pal_cache[key] = (lk, pal)
     return pal
+
+
+_pal_cache = {}
+import r3 as _r3
+_J2T = str.maketrans({_r3.tch('J', t): _r3.tch('T', t) for t in _r3.TONES})
 
 
 def paint_actor(img_px, lay_c, uv, isuv, lk, ox, oy, W, H):
     pal = look_palette(lk)
-    jt, tt = pal['T'], pal['t']
     h, w = lay_c.shape
     ys, xs = np.nonzero(lay_c != '.')
     for y, x in zip(ys, xs):
         ch = lay_c[y, x]
         col = pal.get(ch, (255, 0, 255))
-        if isuv[y, x] and ch in 'Jj' and pattern_is_trim(lk['pattern'], uv[y, x, 0] / 255, uv[y, x, 1] / 255):
-            col = jt if ch == 'J' else tt
+        if isuv[y, x] and SLOT_BASE.get(ch, ('',))[0] == 'jersey' and pattern_is_trim(lk['pattern'], uv[y, x, 0] / 255, uv[y, x, 1] / 255):
+            col = pal[ch.translate(_J2T)]
         X, Y = x + ox, y + oy
         if 0 <= X < W and 0 <= Y < H:
             img_px[X, Y] = col + (255,)
@@ -222,7 +235,7 @@ def export_move(cat, name, fn, fw1, fh1, seed=1):
                     sp[k * fw + x, r * fh + y] = SLOTS[ch][1] + (255,)
                     if lay.isuv[y0 + y, x0 + x]:
                         u, v = lay.uv[y0 + y, x0 + x]
-                        up[k * fw + x, r * fh + y] = (int(u), int(v), 255, 255)
+                        up[k * fw + x, r * fh + y] = (int(u), int(v), 160 if getattr(lay, 'uvback', None) is not None and lay.uvback[y0 + y, x0 + x] else 255, 255)
                 an = a['anchor']
                 cell.append(dict(id=a['id'], order=order, head=dict(x=round(float(an['x']) - x0, 1), y=round(float(an['y']) - y0, 1),
                                                                      dir=an['dir'], rot=int(an['rot']))))
@@ -299,40 +312,65 @@ def preview(out_dir, name, per_dir, actor_ids, fw, fh, n, durs, seed):
     q[0].save(os.path.join(out_dir, 'preview.gif'), save_all=True, append_images=q[1:], duration=durs, loop=0, disposal=1)
 
 
+def _overlay_png(lays_rows, path):
+    img = Image.new('RGBA', (56 * 8, 56 * len(lays_rows)), (0, 0, 0, 0))
+    px = img.load()
+    for r, row in enumerate(lays_rows):
+        for c, lay in enumerate(row):
+            ys, xs = np.nonzero(lay.c != '.')
+            for y, x in zip(ys, xs):
+                px[c * 56 + x + 8, r * 56 + y + 8] = SLOTS[lay.c[y, x]][1] + (255,)
+    img.save(path)
+
+
 def export_hair():
     d0 = os.path.join(OUT, 'hair')
     os.makedirs(d0, exist_ok=True)
+    for f in os.listdir(d0):
+        if f.startswith('hair_') and f.endswith('.png'):
+            os.remove(os.path.join(d0, f))
     meta = []
     for i, st in enumerate(HAIR.STYLES):
-        img = Image.new('RGBA', (56 * 8, 56 * 2), (0, 0, 0, 0))
-        px = img.load()
-        for c, d in enumerate(DIRS):
+        fronts, backs = [], []
+        for d in DIRS:
             fr, bk = HAIR.render_hair(st, d)
-            for r, lay in enumerate((fr, bk)):
-                ys, xs = np.nonzero(lay.c != '.')
-                for y, x in zip(ys, xs):
-                    px[c * 56 + x + 8, r * 56 + y + 8] = SLOTS[lay.c[y, x]][1] + (255,)
-        img.save(os.path.join(d0, f'hair_{i:02d}_{st["name"]}.png'))
-        meta.append(dict(id=i, name=st['name'], file=f'hair_{i:02d}_{st["name"]}.png'))
-    hb = Image.new('RGBA', (56 * 8, 56), (0, 0, 0, 0)); px = hb.load()
-    for c, d in enumerate(DIRS):
-        lay = HAIR.render_headband(d)
-        ys, xs = np.nonzero(lay.c != '.')
-        for y, x in zip(ys, xs):
-            px[c * 56 + x + 8, y + 8] = SLOTS[lay.c[y, x]][1] + (255,)
-    hb.save(os.path.join(d0, 'headband.png'))
+            fronts.append(fr); backs.append(bk)
+        fn = f'hair_{i:02d}_{st["name"]}.png'
+        _overlay_png([fronts, backs], os.path.join(d0, fn))
+        meta.append(dict(id=i, name=st['name'], file=fn))
+    acc = []
+    for nm, f in HAIR.ACCESSORIES.items():
+        fn = 'headband.png' if nm == 'headband' else f'acc_{nm}.png'
+        _overlay_png([[f(d) for d in DIRS]], os.path.join(d0, fn))
+        acc.append(dict(name=nm, file=fn, slot='headband (X)', layer='front (after hair)',
+                        hides_hair_top=nm in ('cap', 'beanie')))
     with open(os.path.join(d0, 'hair.json'), 'w') as f:
         json.dump(dict(cell=56, head_centre=[28, 28], rows=['front', 'back'], dirs=DIRS, styles=meta,
-                       headband='headband.png', note='front drawn after the body, back before it; rotate by head.rot*90deg clockwise about the head centre'), f, indent=1)
+                       headband='headband.png', accessories=acc,
+                       note='front drawn after the body, back before it; rotate by head.rot*90deg clockwise about the head centre. '
+                            'Colours are slot colours (slots.json): hair C in 4 tones, outline K; accessories use the headband slot X in 4 tones. '
+                            'Accessory sheets have one row (8 dirs) and are drawn after the hair front layer.'), f, indent=1)
 
 
 def write_slots():
     os.makedirs(OUT, exist_ok=True)
+    slots = {}
+    for k, v in SLOTS.items():
+        base, tone = SLOT_BASE.get(k, (v[0], 'fixed'))
+        e = dict(name=v[0], rgb=list(v[1]), base=base, tone=tone)
+        slots[k if ord(k) < 0xE000 else 'u%04X' % ord(k)] = e
     with open(os.path.join(OUT, 'slots.json'), 'w') as f:
-        json.dump(dict(slots={k: dict(name=v[0], rgb=v[1]) for k, v in SLOTS.items()}, fx=FXPAL,
+        json.dump(dict(version=3, slots=slots, fx={k: list(v) for k, v in FXPAL.items()},
+                       tones=dict(mid='c', hi='c + (255-c)*k + (6,4,0), k=0.30 (0.22 if luma<=60)',
+                                  shade='(r*0.75, g*0.64, b*0.70+16)', deep='(r*0.45+4, g*0.33+2, b*0.42+18)'),
+                       bases=dict(skin='skin tone', jersey='shirt main', trim='collar / pattern 2nd colour', sleeve='sleeve colour (usually jersey)',
+                                  armband='captain band; = sleeve colour when none', forearm='= sleeve (long sleeves) or skin (short)',
+                                  hand='= skin, or glove colour', shorts='shorts', shin='= sock (long socks) or skin (short)', sock='socks',
+                                  boot='boots', boot_trim='boot stripe/logo', hair='hair colour', brow='eyebrows (= hair, or hair shade for light hair)',
+                                  headband='headband / accessory colour', outline='fixed', eye='fixed', eye_white='fixed'),
                        patterns=PATTERNS, skin_tones=SKIN_TONES, hair_colours=HAIR_COLOURS,
-                       note='Body sheets use slot colours; lower-case slots are the shade of the upper-case one. '
-                            'UV sheets: R=u across torso, G=v waist->collar, B=255 where the jersey pattern applies.'), f, indent=1)
+                       note='See assets/CONTRACT.md. Every pixel colour of actor/hair sheets is an exact slot rgb; recolour = '
+                            'tone(base colour of the look). UV sheets: R=u across torso, G=v waist->collar, B=255 front of shirt, 160 back.'), f, indent=1)
 
 
 if __name__ == '__main__':

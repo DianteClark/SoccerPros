@@ -51,12 +51,53 @@ SLOTS = {
     'C': ('hair', (255, 192, 128)), 'c': ('hair_shade', (192, 128, 64)),
     'X': ('headband', (128, 255, 255)), 'x': ('headband_shade', (80, 160, 160)),
 }
+# v3: tone slots. Every recolourable base has 4 tones: hi, mid (UPPER), shade (lower), deep.
+SLOTS['B'] = ('brow', (255, 64, 192)); SLOTS['b'] = ('brow_shade', (160, 40, 120))
+SLOTS['G'] = ('boot_trim', (64, 255, 192)); SLOTS['g'] = ('boot_trim_shade', (40, 160, 120))
+SLOTS['W'] = ('eye_white', (232, 232, 232))
+import r3 as _r3
+SLOT_BASE = {}          # char -> (base slot name, tone)
+for _b in _r3.BASES:
+    _nm, _rgb = SLOTS[_b]
+    SLOT_BASE[_b] = (_nm, 'mid'); SLOT_BASE[_b.lower()] = (_nm, 'shade')
+    _used = set(v[1] for v in SLOTS.values())
+    _hi = tuple(int(v * 0.5 + 127) for v in _rgb)
+    _dp = tuple(int(v * 0.4) for v in _rgb)
+    while _hi in _used:
+        _hi = (_hi[0], _hi[1], _hi[2] - 3)
+    while _dp in _used:
+        _dp = (_dp[0], _dp[1], _dp[2] + 3)
+    SLOTS[_r3.tch(_b, 'hi')] = (_nm + '_hi', _hi)
+    SLOTS[_r3.tch(_b, 'deep')] = (_nm + '_deep', _dp)
+    SLOT_BASE[_r3.tch(_b, 'hi')] = (_nm, 'hi'); SLOT_BASE[_r3.tch(_b, 'deep')] = (_nm, 'deep')
+SLOT_BASE['K'] = ('outline', 'fixed'); SLOT_BASE['E'] = ('eye', 'fixed'); SLOT_BASE['W'] = ('eye_white', 'fixed')
+_cols = [v[1] for v in SLOTS.values()]
+assert len(_cols) == len(set(_cols)), 'slot export colours must be unique'
+
+
+def tone_rgb(c, tone):
+    """Reference recolour ramp (documented in assets/CONTRACT.md)."""
+    r, g, b = c
+    if tone == 'mid':
+        return (int(r), int(g), int(b))
+    lum = 0.3 * r + 0.59 * g + 0.11 * b
+    if tone == 'hi':
+        k = 0.30 if lum > 60 else 0.22
+        return (min(255, int(r + (255 - r) * k + 6)), min(255, int(g + (255 - g) * k + 4)), min(255, int(b + (255 - b) * k)))
+    if tone == 'shade':
+        return (int(r * 0.75), int(g * 0.64), int(b * 0.70 + 16))
+    if tone == 'deep':
+        return (int(r * 0.45 + 4), int(g * 0.33 + 2), int(b * 0.42 + 18))
+    return c
+
+
 # fixed effect colours (not recoloured)
-FXPAL = {'1': (252, 252, 252), '2': (248, 184, 0), '3': (228, 92, 16), '4': (168, 16, 0), '5': (60, 188, 252),
+FXPAL = {'w': (255, 255, 255), '9': (212, 214, 226), '0': (146, 146, 172), 'p': (30, 26, 44), 'P': (78, 70, 98),
+         '1': (252, 252, 252), '2': (248, 184, 0), '3': (228, 92, 16), '4': (168, 16, 0), '5': (60, 188, 252),
          '6': (188, 188, 188), '7': (88, 24, 136), '8': (32, 56, 236), 'K': (0, 0, 0), 'k': (0, 0, 0)}
 SHADE = {c: c.lower() for c in 'SJTUALNHQOFCX'}
-BODYCH = set('KSsJjTtUuAaLlNnHhQqOoFfE')
-FILLCH = BODYCH - {'K', 'E'}
+BODYCH = set(k for k in SLOTS if SLOT_BASE.get(k, ('', ''))[0] not in ('hair', 'headband'))
+FILLCH = BODYCH - {'K'}
 # v1 effect letters -> v2 effect digits
 FXMAP = {'W': '1', 'Y': '2', 'O': '3', 'R': '4', 'L': '5', 'G': '6', 'B': '8', 'K': '7', 'k': 'k'}
 
@@ -219,69 +260,6 @@ def render_actor(pose, d, W, H, ox, oy, turn=0):
     head_c = neck + _sag(P['torso'] + P['head']) * L_NECK
     lat = np.array([1.0, 0, 0])
 
-    def P2(p):
-        return cam.proj(p, ox, oy)
-
-    parts = []
-
-    def limb(base, a1, a2, l1, l2, side, spread, is_arm, foot=None):
-        lay = Layer(W, H)
-        v1 = _sag(a1, spread, side)
-        k = base + v1 * l1
-        v2 = _sag(a2, spread * 0.5, side)
-        e = k + v2 * l2
-        (b2, db), (k2, dk), (e2, de) = P2(base), P2(k), P2(e)
-        if is_arm:
-            seg(lay, b2, k2, ARM_W, 'L', 'l')
-            seg(lay, k2, e2, ARM_W, 'L', 'l')
-            hs, _ = P2(k + v2 * (l2 - 0.9))
-            seg(lay, hs, e2, ARM_W + 0.6, 'N', 'n')
-            a0, _ = P2(base + v1 * 0.95); a1_, _ = P2(base + v1 * 1.35)
-            s1, _ = P2(base + v1 * 1.0)
-            seg(lay, b2, s1, ARM_W + 1.4, 'U', 'u')
-            seg(lay, a0, a1_, ARM_W + 1.0, 'A', 'a')
-        else:
-            if foot is not None:
-                fv = _sag(foot)
-                t2, _ = P2(e + fv * L_FOOT)
-                h2, _ = P2(e - fv * 0.6)
-                seg(lay, h2, t2, 4.4, 'F', 'f')
-            seg(lay, b2, k2, LIMB_W, 'S', 's')
-            mid, _ = P2(k + v2 * (l2 * 0.45))
-            seg(lay, k2, mid, LIMB_W, 'Q', 'q')
-            seg(lay, mid, e2, LIMB_W, 'O', 'o')
-            sh, _ = P2(base + v1 * 1.8)
-            seg(lay, b2, sh, LIMB_W + 1.8, 'H', 'h')
-            if foot is not None:   # sole row so the boot always shows under the shin
-                sole = (e2[0], e2[1] + 1.6)
-                seg(lay, (sole[0] - 1.8, sole[1]), (sole[0] + 1.8, sole[1]), 2.0, 'F', 'f')
-        outline(lay)
-        return (db + dk + de) / 3, lay, e
-
-    hands = {}
-    for side, (a, ee) in ((1, ('fa', 'fe')), (-1, ('ba', 'be'))):
-        base = shoulder_c + lat * SHOULDER_W * side
-        dep, lay, e = limb(base, P[a], P[ee], L_UARM, L_FARM, side, P['aspread'], True)
-        parts.append((dep, lay)); hands[side] = e
-    for side, (a, k, ft) in ((1, ('fl', 'fk', 'ffoot')), (-1, ('bl', 'bk', 'bfoot'))):
-        base = pelvis + lat * HIP_W * side
-        foot = P.get(ft, P[k] - 90)
-        dep, lay, _ = limb(base, P[a], P[k], L_THIGH, L_SHIN, side, P['lspread'], False, foot)
-        parts.append((dep, lay))
-
-    tor = Layer(W, H)
-    tw = (12 * cam.r[0] ** 2 + 10 * cam.f[0] ** 2)
-    (p0, dp), (n2, dn) = P2(pelvis + tv * 0.5), P2(neck)
-    seg(tor, p0, n2, tw, 'J', 'j', uv=True)
-    c0, _ = P2(neck - tv * 0.45)
-    seg(tor, c0, n2, tw - 2, 'T', 't')                      # collar
-    ba_, _ = P2(pelvis - tv * 1.5)
-    seg(tor, ba_, p0, tw, 'H', 'h')                          # shorts
-    nk0, _ = P2(neck); nk1, _ = P2(neck + _sag(P['torso'] + P['head']) * 1.0)
-    seg(tor, nk0, nk1, 4.0, 'S', 's')                        # neck
-    outline(tor)
-    parts.append(((dp + dn) / 2, tor))
-
     # head (rotated by 90s when lying / upside down)
     ang = (P['torso'] + P['head']) % 360
     rot = 0
@@ -296,19 +274,10 @@ def render_actor(pose, d, W, H, ox, oy, turn=0):
         hd_dir, rot = 'S', 2            # flat on the back, head toward camera: face shows upside down
     elif P['torso'] <= -60 and dd == 'S':
         hd_dir, rot = 'S', 0
-    hd = Layer(W, H)
-    (hx, hy), dh = P2(head_c)
-    draw_head(hd, hx, hy, Cam(hd_dir), rot)
-    parts.append(((dp + dn) / 2 + 0.05, hd))
-
-    parts.sort(key=lambda t: t[0])
-    out = Layer(W, H)
-    for _, lay in parts:
-        m = lay.c != '.'
-        out.c[m] = lay.c[m]
-        out.isuv[m] = lay.isuv[m]
-        out.uv[m] = lay.uv[m]
-    anchor = dict(x=round(hx, 1), y=round(hy, 1), dir=hd_dir, rot=rot)
+    import body3
+    out, (hx, hy), J = body3.render(P, cam, Cam(hd_dir), rot, W, H, ox, oy, Layer)
+    anchor = dict(x=float(hx), y=float(hy), dir=hd_dir, rot=rot)
+    hands = J['hands']; shoulder_c = J['shoulder_c']; tv = J['tv']
 
     held = None
     b = P.get('ball')
@@ -322,26 +291,40 @@ def render_actor(pose, d, W, H, ox, oy, turn=0):
 
 
 # ---------------------------------------------------------------- ball (13px)
-def make_ball():
-    """13px ball: white with a central black patch and partial patches round the rim."""
-    n = 13
-    L = Layer(n, n)
-    c = 6.0
-    spots = [(0.0, 0.0, 1.9)] + [(5.6 * math.cos(math.radians(90 + 72 * k)), -5.6 * math.sin(math.radians(90 + 72 * k)), 1.5)
-                                 for k in range(5)]
-    for y in range(n):
-        for x in range(n):
-            dx, dy = x - c, y - c
-            if dx * dx + dy * dy <= 29:
-                ch = '1'
-                for px, py, pr in spots:
-                    if (dx - px) ** 2 + (dy - py) ** 2 <= pr * pr:
-                        ch = 'K'
-                if ch == '1' and dx + dy > 4.0:
-                    ch = '6'
-                L.c[y, x] = ch
-    outline(L)
-    return [L.c.copy(), np.rot90(L.c, 1).copy(), np.rot90(L.c, 2).copy()]
+def make_ball(nframes=3):
+    """13px shaded ball with a real truncated-icosahedron panel pattern; nframes spin steps."""
+    n, R = 13, 6.35
+    phi = (1 + 5 ** 0.5) / 2
+    V = []
+    for a in (-1, 1):
+        for b in (-phi, phi):
+            V += [(0, a, b), (a, b, 0), (b, 0, a)]
+    V = np.array(V, float); V /= np.linalg.norm(V, axis=1, keepdims=True)
+    L = np.array([-0.5, 0.75, 0.6]); L /= np.linalg.norm(L)
+    out = []
+    for k in range(nframes):
+        ang = k * (2 * math.pi / 5) / nframes            # one pentagon step per cycle -> seamless loop
+        ca, sa = math.cos(ang), math.sin(ang)
+        Rm = np.array([[1, 0, 0], [0, ca, -sa], [0, sa, ca]]) @ np.array([[math.cos(0.5), 0, math.sin(0.5)], [0, 1, 0], [-math.sin(0.5), 0, math.cos(0.5)]])
+        lay = Layer(n, n)
+        for y in range(n):
+            for x in range(n):
+                dx, dy = x + 0.5 - n / 2, y + 0.5 - n / 2
+                q = (dx * dx + dy * dy) / (R * R)
+                if q >= 1:
+                    continue
+                nv = np.array([dx / R, -dy / R, math.sqrt(1 - q)])
+                lam = nv @ L
+                w = Rm @ nv
+                panel = (V @ w).max() > 0.93
+                if panel:
+                    ch = 'P' if lam > 0.55 else 'p'
+                else:
+                    ch = 'w' if lam > 0.82 else ('1' if lam > 0.45 else ('9' if lam > 0.05 else '0'))
+                lay.c[y, x] = ch
+        outline(lay)
+        out.append(lay.c.copy())
+    return out
 
 
 BALL = make_ball()
