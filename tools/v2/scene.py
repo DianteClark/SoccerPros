@@ -492,6 +492,7 @@ def render_parts(parts, d, shifts=None):
                             fr.fx.c[yy, xx] = ch
             ballpos = (Xh, Yh)
     fr.ballpos = ballpos
+    fr.nosmear = bool(parts.get('nosmear'))
     return fr
 
 
@@ -594,6 +595,8 @@ def render_move(fn, d, smooth=True):
     for k in range(1, len(out)):
         a_prev = {a['id']: a for a in out[k - 1][0].actors}
         fr = out[k][0]
+        if getattr(fr, 'nosmear', False):
+            continue
         for a in fr.actors:
             p = a_prev.get(a['id'])
             if p is None or not hasattr(a['layer'], 'feet_px') or not hasattr(p['layer'], 'feet_px'):

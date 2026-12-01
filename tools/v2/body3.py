@@ -121,6 +121,32 @@ def head_sprite(cam):
     return res
 
 
+# ---------------------------------------------------------------- IK
+def ik_leg(hip, ank, pole=(0.0, 0.0, 1.0), L1=None, L2=None):
+    """two-bone leg IK: knee bends toward 'pole'. Returns (knee, ankle) (ankle pulled in if out of reach)."""
+    L1 = L1 or L_THIGH; L2 = L2 or L_SHIN
+    d = ank - hip
+    L = float(np.linalg.norm(d))
+    Lmax = (L1 + L2) * 0.995
+    if L > Lmax:
+        d = d * (Lmax / L); L = Lmax; ank = hip + d
+    L = max(L, abs(L1 - L2) + 0.05)
+    u = d / L
+    a = (L1 * L1 + L * L - L2 * L2) / (2 * L)
+    h = math.sqrt(max(0.0, L1 * L1 - a * a))
+    p = np.asarray(pole, float)
+    n = p - u * (p @ u)
+    if np.linalg.norm(n) < 1e-6:
+        n = np.array([0.0, 0.0, 1.0]) - u * u[2]
+    n = n / np.linalg.norm(n)
+    knee = hip + u * a + n * h
+    return knee, ank
+
+
+def ik_arm(sh, hand, pole=(0.0, -1.0, -0.4)):
+    return ik_leg(sh, hand, pole, L_UARM, L_FARM)
+
+
 # ---------------------------------------------------------------- body primitives
 def build(P, cam, ox, oy):
     """Skeleton + primitives in camera coords. Returns (prims, joints dict)."""
@@ -140,8 +166,8 @@ def build(P, cam, ox, oy):
     head_low = _sag(P['torso'])[1] * L_TORSO + _sag(P['torso'] + P['head'])[1] * L_NECK - 3.0
     low = min(ank_y(P['fl'], P['fk']), ank_y(P['bl'], P['bk']), hand_y(P['fa'], P['fe']) + 0.2,
               hand_y(P['ba'], P['be']) + 0.2, head_low, -1.0)
-    hip_h = P['ground'] if 'ground' in P else -low + 0.8
-    pelvis = np.array([0.0, hip_h + P.get('air', 0.0) + P['lift'], P.get('dz', 0.0)])
+    hip_h = P['hip'] if 'hip' in P else (P['ground'] if 'ground' in P else -low + 0.8)
+    pelvis = np.array([P.get('px', 0.0), hip_h + P.get('air', 0.0) + P['lift'], P.get('dz', 0.0)])
     tv = _sag(P['torso'])
     fwd = _sag(P['torso'] + 90)
     lat = np.array([1.0, 0, 0])
@@ -173,10 +199,15 @@ def build(P, cam, ox, oy):
     # ---- arms
     for side, (ka, ke) in ((1, ('fa', 'fe')), (-1, ('ba', 'be'))):
         base = shoulder_c + lat * SHOULDER_W * side
-        v1 = _sag(P[ka], P['aspread'], side)
-        elbow = base + v1 * L_UARM
-        v2 = _sag(P[ke], P['aspread'] * 0.5, side)
-        hand = elbow + v2 * L_FARM
+        if 'ika' in P and side in P['ika']:
+            elbow, hand = ik_leg(base, np.asarray(P['ika'][side], float), P.get('apole', {}).get(side, (side * 0.6, -0.6, -0.5)), L_UARM, L_FARM)
+            v1 = (elbow - base) / L_UARM
+            v2 = (hand - elbow) / L_FARM
+        else:
+            v1 = _sag(P[ka], P['aspread'], side)
+            elbow = base + v1 * L_UARM
+            v2 = _sag(P[ke], P['aspread'] * 0.5, side)
+            hand = elbow + v2 * L_FARM
         hands[side] = hand
         elbows[side] = elbow
         b, e, hnd = C(base), C(elbow), C(hand)
@@ -188,12 +219,23 @@ def build(P, cam, ox, oy):
     # ---- legs
     for side, (ka, kk, kf) in ((1, ('fl', 'fk', 'ffoot')), (-1, ('bl', 'bk', 'bfoot'))):
         base = pelvis + lat * HIP_W * side
-        v1 = _sag(P[ka], P['lspread'], side)
-        knee = base + v1 * L_THIGH
-        v2 = _sag(P[kk], P['lspread'] * 0.5, side)
-        ank = knee + v2 * L_SHIN
-        footang = P.get(kf, P[kk] - 90)
+        if 'ik' in P and side in P['ik']:
+            knee, ank = ik_leg(base, np.asarray(P['ik'][side], float), P.get('pole', {}).get(side, (0.0, 0.0, 1.0)))
+            v1 = (knee - base) / L_THIGH
+            v2 = (ank - knee) / L_SHIN
+        else:
+            v1 = _sag(P[ka], P['lspread'], side)
+            knee = base + v1 * L_THIGH
+            v2 = _sag(P[kk], P['lspread'] * 0.5, side)
+            ank = knee + v2 * L_SHIN
+        if 'ik' in P and side in P['ik'] and kf not in P:
+            footang = 90.0
+        else:
+            footang = P.get(kf, P[kk] - 90)
         fv = _sag(footang)
+        if 'fyaw' in P and side in P['fyaw']:       # toe-out / turned foot (radians about the up axis)
+            yw = P['fyaw'][side]
+            fv = np.array([fv[2] * math.sin(yw), fv[1], fv[2] * math.cos(yw)])
         feet[side] = ank + fv * 1.1
         b, k, a = C(base), C(knee), C(ank)
         prims.extend(chain(b, k, 0.98, 0.78, 'S', G_THIGH[side]))

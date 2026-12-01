@@ -38,7 +38,14 @@ def registry():
             reg[n] = v[:3]
     except ModuleNotFoundError:
         pass
+    for mn in V33_MODULES:          # v3.3 modules override older definitions of the same name
+        m = __import__(mn)
+        for n, v in m.MOVES.items():
+            reg[n] = v[:3]
     return reg
+
+
+V33_MODULES = ('moves16', 'moves17', 'moves18', 'moves19', 'moves20')
 
 
 def resolve(reg, name):
@@ -172,7 +179,7 @@ def paint_overlay(img_px, arr, lk, ax, ay, rot, W, H):
 
 
 # ---------------------------------------------------------------- export one move
-def export_move(cat, name, fn, fw1, fh1, seed=1):
+def export_move(cat, name, fn, fw1, fh1, seed=1, extra=None):
     fw, fh = int(fw1 * 2), int(fh1 * 2)
     out_dir = os.path.join(OUT, cat, name)
     os.makedirs(out_dir, exist_ok=True)
@@ -244,6 +251,25 @@ def export_move(cat, name, fn, fw1, fh1, seed=1):
                  scale=2, scene_tilt=scene.SCENE_TILT,
                  actors=actor_ids, sheets={aid: f'actor_{aid}.png' for aid in actor_ids},
                  uv={aid: f'actor_{aid}_uv.png' for aid in actor_ids}, fx='fx.png', cells=cells)
+    # travel: cumulative screen offset (px) of the main actor's ground point from the origin, per dir per frame
+    trav = {}
+    for d in DIRS:
+        frames = per_dir[d][0]
+        tl = []
+        for fr, _ in frames:
+            m = [a for a in fr.actors if a['id'] in ('main', 'main_keeper')]
+            if not m:
+                tl.append([0, 0]); continue
+            X_, Y_, _ = scene.P(scene.cam0(d), m[0]['x'], 0, m[0]['z'])
+            tl.append([int(round(X_ - CX)), int(round(Y_ - CY - 0.5))])
+        trav[d] = tl
+    if any(v != [0, 0] for tl in trav.values() for v in tl):
+        atlas['travel'] = trav
+    has_ball = any(fr.ballpos is not None for d in DIRS for fr, _ in per_dir[d][0])
+    atlas['ball_in_sheet'] = bool(has_ball)
+    if extra:
+        ex = extra(per_dir) if callable(extra) else extra
+        atlas.update(ex)
     with open(os.path.join(out_dir, 'atlas.json'), 'w') as f:
         json.dump(atlas, f, separators=(',', ':'))
     preview(out_dir, name, per_dir, actor_ids, fw, fh, n, durs, seed)
@@ -374,17 +400,28 @@ if __name__ == '__main__':
             iss = export_move(c, nm, fn, w, h)
             print(c, nm, 'OK' if not iss else iss, flush=True)
         sys.exit()
-    if cat in ('moves13', 'moves14', 'moves15'):
+    if cat in ('moves13', 'moves14', 'moves15') + V33_MODULES:
         mod = __import__(cat)
+        newer = set()
+        for mn in V33_MODULES:
+            if mn != cat and (cat not in V33_MODULES or V33_MODULES.index(mn) > V33_MODULES.index(cat)):
+                newer |= set(__import__(mn).MOVES)
         for nm, v in mod.MOVES.items():
             if names and nm not in names:
                 continue
-            iss = export_move(v[3], nm, v[0], v[1], v[2])
+            if nm in newer:
+                continue         # superseded by a v3.3 module
+            iss = export_move(v[3], nm, v[0], v[1], v[2], extra=v[4] if len(v) > 4 else None)
             print(v[3], nm, 'OK' if not iss else iss, flush=True)
         sys.exit()
     if cat == 'hair':
         export_hair(); print('hair done'); sys.exit()
+    newer = set()
+    for mn in V33_MODULES:
+        newer |= set(__import__(mn).MOVES)
     for nm in names:
+        if nm in newer:
+            print(nm, 'skipped (v3.3 module owns it)'); continue
         fn, w, h = resolve(reg, nm)
         iss = export_move(cat, nm, fn, w, h)
         print(nm, 'OK' if not iss else iss, flush=True)

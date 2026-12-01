@@ -100,3 +100,31 @@ with new fixed colours (listed in `slots.json.fx`).
   `ad_boards_night.png` - LED night version of the ad boards (same layout/slots).
   Crowd strips now have solid riser walls between tiers (no transparent gaps).
 * Lying on the back: the head is now drawn above the body so the face stays visible.
+
+## v3.3 additions (all additive; older fields unchanged)
+
+### New atlas fields (any atlas may carry them)
+* `ball_in_sheet` (bool) - true when the FX sheet draws a ball. Live one-actor anims are `false` unless noted.
+* `travel` - present only when the actor moves inside the frame: `travel[dir][frame] = [dx, dy]` = **cumulative**
+  screen offset (px) of the actor's ground point from `origin[dir]` in that frame. To keep the sprite's feet on the
+  engine position while the engine moves the player: draw at `pos - origin - travel[f]`; or keep the player still and
+  apply `travel[last]` to the engine position when the move ends.
+* `stride_m` + `cycle: "distance"` - locomotion cycles. **One full cycle (all frames) = `stride_m` metres travelled**:
+  `frame = floor(dist / stride_m * frames) % frames`. At 16 px/m across / 12 px/m down (any direction, the sheets
+  are solved per row) a planted foot then stays fixed on the grass: no foot sliding.
+* `end_turn` - one-shot turns: the facing after the move is `dirs[(i + end_turn) % 8]`.
+* `note` - free text for the game lead.
+
+### Locomotion (assets/sprites/base/, actor `main`, no ball) - REPLACES the old cycles (same names)
+| move | frames | stride_m | notes |
+|---|---|---|---|
+| `run` | 12 | 2.6 | sprint, flight phase, knee drive, ~90 deg elbows |
+| `jog` | 12 | 1.9 | |
+| `walk` | 12 | 1.2 | heel strike, double support, hip sway |
+| `backpedal` | 10 | 1.1 | travels **backwards** (opposite the facing row), defender stance; reverse frame order = creep forward |
+| `jockey` | 10 | 0.9 | low side-on shuffle toward the facing's **right** (screen-clockwise); reverse frame order = shuffle left. Row = direction to the ball |
+| `sprint_turn` | 5 | - | one-shot 90-degree cut to the LEFT (plants the right foot), `end_turn: -2`, has `travel` |
+| `sprint_turn_right` | 5 | - | mirror, `end_turn: 2` |
+Frame sizes changed (now 44x64 for the cycles) - read `frame_w/h` and `origin` from the atlas as before.
+The old in-game stride constants (walk 1.5 / jog 2.6 / sprint 3.9 m) must be replaced by the atlas `stride_m`
+(the sprite legs cannot cover more ground per step without sliding). Durations are only for previews.
