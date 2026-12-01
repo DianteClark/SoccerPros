@@ -9,7 +9,7 @@ Move format (same as v1 'turnmoves'): fn(d) -> [(parts, ms), ...] with parts key
 """
 import math
 import numpy as np
-from v2 import (S, SCENE_TILT, DIRS, Cam, Layer, render_actor, BALL, FXMAP, LIGHT, outline)
+from v2 import (S, SCENE_TILT, DIRS, Cam, Layer, render_actor, BALL, FXMAP, LIGHT, outline, FXRAMP, FXDIGIT)
 
 CW, CH, CX, CY = 400, 400, 200, 260
 BR = 3.0          # ball radius in world units (so ball centre sits BR above the grass)
@@ -47,106 +47,219 @@ def _put(fr, x, y, ch, over=False):
         fr.fx.c[y, x] = ch
 
 
-# ---------------------------------------------------------------- effects (scaled)
+# ---------------------------------------------------------------- effects (scaled, v3)
+def ramp(col):
+    """v1 letter / v2 digit -> 4 fx chars light->dark"""
+    col = FXDIGIT.get(col, col)
+    return FXRAMP.get(col, FXRAMP['W'])
+
+
+def _free_px(fr, x, y):
+    return 0 <= x < CW and 0 <= y < CH and not fr.occupied[y, x]
+
+
 def burst(fr, cx, cy, r, col='W', col2='Y'):
-    col, col2 = fxc(col), fxc(col2)
-    cx, cy = int(cx), int(cy)
-    R = int(r * S)
-    for dd in range(2, R + 1):
-        c = col if dd < R - 2 else col2
+    """impact flash: hot core disc, 8 tapered spikes (long/short), outer sparks"""
+    R = r * S
+    a, b = ramp(col), ramp(col2)
+    pts = {}
+    for yy in range(int(cy - R - 2), int(cy + R + 3)):
+        for xx in range(int(cx - R - 2), int(cx + R + 3)):
+            dx, dy = xx + 0.5 - cx, yy + 0.5 - cy
+            d = math.hypot(dx, dy)
+            ang = math.atan2(dy, dx)
+            k = (ang / (math.pi / 4)) % 1.0
+            k = min(k, 1 - k) * 2                       # 0 at a spike axis, 1 between spikes
+            long_ = int(round(ang / (math.pi / 4))) % 2 == 0
+            lim = R * (1.0 if long_ else 0.62)
+            core = R * 0.32
+            if d < core:
+                pts[(xx, yy)] = a[0] if d < core * 0.6 else b[0]
+            elif d < lim and k < 0.34 * (1 - d / lim) + 0.04:
+                t = d / lim
+                pts[(xx, yy)] = b[0] if (k < 0.12 * (1 - t) and t < 0.6) else (b[1] if t < 0.75 else b[2])
+    # rim: darkest tone around everything
+    for (x, y), ch in list(pts.items()):
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            _put(fr, cx + dx * dd, cy + dy * dd, c, True)
-        if dd <= R - 3:
-            for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
-                _put(fr, cx + dx * int(dd * 0.75), cy + dy * int(dd * 0.75), col2, True)
-    for dx in (-1, 0, 1):
-        for dy in (-1, 0, 1):
-            _put(fr, cx + dx, cy + dy, fxc('W'), True)
+            q = (x + dx, y + dy)
+            if q not in pts and math.hypot(q[0] + 0.5 - cx, q[1] + 0.5 - cy) > R * 0.3:
+                pts.setdefault(('rim',) + q, b[3])
+    for k, ch in pts.items():
+        if k[0] == 'rim':
+            _put(fr, k[1], k[2], ch)
+        else:
+            _put(fr, k[0], k[1], ch, True)
+    # sparks
+    for i in range(6):
+        ang = i * 1.047 + 0.5
+        d = R * 1.25
+        _put(fr, cx + math.cos(ang) * d, cy + math.sin(ang) * d, a[0])
 
 
 def trail(fr, x0, y0, x1, y1, cols=('Y', 'O', 'R'), width=5):
-    cols = [fxc(c) for c in cols]
+    """comet streak: widest at (x0, y0) (the ball), tapering to (x1, y1).
+    Layers: white-hot core, colour body, rim in the darkest tone; the tail breaks up."""
+    cols = list(cols)
+    rmp = ramp(cols[0] if cols[0] not in ('W',) or len(cols) == 1 else cols[1])
+    hot = ramp(cols[0])[0]
     L = max(1, math.hypot(x1 - x0, y1 - y0))
-    n = int(L * 2)
-    wpx = width * S
-    for i in range(n):
-        t = i / n
-        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
-        r = (1 - t) * wpx / 2
-        col = cols[min(len(cols) - 1, int(t * len(cols)))]
-        for yy in range(int(y - r), int(y + r) + 1):
-            for xx in range(int(x - r), int(x + r) + 1):
-                if (xx + 0.5 - x) ** 2 + (yy + 0.5 - y) ** 2 <= r * r + 0.3:
-                    if 0 <= xx < CW and 0 <= yy < CH and (fr.fx.c[yy, xx] in '.123456' and (not fr.occupied[yy, xx] or col == cols[0])):
-                        fr.fx.c[yy, xx] = col
+    ux, uy = (x1 - x0) / L, (y1 - y0) / L
+    R0 = width * S / 2
+    xs0, xs1 = int(min(x0, x1) - R0 - 2), int(max(x0, x1) + R0 + 3)
+    ys0, ys1 = int(min(y0, y1) - R0 - 2), int(max(y0, y1) + R0 + 3)
+    body = {}
+    for yy in range(ys0, ys1):
+        for xx in range(xs0, xs1):
+            px, py = xx + 0.5 - x0, yy + 0.5 - y0
+            along = px * ux + py * uy
+            if along < -R0 * 0.6 or along > L:
+                continue
+            across = abs(-px * uy + py * ux)
+            t = max(0.0, along) / L
+            r = R0 * (1 - t) ** 0.8 if along >= 0 else math.sqrt(max(0, R0 ** 2 - along ** 2))
+            if across >= r:
+                continue
+            q = across / max(r, 0.01)
+            if t > 0.72 and ((xx * 3 + yy * 5) % 4 == 0):
+                continue                                  # tail breaks up
+            if q < 0.38 and t < 0.6:
+                ch = hot
+            elif q < 0.72:
+                ch = rmp[1] if t < 0.55 else rmp[2]
+            else:
+                ch = rmp[2] if t < 0.45 else rmp[3]
+            body[(xx, yy)] = ch
+    for (xx, yy), ch in body.items():
+        if 0 <= xx < CW and 0 <= yy < CH and (not fr.occupied[yy, xx] or ch == hot):
+            if fr.fx.c[yy, xx] == '.' or ch in (hot, rmp[1]):
+                fr.fx.c[yy, xx] = ch
 
 
 def dust(fr, X, Y, size=1):
-    pts = [(-4, 0), (-3, 0), (-4, -1), (3, 0), (4, 0), (4, -1)]
-    if size > 1:
-        pts += [(-6, -1), (-6, -2), (-5, -2), (6, -1), (6, -2), (5, -2)]
-    for dx, dy in pts:
-        for ex in (0, 1):
-            for ey in (0, 1):
-                _put(fr, X + dx * S + ex, Y + dy * S + ey, '6')
+    """two puffy clouds kicked out sideways"""
+    g = ramp('G')
+    for side in (-1, 1):
+        for k, (ox, oy, r) in enumerate(((5.0, -1.0, 2.6), (8.5, -2.5, 1.9), (3.0, -3.2, 1.6))[:2 + (size > 1)]):
+            cx, cy = X + side * ox * S * 0.8, Y + oy
+            for yy in range(int(cy - r - 1), int(cy + r + 2)):
+                for xx in range(int(cx - r - 1), int(cx + r + 2)):
+                    dx, dy = xx + 0.5 - cx, yy + 0.5 - cy
+                    d = math.hypot(dx, dy * 1.2)
+                    if d < r:
+                        lit = (-dx * 0.6 - dy * 0.8) / r
+                        ch = g[0] if lit > 0.45 else (g[1] if lit > -0.25 else g[2])
+                        _put(fr, xx, yy, ch)
+                    elif d < r + 1:
+                        _put(fr, xx, yy, g[3])
 
 
 def shadow(fr, X, Y, wpx):
-    for y in (int(Y), int(Y) + 1):
-        for x in range(int(X - wpx / 2), int(X + wpx / 2)):
-            if (x + y) % 2 == 0:
-                _put(fr, x, y, 'k')
+    rx, ry = wpx / 2, max(1.5, wpx / 5)
+    for yy in range(int(Y - ry - 1), int(Y + ry + 2)):
+        for xx in range(int(X - rx - 1), int(X + rx + 2)):
+            if ((xx + 0.5 - X) / rx) ** 2 + ((yy + 0.5 - Y) / ry) ** 2 < 1:
+                _put(fr, xx, yy, 'k')
 
 
 def dotted(fr, pts, col, step=2):
-    col = fxc(col)
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+    """swoosh / arc: a 2px ribbon fading along its length (light at the newest end)"""
+    rm = ramp(fxc(col))
+    seg = list(zip(pts, pts[1:]))
+    tot = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in seg) or 1
+    acc = 0
+    for (x0, y0), (x1, y1) in seg:
+        L = math.hypot(x1 - x0, y1 - y0)
         n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
         for k in range(n):
-            if k % step == 0:
-                _put(fr, round(x0 + (x1 - x0) * k / n), round(y0 + (y1 - y0) * k / n), col)
+            t = (acc + L * k / n) / tot
+            x, y = round(x0 + (x1 - x0) * k / n), round(y0 + (y1 - y0) * k / n)
+            ch = rm[2] if t < 0.3 else (rm[1] if t < 0.7 else rm[0])
+            if t < 0.3 and k % 2:
+                continue
+            _put(fr, x, y, ch)
+            if t > 0.45:
+                _put(fr, x, y + 1, rm[2] if t < 0.8 else rm[1])
+        acc += L
 
 
 def ellipse_ring(fr, d, x, h, z, rx, phase, col='W', ground=False):
+    """solid smear arc (3/4 of a ring) brightening toward its head; for ground rings a full ring"""
     c = cam0(d)
-    col = fxc(col)
-    for k in range(64):
-        t = k / 64 * 2 * math.pi + phase
-        if (k // 3) % 2:
-            continue
+    rm = ramp(fxc(col))
+    n = 96
+    span = 1.0 if ground else 0.72
+    for k in range(n):
+        u = k / n
+        if u > span:
+            break
+        t = u * 2 * math.pi + phase
         X, Y, _ = P(c, x + rx * math.cos(t), h, z + rx * math.sin(t))
-        _put(fr, X, Y, col)
+        w = u / span if not ground else 1.0
+        ch = rm[0] if w > 0.75 else (rm[1] if w > 0.35 else rm[2])
+        _put(fr, X, Y, ch)
+        if w > 0.4:
+            _put(fr, X, Y + 1, rm[2] if w < 0.8 else rm[1])
 
 
 def aura(fr, lay, cols=('Y', 'O')):
     m = lay.c != '.'
     cur = m.copy()
-    for i, col in enumerate(cols):
+    r0, r1 = ramp(cols[0]), ramp(cols[-1])
+    for i in range(3):
         dd = cur.copy()
         dd[1:, :] |= cur[:-1, :]; dd[:-1, :] |= cur[1:, :]; dd[:, 1:] |= cur[:, :-1]; dd[:, :-1] |= cur[:, 1:]
         ring = dd & ~cur
         ys, xs = np.nonzero(ring)
         for y, x in zip(ys, xs):
-            if i == 0 or (x + y) % 2 == 0:
-                _put(fr, x, y, fxc(col))
+            if i == 0:
+                _put(fr, x, y, r0[0])
+            elif i == 1:
+                _put(fr, x, y, r0[1])
+            elif (x + y) % 2 == 0:
+                _put(fr, x, y, r1[2])
         cur = dd
+    # rising flame licks above the head
+    ys, xs = np.nonzero(m)
+    if len(ys):
+        top = ys.min()
+        for k, x in enumerate(range(xs.min(), xs.max() + 1, 3)):
+            col = np.nonzero(m[:, x])[0]
+            if not len(col):
+                continue
+            y0 = col[0] - 3
+            hgt = 2 + (k * 7) % 4
+            for j in range(hgt):
+                _put(fr, x, y0 - j, r0[1] if j < hgt - 1 else r1[2])
 
 
 def lines_behind(fr, d, x, z, dirx, dirz, n=4, length=9, col='W', phase=0):
+    """tapered speed lines: thick bright head near the player, thin dim tail"""
     c = cam0(d)
-    for k in range(n):
-        h = 4 + k * 3.2
+    rm = ramp(fxc(col))
+    for k in range(n + 1):
+        h = 3 + k * 2.9
         off = ((k * 5 + phase * 3) % 5) - 2
-        for s in np.arange(2.5 + off * 0.5, 2.5 + length - (k % 2) * 2, 0.25):
+        Lk = length - (k % 2) * 2.5
+        s0 = 2.5 + off * 0.5
+        for s in np.arange(s0, s0 + Lk, 0.25):
+            t = (s - s0) / Lk
             X, Y, _ = P(c, x - dirx * s, h, z - dirz * s)
-            _put(fr, X, Y, fxc(col))
+            _put(fr, X, Y, rm[0] if t < 0.35 else (rm[1] if t < 0.7 else rm[2]))
+            if t < 0.3:
+                _put(fr, X, Y + 1, rm[1])
 
 
 def ghost(fr, lay, col='L'):
-    ys, xs = np.nonzero(lay.c != '.')
-    for y, x in zip(ys, xs):
-        if (x + y) % 2 == 0:
-            _put(fr, x, y, fxc(col))
+    """afterimage: dithered fill + solid rim"""
+    rm = ramp(fxc(col))
+    m = lay.c != '.'
+    inner = m.copy()
+    inner[1:, :] &= m[:-1, :]; inner[:-1, :] &= m[1:, :]; inner[:, 1:] &= m[:, :-1]; inner[:, :-1] &= m[:, 1:]
+    for y, x in zip(*np.nonzero(m)):
+        if not inner[y, x]:
+            _put(fr, x, y, rm[2])
+        elif (x + y) % 2 == 0:
+            _put(fr, x, y, rm[1])
 
 
 def draw_ball(fr, d, x, h, z, spin, occluders):
@@ -226,7 +339,7 @@ def render_parts(parts, d):
                 if main_lay is not None:
                     aura(fr, main_lay, cols)
             elif k == 'ring':
-                ellipse_ring(fr, d, f[1], 0.3, f[2], f[3], 0.0, f[4] if len(f) > 4 else 'W')
+                ellipse_ring(fr, d, f[1], 0.3, f[2], f[3], 0.0, f[4] if len(f) > 4 else 'W', ground=True)
             elif k == 'burst3':
                 X, Y, _ = P(c0, f[1], f[2], f[3])
                 burst(fr, X, Y, f[4], f[5] if len(f) > 5 else 'W', f[6] if len(f) > 6 else 'Y')
@@ -267,5 +380,72 @@ def render_parts(parts, d):
     return fr
 
 
-def render_move(fn, d):
-    return [(render_parts(parts, d), ms) for parts, ms in fn(d)]
+NUMKEYS = ('torso', 'head', 'fa', 'fe', 'ba', 'be', 'fl', 'fk', 'bl', 'bk', 'ffoot', 'bfoot', 'aspread', 'lspread',
+           'air', 'lift', 'dz', 'ground')
+DEFAULTS = dict(torso=0, head=0, fa=175, fe=170, ba=185, be=190, fl=178, fk=182, bl=182, bk=178, aspread=14, lspread=4,
+                air=0.0, lift=0.0, dz=0.0)
+
+
+def _lerp_pose(a, b, t):
+    if ('ground' in a) != ('ground' in b):
+        return None
+    out = dict(a)
+    for k in NUMKEYS:
+        if k in ('ffoot', 'bfoot'):
+            if k in a and k in b:
+                out[k] = a[k] + (b[k] - a[k]) * t
+            continue
+        va, vb = a.get(k, DEFAULTS.get(k)), b.get(k, DEFAULTS.get(k))
+        if va is None or vb is None:
+            continue
+        out[k] = va + (vb - va) * t
+    return out
+
+
+def _pose_delta(a, b):
+    return max(abs(a.get(k, DEFAULTS.get(k, 0)) - b.get(k, DEFAULTS.get(k, 0))) for k in ('torso', 'fa', 'ba', 'fl', 'bl', 'fk', 'bk'))
+
+
+def inbetween(seq, min_ms=130, min_delta=28):
+    """Smooth choppy key poses: split long frames whose next pose is far away into
+    key (60%) + eased in-between (40%). Only when actors/turns match and no flips."""
+    out = []
+    for i, (parts, ms) in enumerate(seq):
+        nxt = seq[i + 1][0] if i + 1 < len(seq) else None
+        if nxt is None or ms < min_ms or 'body' not in parts or 'body' not in nxt:
+            out.append((parts, ms)); continue
+        A, B = parts['body'], nxt['body']
+        if len(A) != len(B) or any(len(a) != len(b) or a[1] != b[1] or (a[4:] != b[4:]) for a, b in zip(A, B)):
+            out.append((parts, ms)); continue
+        if max(_pose_delta(a[0], b[0]) for a, b in zip(A, B)) < min_delta:
+            out.append((parts, ms)); continue
+        if max(abs(a[2] - b[2]) + abs(a[3] - b[3]) for a, b in zip(A, B)) > 9:
+            out.append((parts, ms)); continue           # big jumps (dashes) stay snappy
+        t = 0.45
+        body = []
+        ok = True
+        for a, b in zip(A, B):
+            p = _lerp_pose(a[0], b[0], t)
+            if p is None:
+                ok = False; break
+            # keep held-ball flags of the key pose
+            body.append((p, a[1], a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t) + tuple(a[4:]))
+        if not ok:
+            out.append((parts, ms)); continue
+        mid = dict(body=body)
+        if 'ball' in parts and 'ball' in nxt:
+            ba, bb = parts['ball'], nxt['ball']
+            mid['ball'] = tuple(ba[j] + (bb[j] - ba[j]) * t for j in range(3)) + (ba[3],)
+        elif 'ball' in parts:
+            mid['ball'] = parts['ball']
+        k1 = int(round(ms * 0.6 / 10) * 10)
+        out.append((parts, k1))
+        out.append((mid, ms - k1))
+    return out
+
+
+def render_move(fn, d, smooth=True):
+    seq = fn(d)
+    if smooth:
+        seq = inbetween(seq)
+    return [(render_parts(parts, d), ms) for parts, ms in seq]

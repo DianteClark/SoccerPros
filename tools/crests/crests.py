@@ -37,8 +37,8 @@ def tone_rgb(c, tone):
         k = 0.34 if lum > 60 else 0.24
         return (min(255, int(r + (255 - r) * k + 6)), min(255, int(g + (255 - g) * k + 4)), min(255, int(b + (255 - b) * k)))
     if tone == 'shade':
-        return (int(r * 0.75), int(g * 0.64), int(b * 0.70 + 16))
-    return (int(r * 0.45 + 4), int(g * 0.33 + 2), int(b * 0.42 + 18))
+        return (int(r * 0.70), int(g * 0.70), int(b * 0.76 + 14))
+    return (int(r * 0.42 + 4), int(g * 0.38 + 2), int(b * 0.46 + 18))
 
 
 # ---------------------------------------------------------------- charges (16x16 hand-drawn masks)

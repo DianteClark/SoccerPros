@@ -360,9 +360,9 @@ def write_slots():
         e = dict(name=v[0], rgb=list(v[1]), base=base, tone=tone)
         slots[k if ord(k) < 0xE000 else 'u%04X' % ord(k)] = e
     with open(os.path.join(OUT, 'slots.json'), 'w') as f:
-        json.dump(dict(version=3, slots=slots, fx={k: list(v) for k, v in FXPAL.items()},
+        json.dump(dict(version=3, slots=slots, fx={(k if ord(k) < 0xE000 else 'u%04X' % ord(k)): list(v) for k, v in FXPAL.items()},
                        tones=dict(mid='c', hi='c + (255-c)*k + (6,4,0), k=0.30 (0.22 if luma<=60)',
-                                  shade='(r*0.75, g*0.64, b*0.70+16)', deep='(r*0.45+4, g*0.33+2, b*0.42+18)'),
+                                  shade='(r*0.70, g*0.70, b*0.76+14)', deep='(r*0.42+4, g*0.38+2, b*0.46+18)'),
                        bases=dict(skin='skin tone', jersey='shirt main', trim='collar / pattern 2nd colour', sleeve='sleeve colour (usually jersey)',
                                   armband='captain band; = sleeve colour when none', forearm='= sleeve (long sleeves) or skin (short)',
                                   hand='= skin, or glove colour', shorts='shorts', shin='= sock (long socks) or skin (short)', sock='socks',

@@ -31,8 +31,8 @@ const TONE = {
   mid:   c => c,
   hi:    ([r,g,b]) => { const k = (0.3*r+0.59*g+0.11*b) > 60 ? 0.30 : 0.22;
                         return [Math.min(255, r+(255-r)*k+6), Math.min(255, g+(255-g)*k+4), Math.min(255, b+(255-b)*k)]; },
-  shade: ([r,g,b]) => [r*0.75, g*0.64, b*0.70+16],
-  deep:  ([r,g,b]) => [r*0.45+4, g*0.33+2, b*0.42+18],
+  shade: ([r,g,b]) => [r*0.70, g*0.70, b*0.76+14],
+  deep:  ([r,g,b]) => [r*0.42+4, g*0.38+2, b*0.46+18],
 };
 for (const s of Object.values(slots.slots)) {
   const colour = s.tone === 'fixed' ? s.rgb /* outline/eye/eye_white: keep (or theme) */

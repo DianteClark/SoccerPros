@@ -19,7 +19,7 @@ def sheet(name, frames=None, sc=4, seed=3, dirs=DIRS, bg=(78, 160, 60)):
         ub = np.zeros_like(fr[0][0].occupied)
         for f, _ in fr:
             for a in f.actors: X.clean_actor(a['layer'])
-            ub |= f.occupied
+            ub |= f.occupied | (f.fx.c != '.')
         ys, xs = np.nonzero(ub)
         x0 = (xs.min() + xs.max() + 1) // 2 - fw // 2; y0 = ys.max() + 4 - fh
         ks = frames if frames is not None else range(len(fr))

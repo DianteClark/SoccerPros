@@ -249,6 +249,8 @@ def shade_pixels(prims, idx, n, pts, J, cam):
 def finish(c, t, grp, back_mask=None):
     """contact lines + selective outline. Modifies c in place, returns it."""
     H, W = c.shape
+    smooth_silhouette(c, t, grp)
+    despeckle_tones(c)
     filled = c != '.'
     # contact lines: farther pixel next to a much nearer pixel of another group -> deep tone
     line = np.zeros((H, W), bool)
@@ -305,3 +307,45 @@ def render(P, cam, hd_cam, rot, W, H, ox, oy, Layer):
     lay.depth = t
     lay.uvback = back
     return lay, (hx, hy), J
+
+
+def _n4(a, fillv):
+    up = np.full_like(a, fillv); up[1:] = a[:-1]
+    dn = np.full_like(a, fillv); dn[:-1] = a[1:]
+    lf = np.full_like(a, fillv); lf[:, 1:] = a[:, :-1]
+    rt = np.full_like(a, fillv); rt[:, :-1] = a[:, 1:]
+    return up, dn, lf, rt
+
+
+def smooth_silhouette(c, t, grp, passes=2):
+    """remove 1px spurs and fill 1px notches so outlines run in clean steps"""
+    for _ in range(passes):
+        f = c != '.'
+        up, dn, lf, rt = _n4(f, False)
+        cnt = up.astype(int) + dn + lf + rt
+        spur = f & (cnt <= 1)
+        c[spur] = '.'; t[spur] = -np.inf
+        f = c != '.'
+        up, dn, lf, rt = _n4(f, False)
+        cnt = up.astype(int) + dn + lf + rt
+        notch = ~f & (cnt >= 3)
+        cu, cd, cl, cr = _n4(c, '.')
+        tu, td, tl, tr = _n4(t, -np.inf)
+        gu, gd, gl, gr = _n4(grp, 0)
+        for y, x in zip(*np.nonzero(notch)):
+            # copy the nearest (by depth) neighbour
+            best = max(((tu[y, x], cu[y, x], gu[y, x]), (td[y, x], cd[y, x], gd[y, x]),
+                        (tl[y, x], cl[y, x], gl[y, x]), (tr[y, x], cr[y, x], gr[y, x])), key=lambda v: v[0])
+            if best[1] != '.':
+                c[y, x] = best[1]; t[y, x] = best[0]; grp[y, x] = best[2]
+
+
+def despeckle_tones(c, passes=1):
+    """single pixels whose 4 neighbours share one other (same-base) char take that char"""
+    for _ in range(passes):
+        cu, cd, cl, cr = _n4(c, '.')
+        same = (cu == cd) & (cd == cl) & (cl == cr) & (cu != '.') & (c != cu) & (c != '.')
+        for y, x in zip(*np.nonzero(same)):
+            a, b = TONE_OF.get(c[y, x]), TONE_OF.get(cu[y, x])
+            if a and b and a[0] == b[0]:
+                c[y, x] = cu[y, x]
