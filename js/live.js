@@ -118,7 +118,9 @@ async function loadStadium(home, away) {
     const boardsA = await recolour('ad_boards.png', bases);
     const boardsB = await recolour('ad_boards.png', { ...bases, board: A, board2: [20, 22, 28] });
     const flag = await recolour('corner_flag.png', bases);
-    return { meta, crowd, boards: [boardsA, boardsB], flag };
+    let track = null;
+    try { track = { h: await recolour('track_h.png', { ...bases, track: [186, 78, 58] }), v: await recolour('track_v.png', { ...bases, track: [186, 78, 58] }) }; } catch (e) { /* optional */ }
+    return { meta, crowd, boards: [boardsA, boardsB], flag, track };
   } catch (e) { return null; }
 }
 
@@ -298,6 +300,15 @@ export class LiveMatch {
       const B = st.meta.files['ad_boards.png'], pg = this.pitch.getContext('2d');
       const boardRow = (y, flip) => { for (let i = 0, x = sx(-4); x < sx(LEN + 4); i++, x += B.board_w) { const k = (i + (flip ? 5 : 0)) % B.count; pg.drawImage(st.boards[(i + (flip ? 1 : 0)) % 2], 0, k * B.board_h, B.board_w, B.board_h, x, y, B.board_w, B.board_h); } };
       this.boardTop = sy(0) - 22; this.boardRow = boardRow;
+      // running track: bottom edge (kerb toward the pitch) and behind both goals
+      if (st.track) {
+        const H = st.track.h, V = st.track.v, PH = this.pitch.height, PW = this.pitch.width;
+        for (let x = 0; x < PW; x += H.width) pg.drawImage(H, x, PH - H.height);
+        for (let y = 0; y < PH - H.height; y += V.height) {
+          pg.drawImage(V, PW - V.width + 12, y);
+          pg.save(); pg.translate(V.width - 12, y); pg.scale(-1, 1); pg.drawImage(V, 0, 0); pg.restore();
+        }
+      }
       boardRow(sy(WID) + 22, true);
       this.flagF = st.meta.files['corner_flag.png'];
     }
