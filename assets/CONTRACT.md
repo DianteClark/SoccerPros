@@ -128,3 +128,44 @@ with new fixed colours (listed in `slots.json.fx`).
 Frame sizes changed (now 44x64 for the cycles) - read `frame_w/h` and `origin` from the atlas as before.
 The old in-game stride constants (walk 1.5 / jog 2.6 / sprint 3.9 m) must be replaced by the atlas `stride_m`
 (the sprite legs cannot cover more ground per step without sliding). Durations are only for previews.
+
+### Live one-actor moves: `assets/sprites/live/<move>/` (new category)
+Same atlas layout as base anims, one actor, drawn at the engine position with `origin[dir]`; planted feet are
+IK-solved per direction so they never slide. Atlas extras: `live: true`, `actor`, `note` (contact/release frame hints),
+`travel` when the body moves, `end_turn` for turns. **No ball in the sheet** unless `ball_in_sheet: true`.
+Small white/yellow impact sparks for contact frames are in `fx.png` (literal colours) for: shot_power, poke_tackle,
+clearance_kick, header_attack, header_defend, shoulder_charge_live, punch_clear, parry_side; skill_burst has speed
+lines + dust; slide_block has dust.
+
+| move | actor | frames | travel | notes |
+|---|---|---|---|---|
+| shield | main | 6 | - | loop, side-on hold-up, left arm out |
+| drag_back | main | 8 | yes (back ~0.15 m) | sole roll + hop back |
+| cruyff_turn | main | 10 | yes | `end_turn: 4` (180) |
+| body_feint | main | 9 | - | drop shoulder left, push right |
+| first_touch_turn | main | 7 | yes | `end_turn: 2` (90 right) |
+| chest_control | main | 7 | - | |
+| lofted_pass / driven_pass / through_pass / cross | main | 8 | - | contact = frame 4 (0-based) |
+| shot_placed / shot_power | main | 8 | power: yes (lands forward) | contact = frame 4 |
+| volley_strike | main | 7 | - | contact = frame 3 |
+| header_attack | main | 9 | yes (forward) | contact ~frame 5 |
+| stepover_live | main | 8 | - | in place, loopable |
+| skill_burst | main | 5 | yes (~0.45 m) | chain into base/run |
+| poke_tackle | main | 7 | yes (small) | contact = frame 3 |
+| standing_block | main | 7 | - | |
+| slide_block | main | 8 | yes (~0.75 m) | |
+| clearance_kick | main | 8 | - | contact = frame 4 |
+| header_defend | main | 9 | - | jump, contact ~frame 5 |
+| intercept_stretch | main | 8 | - | right leg stretch |
+| shoulder_charge_live | main | 7 | yes (right) | contact = frame 3 |
+| catch_low / catch_chest | main_keeper | 7 / 6 | - | ball not drawn |
+| catch_high | main_keeper | 8 | - | **ball_in_sheet: true** (held overhead from frame 3, then chest) |
+| punch_clear | main_keeper | 9 | - | burst at frame 4 |
+| parry_side | main_keeper | 7 | - | to the facing's right; burst frame 3 |
+| smother | main_keeper | 9 | yes (forward) | prone dive |
+| set_shuffle | main_keeper | 8 | - | gait: `stride_m` 0.8, `heading_deg` 90 (right), reverse frames = left |
+| goal_kick | main_keeper | 8 | - | contact = frame 4 |
+| roll_out | main_keeper | 7 | - | release frame 4 |
+| throw_overarm | main_keeper | 7 | - | release frame 4 |
+Mirrored variants (to the left) are not separate sheets: for parry_side / intercept_stretch / shoulder_charge_live /
+body_feint use the opposite facing row's sheet flipped horizontally, or just use them as-is (they read fine either way).
