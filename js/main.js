@@ -402,7 +402,7 @@ async function screenMatch(s, { watch }) {
   let finished = false;
   const finish = res => {
     if (finished) return; finished = true;
-    applyLive(res, nf.home, nf.away); commit(res); showResult(s, nf, res);
+    applyLive(res, nf.home, nf.away); commit(res); res.reel = lm; showResult(s, nf, res);
   };
   const speedBtns = [1, 2, 4].map(k => el('button', { class: 'small' + (k === 1 ? ' on' : ''), onclick: e => {
     if (!view) return; view.speed = k; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }, `${k}x`));
@@ -565,7 +565,13 @@ function showResult(s, nf, res) {
     el('table', { style: 'max-width:420px;margin:10px auto' }, ...[['Possession', res.stats.possession.map(v => v + '%')], ['Shots', res.stats.shots], ['On target', res.stats.onTarget],
       ['Corners', res.stats.corners], ['Fouls', res.stats.fouls], ['Yellow cards', res.stats.yellows], ['Red cards', res.stats.reds]].filter(([, v]) => v)
       .map(([k, v]) => el('tr', {}, el('td', { style: 'text-align:right' }, v[0]), el('td', { class: 'dim', style: 'text-align:center' }, k), el('td', {}, v[1])))),
-    el('div', { class: 'row', style: 'justify-content:center' }, el('button', { class: 'primary', onclick: () => show('hub') }, 'Continue'))));
+    el('div', { class: 'row', style: 'justify-content:center' },
+      res.reel && res.reel.goalClips && res.reel.goalClips.length ? el('button', { onclick: e => {
+        const cv = el('canvas', { id: 'matchcanvas', onclick: () => res.reel.skipReplay() });
+        e.target.replaceWith(cv);
+        res.reel.playHighlights(cv, () => { cv.replaceWith(el('div', { class: 'dim', style: 'text-align:center' }, 'End of highlights')); res.reel.audio.stop(); });
+      } }, `▶ Watch goal highlights (${res.reel.goalClips.length})`) : '',
+      el('button', { class: 'primary', onclick: () => { if (res.reel) res.reel.stop(); show('hub'); } }, 'Continue'))));
   // player ratings from the live engine
   if (res.ratings) {
     const R = res.ratings, all = Object.keys(R).map(Number);

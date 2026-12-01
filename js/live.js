@@ -405,6 +405,7 @@ export class LiveMatch {
 
   loop(ts) {
     if (!this.running) return;
+    if (this.cv && !this.cv.isConnected && this.t > 1) { this.stop(); return; }   // navigated away
     const dt = Math.max(0, Math.min(0.05, (ts - this.last) / 1000)); this.last = Math.max(ts, this.last);
     this.update(dt);
     this.draw();
@@ -431,7 +432,7 @@ export class LiveMatch {
       if (e.type === 'foul') this.officialAct(ref, 'ref_whistle');
       else if (e.type === 'yellow' || e.type === 'red') { if (ref.look.act) ref.look.act.next = this.A['ref_card_' + e.type]; else this.officialAct(ref, 'ref_card_' + e.type); }
       else if (e.type === 'pen') { this.banner = { text: e.scored ? 'SCORED!' : 'MISSED!', sub: e.text, t: 0, dur: 1.4, big: true }; if (e.scored) this.excite = 2; }
-      else if (e.type === 'goal') { this.officialAct(ref, 'ref_point', null, LEN / 2, WID / 2); this.clipPending = 50; }
+      else if (e.type === 'goal') { this.officialAct(ref, 'ref_point', null, LEN / 2, WID / 2); this.clipPending = 50; this.lastGoalText = `${e.min}'  ${e.text}`; }
       else if (['throw', 'corner', 'goalkick'].includes(e.type)) {
         const b = this.E.ball, ar = this.refs.slice(1).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
         this.officialAct(ar, 'linesman_flag_up');
@@ -459,6 +460,15 @@ export class LiveMatch {
       const c = this.rcam, tx = S.b[0], ty = S.b[1];
       c.vx += ((tx - c.x) * 9 - c.vx * 6) * dt; c.vy += ((ty - c.y) * 9 - c.vy * 6) * dt; c.x += c.vx * dt; c.y += c.vy * dt;
       if (R.i >= R.clip.length - 1 || R.skip) { this.replay = null; this.last = performance.now(); }
+      return;
+    }
+    if (this.reel) {
+      const next = this.reel.shift();
+      if (!next) { this.reel = null; this.running = false; const f = this.onReelEnd; this.onReelEnd = null; f && f(); return; }
+      const b0 = next.clip[0].b;
+      this.replay = { clip: next.clip, i: 0, t: 0, rate: 0.7, caption: next.text };
+      this.rcam = { x: b0[0], y: b0[1], vx: 0, vy: 0 };
+      setTimeout(() => this.audio.roar(), 2600);
       return;
     }
     if (this.goalClip && this.t >= this.replayAt) {
@@ -515,7 +525,9 @@ export class LiveMatch {
     if (this.hist.length > 330) this.hist.shift();
     if (this.clipPending != null && --this.clipPending <= 0) {
       this.clipPending = null;
-      if (this.speed <= 2) { this.goalClip = this.hist.slice(-290); this.replayAt = this.t + 1.4; }
+      const clip = this.hist.slice(-290);
+      (this.goalClips = this.goalClips || []).push({ clip, text: this.lastGoalText || 'GOAL!', min: Math.floor(this.E.clock / 60) });
+      if (this.speed <= 2) { this.goalClip = clip; this.replayAt = this.t + 1.4; }
     }
     this.ballRoll += Math.hypot(b.vx, b.vy) * dt * 2.2;
     for (const pl of E.players) {
@@ -743,6 +755,17 @@ export class LiveMatch {
     }
   }
 
+  // post-match: play every goal back to back on the given canvas
+  playHighlights(canvas, onEnd) {
+    if (!this.goalClips || !this.goalClips.length) return false;
+    this.cv = canvas; canvas.width = this.VW; canvas.height = this.VH;
+    this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
+    this.reel = this.goalClips.slice(); this.onReelEnd = onEnd; this.cut = null; this.E.highlight = null;
+    try { this.audio.start(); } catch (e) { /* no audio */ }
+    this.running = true; this.last = performance.now(); this.doneFired = true;
+    requestAnimationFrame(ts => this.loop(ts));
+    return true;
+  }
   skipReplay() { if (this.replay) this.replay.skip = true; }
   drawReplayOverlay() {
     const g = this.g, R = this.replay, W = this.VW, H = this.VH;
@@ -755,6 +778,7 @@ export class LiveMatch {
     if (Math.floor(R.t * 2) % 2 === 0) { g.fillStyle = '#e5484d'; g.beginPath(); g.arc(x + 2, y, 5, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = '#fff'; g.fillText('REPLAY', x + 14, y);
     g.font = '11px ui-monospace, monospace'; g.fillStyle = '#9fb0c4'; g.fillText('tap to skip', 12, H - Math.max(10, bar / 2));
+    if (R.caption) { g.font = 'bold 13px ui-monospace, monospace'; g.fillStyle = '#f2c230'; g.fillText(R.caption, 12, bar + 22); }
   }
 
   drawScene() {
