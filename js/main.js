@@ -104,7 +104,7 @@ function show(screen, arg) {
 // ---------------------------------------------------------------- screens
 function screenStart(s) {
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'New career — choose your club'),
-    el('p', { class: 'dim' }, 'Pick a club, set your tactics, train your squad and win the league. Matches are simulated from player stats — the better your players, the more of their special moves you will see on the pitch.')));
+    el('p', { class: 'dim' }, 'Pick a club, set your tactics, buy and sell players, and chase the league and the Pixel Cup. Watch matches live: every pass, tackle and shot is simulated with real ball physics, and the better your players, the more of their special moves you will see.')));
   const grid = el('div', { class: 'grid3' });
   for (const t of W.teams.slice().sort((a, b) => teamStrength(b) - teamStrength(a))) {
     grid.append(el('div', { class: 'panel' }, el('div', { class: 'row' }, crest(t, 34), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, `${t.formation} · strength `, gradeEl(teamStrength(t)), ` ${teamStrength(t)}`)),

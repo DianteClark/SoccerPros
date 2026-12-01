@@ -4,6 +4,8 @@ A pixel-art soccer **manager / sim** game (HTML + canvas, no build step).
 
 **Play it: https://dianteclark.github.io/SoccerPros/**
 
+![Goal replay from a live match](docs/gameplay_goal_replay.gif)
+
 ## What's in the game
 
 **Manager career**: 16 clubs, 30-week double round robin, the knockout *Pixel Cup* (penalties on a draw),
@@ -25,6 +27,10 @@ player growth, stat hexagons with S-G grades, and 8-bit portraits.
 * Presentation: broadcast camera, crowd that cheers, officials with whistle, card and flag animations,
   anime cut-ins for special moves unlocked by player stats, goal celebrations, player ratings and man of
   the match.
+* Extras: instant goal replays in slow motion, penalty shootouts for level cup ties, floodlit night
+  matches and rain (a wet pitch makes the ball skid), a radar minimap, a pre-match screen with line-ups,
+  shirt numbers, team-coloured nets, and a running track and stands.
+* Seasons: retirements, academy graduates, a season review (champions, Golden Boot, player of the season).
 * Quick sim uses a fast stat model (`js/sim.js`) for every other fixture.
 
 Engine tuning: `node tools/game/tune.js 20` runs 20 headless matches and prints goals, shots and event rates.
