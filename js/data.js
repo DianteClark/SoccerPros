@@ -189,15 +189,16 @@ export function autoLineup(t) {
   t.lineup = roles.map(role => {
     let pool = t.players.filter(p => !taken.has(p.id) && !(p.injured > 0));
     if (!pool.some(p => (role === 'GK') === (p.role === 'GK'))) pool = t.players.filter(p => !taken.has(p.id));
-    let best = null, bs = -1;
+    let best = null, bs = -Infinity;
     for (const p of pool) {
       const fit = (p.role === role ? 6 : ROLE_GROUP[p.role] === ROLE_GROUP[role] ? 0 : -25) + (role === 'GK' ? (p.role === 'GK' ? 0 : -99) : (p.role === 'GK' ? -99 : 0));
       const s = rating({ ...p, role }) + fit + (p.fitness - 100) * 0.2;
       if (s > bs) { bs = s; best = p; }
     }
+    if (!best) return null;
     taken.add(best.id);
     return best.id;
-  });
+  }).filter(id => id != null);
 }
 
 export function teamStrength(t) {
