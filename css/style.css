@@ -59,3 +59,17 @@ tr.click:hover td { background: var(--panel2); cursor: pointer; }
 .bar > i { display: block; height: 100%; background: var(--accent); }
 .pill { padding: 2px 8px; border-radius: 10px; background: var(--panel2); }
 .kit { display: inline-block; width: 18px; height: 18px; border-radius: 3px; border: 2px solid #0008; vertical-align: middle; }
+
+.matchgrid { margin-top: 10px; align-items: start; }
+table.mgr td { padding: 3px 6px; font-size: 13px; }
+table.mgr tr.sel { background: #24324a; }
+.stam { width: 70px; height: 6px; background: #0b0f14; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.stam > div { height: 100%; }
+.ycard { display: inline-block; width: 7px; height: 10px; background: #f2c230; margin-left: 6px; border-radius: 1px; vertical-align: middle; }
+.benchrow { padding: 3px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+button.on { outline: 2px solid var(--accent); }
+
+.motm { color: var(--accent2); font-weight: bold; font-size: 11px; }
+.rcard { display: inline-block; width: 7px; height: 10px; background: #e5484d; margin-left: 6px; border-radius: 1px; vertical-align: middle; }
+td.rating { font-weight: bold; text-align: right; }
+td.r8, td.r9, td.r10 { color: #3ecf6e; } td.r7 { color: #9be37a; } td.r6 { color: #e6e6e6; } td.r5 { color: #f2a030; } td.r3, td.r4 { color: #e5484d; }

@@ -307,7 +307,7 @@ function applyLive(res, home, away) {
   const byId = id => home.players.find(p => p.id === id) || away.players.find(p => p.id === id);
   for (const g of res.scorers) { if (g.id != null) byId(g.id).goals++; if (g.assist != null) byId(g.assist).assists++; }
   const r = RNG(W.seed + W.week * 13);
-  for (const ids of res.lineups) for (const id of ids) { const p = byId(id); p.apps++; p.fitness = Math.max(55, p.fitness - 18 - Math.floor(r() * 8)); }
+  for (const ids of res.lineups) for (const id of ids) { const p = byId(id); p.apps++; if (res.ratings && res.ratings[id]) p.ratings = (p.ratings || []).slice(-9).concat(res.ratings[id]); p.fitness = Math.max(55, p.fitness - 18 - Math.floor(r() * 8)); }
 }
 
 async function screenMatch(s, { watch }) {
@@ -327,10 +327,12 @@ async function screenMatch(s, { watch }) {
     if (!view) return; view.speed = k; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }, `${k}x`));
   const bar = el('div', { class: 'row', style: 'margin:8px 0' },
     el('span', { class: 'dim' }, 'Speed'), ...speedBtns,
-    el('div', { class: 'spacer' }), el('button', { class: 'small', onclick: () => { if (view) { const res = view.skip(); view = null; finish(res); } } }, 'Skip to result'));
+    el('div', { class: 'spacer' }), el('button', { class: 'small', onclick: () => { if (view) { clearInterval(mgrTimer); const res = view.skip(); view = null; finish(res); } } }, 'Skip to result'));
   const load = el('div', { class: 'dim' }, 'Dressing the players… 0%');
-  s.append(cv, bar, load, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
-  const SHOW = new Set(['kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick']);
+  const mySide = nf.home.id === W.myTeam ? 0 : 1;
+  const mgr = el('div', { class: 'panel' });
+  s.append(cv, bar, load, el('div', { class: 'grid2 matchgrid' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed)));
+  const SHOW = new Set(['kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
@@ -339,8 +341,42 @@ async function screenMatch(s, { watch }) {
       feed.prepend(el('div', { class: e.type === 'goal' ? 'goal' : e.move ? 'skill' : '' }, `${e.min}' `, e.text));
       while (feed.children.length > 60) feed.lastChild.remove();
     },
-    onDone: res => { view = null; setTimeout(() => finish(res), 400); },
+    onDone: res => { view = null; clearInterval(mgrTimer); setTimeout(() => finish(res), 400); },
+    human: mySide,
   });
+  // ---- touchline: live mentality + substitutions (made at the next stoppage)
+  let subOut = null;
+  const drawMgr = () => {
+    if (!lm.E) return;
+    const E = lm.E, mine = E.players.filter(p => p.side === mySide);
+    mgr.innerHTML = '';
+    mgr.append(el('h2', {}, 'Touchline'));
+    const ments = ['defensive', 'balanced', 'attacking'];
+    mgr.append(el('div', { class: 'row', style: 'margin-bottom:8px' }, el('span', { class: 'dim' }, 'Mentality'),
+      ...ments.map((mt, i) => el('button', { class: 'small' + (E.ment[mySide] === i - 1 ? ' on' : ''), onclick: () => { E.ment[mySide] = i - 1; drawMgr(); } }, mt))));
+    const queued = E.subQueue.filter(q => q.side === mySide);
+    mgr.append(el('div', { class: 'dim', style: 'margin-bottom:6px' }, `Subs used ${E.subsUsed[mySide]}/5` + (queued.length ? ` · ${queued.length} waiting for a stoppage` : '')));
+    const tb = el('table', { class: 'mgr' });
+    for (const pl of mine) {
+      const st = Math.round(pl.stamina * 100);
+      const isQ = queued.some(q => q.outId === pl.p.id);
+      tb.append(el('tr', { class: subOut === pl.p.id ? 'sel' : '' },
+        el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[pl.role] }, pl.role)),
+        el('td', {}, pl.p.name, pl.yellow ? el('span', { class: 'ycard' }) : ''),
+        el('td', {}, el('div', { class: 'stam' }, el('div', { style: `width:${st}%;background:${st > 70 ? '#3ecf6e' : st > 50 ? '#f2c230' : '#e5484d'}` }))),
+        el('td', {}, isQ ? el('span', { class: 'dim' }, 'off next') : (E.subsUsed[mySide] + queued.length < 5 ? el('button', { class: 'small', onclick: () => { subOut = subOut === pl.p.id ? null : pl.p.id; drawMgr(); } }, subOut === pl.p.id ? 'cancel' : 'sub') : ''))));
+    }
+    mgr.append(tb);
+    if (subOut != null) {
+      const outPl = mine.find(p => p.p.id === subOut);
+      const bench = E.bench(mySide).filter(p => !queued.some(q => q.inId === p.id)).sort((a, b) => (ROLE_GROUP[b.role] === ROLE_GROUP[outPl.role]) - (ROLE_GROUP[a.role] === ROLE_GROUP[outPl.role]) || overall(b) - overall(a));
+      mgr.append(el('h2', { style: 'margin-top:10px' }, `Bring on for ${outPl.p.name}`),
+        ...bench.slice(0, 8).map(p => el('div', { class: 'row benchrow' }, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), el('span', {}, p.name), gradeEl(overall(p)), el('span', { class: 'dim' }, ` fit ${Math.round(p.fitness)}%`), el('div', { class: 'spacer' }),
+          el('button', { class: 'small primary', onclick: async () => { const id = subOut; subOut = null; drawMgr(); await lm.requestSub(mySide, id, p.id); drawMgr(); } }, 'Bring on'))));
+    }
+  };
+  const mgrTimer = setInterval(() => { if (subOut == null) drawMgr(); }, 1500);
+  drawMgr();
   view = lm; window.__lm = lm;
   await lm.preload(f => { load.textContent = `Dressing the players… ${Math.round(f * 100)}%`; });
   load.remove();
@@ -357,9 +393,21 @@ function showResult(s, nf, res) {
     el('div', { class: 'row', style: 'justify-content:center;gap:24px' }, el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)),
       el('div', { class: 'score' }, `${res.hg} - ${res.ag}`), el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
     el('div', { style: 'text-align:center;margin-top:8px' }, ...goals.map(g => el('div', {}, `⚽ ${g.min}' ${name(g.player)} (${(g.team ? nf.away : nf.home).short})`))),
-    el('table', { style: 'max-width:420px;margin:10px auto' }, ...[['Possession', res.stats.possession.map(v => v + '%')], ['Shots', res.stats.shots], ['On target', res.stats.onTarget]]
+    el('table', { style: 'max-width:420px;margin:10px auto' }, ...[['Possession', res.stats.possession.map(v => v + '%')], ['Shots', res.stats.shots], ['On target', res.stats.onTarget],
+      ['Corners', res.stats.corners], ['Fouls', res.stats.fouls], ['Yellow cards', res.stats.yellows], ['Red cards', res.stats.reds]].filter(([, v]) => v)
       .map(([k, v]) => el('tr', {}, el('td', { style: 'text-align:right' }, v[0]), el('td', { class: 'dim', style: 'text-align:center' }, k), el('td', {}, v[1])))),
     el('div', { class: 'row', style: 'justify-content:center' }, el('button', { class: 'primary', onclick: () => show('hub') }, 'Continue'))));
+  // player ratings from the live engine
+  if (res.ratings) {
+    const R = res.ratings, all = Object.keys(R).map(Number);
+    const motm = all.sort((a, b) => R[b] - R[a])[0];
+    const col = (t, ids) => el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 20), ' ', t.name)),
+      el('table', {}, ...ids.map(id => { const pl = t.players.find(p => p.id === id); const r = R[id];
+        return el('tr', {}, el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[pl.role] }, pl.role)), el('td', {}, pl.name, id === motm ? el('span', { class: 'motm' }, ' ★ MOTM') : '',
+          ...(res.cards || []).filter(c => c.id === id).map(c => el('span', { class: c.kind === 'red' ? 'rcard' : 'ycard' }))),
+          el('td', { class: 'rating r' + Math.floor(r) }, r.toFixed(1))); })));
+    s.append(el('div', { class: 'grid2' }, col(nf.home, res.lineups[0]), col(nf.away, res.lineups[1])));
+  }
 }
 
 // ---------------------------------------------------------------- boot

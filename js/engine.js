@@ -1,6 +1,6 @@
 // Live match engine: real ball physics + team AI. Pure simulation (no DOM) so it can run headless.
 // Units: metres, seconds. Pitch 105 x 68. Home (side 0) attacks +x, away attacks -x.
-import { RNG, FORMATIONS, formationRoles, unlockedMoves, prettyMove, ROLE_GROUP } from './data.js';
+import { RNG, FORMATIONS, formationRoles, unlockedMoves, prettyMove, ROLE_GROUP, overall } from './data.js';
 
 export const LEN = 105, WID = 68, GOAL_W = 7.32, GOAL_H = 2.44;
 const G = 9.81, ROLL = 2.6, DRAG = 0.06, BOUNCE = 0.5;
@@ -28,20 +28,10 @@ export class Engine {
     this.players = [];
     for (const side of [0, 1]) {
       const t = this.teams[side], F = FORMATIONS[t.formation];
-      for (const s of xiOf(t)) {
-        const gk = s.role === 'GK', raw = s.p.stats;
-        // every engine player gets a full stat block; keepers get outfield stand-ins derived from GK stats
-        const st = gk ? { ...raw, speed: (raw.reaction || 60) * 0.8, offense: 20, defense: raw.block || 60, pass: raw.coaching || 60,
-          shoot: 30, dribble: 35 } : { ...raw };
-        this.players.push({
-          p: s.p, s: st, team: t, side, role: s.role, fx: F[s.slot][0], fy: F[s.slot][1], gk,
-          x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0,
-          vmax: gk ? 6.6 + (st.reaction || 60) / 60 : 6.4 + (st.speed / 100) * 3.2,
-          acc: gk ? 9 : 7 + (st.speed / 100) * 5,
-          cd: 0, stun: 0, think: this.r() * 0.3, act: null, actN: 0, stamina: (s.p.fitness ?? 100) / 100, yellow: 0,
-        });
-      }
+      for (const s of xiOf(t)) this.players.push(this.makePl(s.p, t, side, s.role, F[s.slot][0], F[s.slot][1]));
     }
+    this.appeared = new Set(this.players.map(p => p.p.id));
+    this.subQueue = []; this.subsUsed = [0, 0]; this.human = opts.human ?? -1;
     this.ball = { x: LEN / 2, y: WID / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, shot: null, pass: null, lastSide: 0 };
     this.restart = null;                 // pending set piece
     this.highlight = null;               // {kind, player, move, other, ...} consumed by the viewer
@@ -50,6 +40,64 @@ export class Engine {
     this.pendingGoal = null;
     this.setKickoff(0, true);
     this.log('kickoff', 0, null, `Kick-off! ${home.name} vs ${away.name}`);
+  }
+
+  makePl(p, t, side, role, fx, fy) {
+    const gk = role === 'GK', raw = p.stats;
+    // every engine player gets a full stat block; keepers get outfield stand-ins derived from GK stats
+    const st = gk ? { ...raw, speed: (raw.reaction || 60) * 0.8, offense: 20, defense: raw.block || 60, pass: raw.coaching || 60,
+      shoot: 30, dribble: 35 } : { ...raw };
+    return {
+      p, s: st, team: t, side, role, fx, fy, gk,
+      x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0,
+      vmax: gk ? 6.6 + (st.reaction || 60) / 60 : 6.4 + (st.speed / 100) * 3.2,
+      acc: gk ? 9 : 7 + (st.speed / 100) * 5,
+      cd: 0, stun: 0, think: this.r() * 0.3, act: null, actN: 0, stamina: (p.fitness ?? 100) / 100, yellow: 0,
+    };
+  }
+
+  // ---------------------------------------------------------------- substitutions (applied at the next stoppage)
+  bench(side) {
+    const t = this.teams[side], on = new Set([...this.appeared]);
+    return t.players.filter(p => !on.has(p.id) && !t.lineup.includes(p.id) && !(p.injured > 0));
+  }
+  requestSub(side, outId, inId) {
+    if (this.subsUsed[side] + this.subQueue.filter(q => q.side === side).length >= 5) return false;
+    if (this.subQueue.some(q => q.outId === outId || q.inId === inId)) return false;
+    this.subQueue.push({ side, outId, inId });
+    return true;
+  }
+  applySubs() {
+    const q = this.subQueue; this.subQueue = [];
+    for (const { side, outId, inId } of q) {
+      const out = this.players.find(p => p.p.id === outId && p.side === side);
+      const inP = this.teams[side].players.find(p => p.id === inId);
+      if (!out || !inP || this.appeared.has(inId) || this.subsUsed[side] >= 5) continue;
+      const pl = this.makePl(inP, this.teams[side], side, out.role, out.fx, out.fy);
+      pl.x = LEN / 2 + (side ? 1.5 : -1.5); pl.y = WID + 0.6; pl.cd = 0.5;
+      if (this.ball.owner === out) this.ball.owner = null;
+      if (this.restart && this.restart.taker === out) this.restart.taker = pl;
+      if (this.restart && this.restart.wall) for (const w of this.restart.wall) if (w.p === out) w.p = pl;
+      this.players[this.players.indexOf(out)] = pl;
+      this.offPitch = (this.offPitch || []).concat(out);
+      this.appeared.add(inId); this.subsUsed[side]++;
+      this.log('sub', side, pl, `Substitution ${this.teams[side].short}: ${inP.name} replaces ${out.p.name}.`, { out: outId });
+    }
+  }
+  // the computer manager: tired or booked players come off from the hour mark
+  aiSubs() {
+    for (const side of [0, 1]) {
+      if (side === this.human || this.subsUsed[side] >= 3 || this.clock < 3600) continue;
+      const due = Math.floor((this.clock - 3600) / 600) + 1;            // up to one per 10 minutes
+      if (this.subsUsed[side] + this.subQueue.filter(q => q.side === side).length >= Math.min(3, due)) continue;
+      const tired = this.players.filter(p => p.side === side && !p.gk && !this.subQueue.some(q => q.outId === p.p.id))
+        .sort((a, c) => (a.stamina - a.yellow * 0.15) - (c.stamina - c.yellow * 0.15))[0];
+      if (!tired || tired.stamina > 0.8) continue;
+      const grp = ROLE_GROUP[tired.role];
+      const opts = this.bench(side).filter(p => p.role !== 'GK' && !this.subQueue.some(q => q.inId === p.id));
+      const pick = opts.filter(p => ROLE_GROUP[p.role] === grp).sort((a, c) => overall(c) - overall(a))[0] || opts[0];
+      if (pick) this.requestSub(side, tired.p.id, pick.id);
+    }
   }
 
   // ---------------------------------------------------------------- helpers
@@ -180,6 +228,7 @@ export class Engine {
 
   setRestart(kind, side, x, y = null) {
     const b = this.ball;
+    if (kind !== 'penalty') this.applySubs();
     b.owner = null; b.shot = null; b.pass = null; b.dead = true;
     let px, py;
     if (kind === 'throw') { px = x; py = y === 0 ? 0.15 : WID - 0.15; }
@@ -378,13 +427,14 @@ export class Engine {
     if (this.highlight) return;                         // the viewer is playing a cut-in
     this.clock += dt * TIME_SCALE;
     this.hlCooldown -= dt * TIME_SCALE;
-    if (this.half === 1 && this.clock >= 2700) { this.half = 2; this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`); this.setKickoff(1); }
+    if (Math.floor(this.clock / 60) !== this.lastMin) { this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); }
+    if (this.half === 1 && this.clock >= 2700) { this.half = 2; this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`); this.applySubs(); for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.08); this.setKickoff(1); }
     if (this.clock >= 5400 && !this.done) { this.done = true; this.log('fulltime', 0, null, `Full-time: ${this.teams[0].name} ${this.score[0]}-${this.score[1]} ${this.teams[1].name}`); return; }
     if (this.done) return;
     const b = this.ball;
     if (this.pendingGoal) {
       this.pendingGoal.t -= dt;
-      if (this.pendingGoal.t <= 0) { const s = this.pendingGoal.side; this.pendingGoal = null; this.setKickoff(1 - s, false); }
+      if (this.pendingGoal.t <= 0) { const s = this.pendingGoal.side; this.pendingGoal = null; this.applySubs(); this.setKickoff(1 - s, false); }
     }
     if (this.restart) {
       const R = this.restart;
@@ -489,7 +539,7 @@ export class Engine {
     if (al > amax) { pl.vx += ax / al * amax; pl.vy += ay / al * amax; } else { pl.vx = wx; pl.vy = wy; }
     pl.x = clamp(pl.x + pl.vx * dt, -2, LEN + 2); pl.y = clamp(pl.y + pl.vy * dt, -2, WID + 2);
     const v = hyp(pl.vx, pl.vy);
-    pl.stamina = clamp(pl.stamina - (v > 5 ? (v - 5) * 0.00055 : -0.0004) * dt * TIME_SCALE / 12 * (1.25 - pl.s.speed / 400), 0.35, 1);
+    pl.stamina = clamp(pl.stamina - (0.00055 + Math.max(0, v - 4) * 0.00035) * (pl.gk ? 0.3 : 1) * dt * TIME_SCALE / 12 * (1.12 - pl.s.speed / 600), 0.3, 1);
   }
 
   separate(dt) {
@@ -719,11 +769,34 @@ export class Engine {
     if (P.km && this.hlCooldown <= 0) this.queueHighlight('save', gk, P.km, s.by);
   }
 
+  // 6.0 baseline, built from involvement: goals, assists, shots, saves, tackles, interceptions, fouls, cards
+  ratings() {
+    const R = {};
+    const all = this.players.concat(this.offPitch || []);
+    for (const pl of all) R[pl.p.id] = 6.0;
+    const add = (id, v) => { if (id != null && R[id] != null) R[id] += v; };
+    for (const e of this.events) {
+      const w = { goal: 1.1, save: 0.35, tackle: 0.12, intercept: 0.08, shot: 0.1, dribble: 0.2, block: 0.2, foul: -0.15, yellow: -0.3, red: -1.5, header: 0.05, cross: 0.05, clear: 0.05 }[e.type];
+      if (w) add(e.player, w);
+      if (e.type === 'goal' && e.assist != null) add(e.assist, 0.6);
+    }
+    for (const side of [0, 1]) {
+      const conceded = this.score[1 - side], scored = this.score[side];
+      for (const pl of all.filter(p => p.side === side)) {
+        if (pl.gk || ROLE_GROUP[pl.role] === 'DF') add(pl.p.id, conceded === 0 ? 0.6 : -0.25 * conceded);
+        add(pl.p.id, scored > conceded ? 0.3 : scored < conceded ? -0.3 : 0);
+      }
+    }
+    for (const k in R) R[k] = Math.max(3, Math.min(10, Math.round(R[k] * 10) / 10));
+    return R;
+  }
+
   result() {
     const tp = this.stats.poss[0] + this.stats.poss[1] || 1;
     for (const sd of [0, 1]) this.stats.onTarget[sd] = this.events.filter(e => (e.type === 'goal' && e.team === sd) || (e.type === 'save' && e.team === 1 - sd)).length;
     return { hg: this.score[0], ag: this.score[1], events: this.events, scorers: this.scorers, cards: this.cards, live: true,
       lineups: this.teams.map((t, i) => this.players.concat(this.offPitch || []).filter(p => p.side === i).map(p => p.p.id)),
+      ratings: this.ratings(),
       stats: { possession: [Math.round(100 * this.stats.poss[0] / tp), Math.round(100 * this.stats.poss[1] / tp)], shots: this.stats.shots, onTarget: this.stats.onTarget,
         corners: this.stats.corners, fouls: this.stats.fouls, yellows: this.stats.yellows, reds: this.stats.reds, passes: this.stats.passes } };
   }

@@ -219,13 +219,13 @@ function official(id, skin, kitCol = 3) {
 
 // ---------------------------------------------------------------- the view
 export class LiveMatch {
-  constructor(canvas, home, away, seed, { onEvent, onDone, crests } = {}) {
+  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1 } = {}) {
     this.crests = crests || [];
     this.cv = canvas; canvas.width = VW; canvas.height = VH;
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
-    this.E = new Engine(home, away, seed);
+    this.E = new Engine(home, away, seed, { human });
     this.pitch = drawPitch(home, away);
     this.crowd = [drawCrowd(home, away, 0), drawCrowd(home, away, 1)];
     this.ballF = ballFrames();
@@ -290,7 +290,7 @@ export class LiveMatch {
     want.add('set_piece_kick');
     await Promise.all([...want].map(async m => { const cat = MOVE_CAT[m]; if (cat) this.moves[m] = await atlas(cat, m); }));
     // dress run + idle for everyone up front (so nobody pops in)
-    const all = [...this.E.players.map(pl => this.look.get(pl).cast), ...this.refs.map(o => o.look.cast)];
+    const all = [...this.E.players.map(pl => this.lookOf(pl).cast), ...this.refs.map(o => o.look.cast)];
     let n = 0;
     for (const cast of all) {
       const jobs = [];
@@ -303,6 +303,29 @@ export class LiveMatch {
     }
     // warm kicks in the background
     for (const cast of all.slice(0, 22)) for (const d of ['E', 'W', 'SE', 'NE', 'SW', 'NW']) for (let f = 0; f < A.kick.frames; f++) this.req(A.kick, d, f, cast);
+  }
+
+  lookOf(pl) {
+    let L = this.look.get(pl);
+    if (!L) {
+      const t = this.kitTeam[pl.side];
+      L = { dir: 'N', cand: null, candT: 0, phase: 0, act: null, seenAct: pl.actN, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } };
+      this.look.set(pl, L);
+    }
+    return L;
+  }
+  // dress the incoming player first, then queue the change for the next stoppage
+  async requestSub(side, outId, inId) {
+    const p = this.E.teams[side].players.find(x => x.id === inId);
+    if (!p) return false;
+    const cast = { main: { player: p, team: this.kitTeam[side] }, main_keeper: { player: p, team: this.kitTeam[side] } };
+    const jobs = [];
+    for (const d of ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']) {
+      for (let f = 0; f < this.A.run.frames; f++) jobs.push(this.load(this.A.run, d, f, cast));
+      for (let f = 0; f < this.A.idle.frames; f++) jobs.push(this.load(this.A.idle, d, f, cast));
+    }
+    await Promise.all(jobs);
+    return this.E.requestSub(side, outId, inId);
   }
 
   key(a, d, f, cast) { return `${a.base}|${d}|${f}|` + Object.entries(cast).map(([k, v]) => k + ':' + v.player.id + ':' + v.team.id).join(','); }
@@ -387,7 +410,7 @@ export class LiveMatch {
     const E = this.E, b = E.ball;
     this.ballRoll += Math.hypot(b.vx, b.vy) * dt * 2.2;
     for (const pl of E.players) {
-      const L = this.look.get(pl);
+      const L = this.lookOf(pl);
       if (pl.actN !== L.seenAct) { L.seenAct = pl.actN; this.startAct(pl, L, pl.act); }
       if (L.act) {
         L.act.ft += dt * 1000;
@@ -413,7 +436,7 @@ export class LiveMatch {
     // goal celebration
     if (E.pendingGoal && E.pendingGoal.scorer && !this.celebrated) {
       this.celebrated = E.pendingGoal;
-      const pl = E.pendingGoal.scorer, L = this.look.get(pl);
+      const pl = E.pendingGoal.scorer, L = this.lookOf(pl);
       const a = this.A[CELEB[Math.floor(Math.random() * CELEB.length)]];
       if (a && pl.side === E.pendingGoal.side) L.act = { a, f: 0, ft: 0, dir: pl.side ? 'SW' : 'SE', hold: true };
     }
@@ -598,7 +621,7 @@ export class LiveMatch {
     for (const it of order) {
       if (it.goals) { for (const G of this.goalArt) g.drawImage(G.img, G.x - ox, G.y - oy); continue; }
       if (it.pl) {
-        const L = this.look.get(it.pl);
+        const L = this.lookOf(it.pl);
         this.drawActor(g, L, it.pl.x, it.pl.y, ox, oy);
         if (it.pl === carrier && !this.cut) {
           const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) - 62;
