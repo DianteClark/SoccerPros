@@ -28,8 +28,8 @@ def registry():
         reg[n] = ('side', w, h)
     for n, v in turnmoves.MOVES3.items():
         reg[n] = v
-    import moves13, moves14
-    for m in (moves13, moves14):
+    import moves13, moves14, moves15
+    for m in (moves13, moves14, moves15):
         for n, v in m.MOVES.items():
             reg[n] = v[:3]
     try:
@@ -374,7 +374,7 @@ if __name__ == '__main__':
             iss = export_move(c, nm, fn, w, h)
             print(c, nm, 'OK' if not iss else iss, flush=True)
         sys.exit()
-    if cat in ('moves13', 'moves14'):
+    if cat in ('moves13', 'moves14', 'moves15'):
         mod = __import__(cat)
         for nm, v in mod.MOVES.items():
             if names and nm not in names:
