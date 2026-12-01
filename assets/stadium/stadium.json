@@ -251,6 +251,42 @@
     190,
     90
    ]
+  },
+  "track_hi": {
+   "base": "track",
+   "tone": "hi",
+   "rgb": [
+    255,
+    220,
+    200
+   ]
+  },
+  "track_mid": {
+   "base": "track",
+   "tone": "mid",
+   "rgb": [
+    215,
+    220,
+    210
+   ]
+  },
+  "track_shade": {
+   "base": "track",
+   "tone": "shade",
+   "rgb": [
+    175,
+    220,
+    220
+   ]
+  },
+  "track_deep": {
+   "base": "track",
+   "tone": "deep",
+   "rgb": [
+    135,
+    220,
+    230
+   ]
   }
  },
  "note": "pixels with a slot rgb: tone(base colour) (same ramp as sprites); all other pixels are final colours",
@@ -350,6 +386,81 @@
     3,
     24
    ]
+  },
+  "floodlight.png": {
+   "kind": "floodlight",
+   "frames": 2,
+   "frame_names": [
+    "day",
+    "night"
+   ],
+   "frame_w": 44,
+   "frame_h": 150,
+   "foot": [
+    22,
+    149
+   ],
+   "lamp_centre": [
+    22,
+    17
+   ],
+   "note": "mirror horizontally for towers on the right; place at the 4 corners outside the stands"
+  },
+  "light_glow.png": {
+   "kind": "glow",
+   "size": 96,
+   "note": "draw with globalCompositeOperation=\"lighter\" (or screen) at lamp_centre and over the pitch for light pools; scale up with nearest for big pools"
+  },
+  "track_h.png": {
+   "kind": "track",
+   "tile": "x",
+   "size": [
+    64,
+    35
+   ],
+   "inner_edge": "top (kerb at y=0); flip vertically for the far side",
+   "base": "track"
+  },
+  "track_v.png": {
+   "kind": "track",
+   "tile": "y",
+   "size": [
+    35,
+    64
+   ],
+   "inner_edge": "left (kerb at x=0); flip horizontally for the left end",
+   "base": "track"
+  },
+  "track_corner.png": {
+   "kind": "track_corner",
+   "size": [
+    35,
+    35
+   ],
+   "note": "quarter ring around the top-left pixel; flip for other corners",
+   "base": "track"
   }
+ },
+ "defaults": {
+  "track": [
+   186,
+   78,
+   58
+  ],
+  "seat": [
+   60,
+   70,
+   160
+  ],
+  "board": [
+   20,
+   24,
+   40
+  ],
+  "board2": [
+   250,
+   200,
+   20
+  ]
  }
 }

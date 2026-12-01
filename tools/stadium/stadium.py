@@ -11,7 +11,7 @@ from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'assets', 'stadium')
 TONES = ('hi', 'mid', 'shade', 'deep')
-BASES = ('home', 'home2', 'away', 'away2', 'seat', 'board', 'board2')
+BASES = ('home', 'home2', 'away', 'away2', 'seat', 'board', 'board2', 'track')
 SLOT = {}
 for i, b in enumerate(BASES):
     for j, t in enumerate(TONES):
@@ -244,6 +244,142 @@ def corner_flag(nframes=4):
     return out
 
 
+# ---------------------------------------------------------------- floodlights
+STEEL = [(214, 218, 230), (162, 168, 186), (112, 116, 136), (66, 68, 86)]
+LAMP_OFF = [(196, 204, 214), (140, 150, 166)]
+LAMP_ON = [(255, 255, 255), (255, 248, 204), (255, 226, 140)]
+
+
+def floodlight(on=False, h=150, w=44):
+    """lattice pylon with a tilted lamp bank, 3/4 view. foot at (w//2, h-1)."""
+    img = np.zeros((h, w, 4), np.uint8)
+
+    def put(x, y, c, a=255):
+        if 0 <= x < w and 0 <= y < h:
+            img[y, x, :3] = c; img[y, x, 3] = a
+    cx = w // 2
+    top = 34
+    # tapered lattice legs
+    for y in range(top, h - 2):
+        t = (y - top) / (h - 2 - top)
+        half = 2 + int(5 * t)
+        put(cx - half, y, STEEL[1]); put(cx - half - 1, y, OUTL)
+        put(cx + half, y, STEEL[2]); put(cx + half + 1, y, OUTL)
+        # cross bracing every 8 px
+        k = (y - top) % 10
+        if k < 2 * half:
+            put(cx - half + k, y, STEEL[2]) if k <= 2 * half else None
+            put(cx + half - k, y, STEEL[3])
+        if (y - top) % 10 == 0:
+            for x in range(cx - half, cx + half + 1):
+                put(x, y, STEEL[1])
+    # foot plate
+    for x in range(cx - 9, cx + 10):
+        put(x, h - 2, STEEL[2]); put(x, h - 1, OUTL)
+    # lamp bank: 5x4 grid of lamps in a tilted frame
+    fx0, fy0 = cx - 18, 4
+    for j in range(0, 30):
+        for i in range(0, 37):
+            yy = fy0 + j - i // 6       # tilt
+            edge = j in (0, 29) or i in (0, 36)
+            put(fx0 + i, yy, OUTL if edge else STEEL[3])
+    for r in range(4):
+        for c in range(5):
+            lx, ly = fx0 + 2 + c * 7, fy0 + 2 + r * 7 - (2 + c * 7) // 6
+            for j in range(6):
+                for i in range(6):
+                    if on:
+                        d = math.hypot(i - 2.2, j - 2.2)
+                        col = LAMP_ON[0] if d < 1.6 else (LAMP_ON[1] if d < 2.6 else LAMP_ON[2])
+                    else:
+                        col = LAMP_OFF[0] if (i + j) < 5 else LAMP_OFF[1]
+                    put(lx + i, ly + j - i // 6, col)
+    # walkway + mast top
+    for x in range(cx - 6, cx + 7):
+        put(x, top - 2, STEEL[0]); put(x, top - 1, STEEL[2]); put(x, top, OUTL)
+    for y in range(fy0 + 26, top - 2):
+        put(cx - 1, y, STEEL[1]); put(cx, y, STEEL[2]); put(cx + 1, y, OUTL)
+    return img
+
+
+def glow(r=48):
+    """soft light halo for night (draw with 'lighter'/additive blending); stepped alpha for a pixel look."""
+    n = 2 * r
+    img = np.zeros((n, n, 4), np.uint8)
+    for y in range(n):
+        for x in range(n):
+            d = math.hypot(x + 0.5 - r, y + 0.5 - r) / r
+            if d < 1:
+                a = [150, 105, 70, 42, 22, 10][min(5, int(d * 6))]
+                img[y, x] = (255, 240, 190, a)
+    return img
+
+
+# ---------------------------------------------------------------- running track / perimeter
+TRACK_LINE = (240, 236, 228)
+KERB = [(208, 210, 214), (150, 152, 160), (96, 98, 110)]
+
+
+def _track_col(v, lane_w=7):
+    """v = distance (px) from the inner kerb outward"""
+    if v < 3:
+        return ('rgb', KERB[0] if v == 0 else (KERB[1] if v == 1 else KERB[2]))
+    k = (v - 3) % lane_w
+    if k == 0:
+        return ('rgb', TRACK_LINE)
+    return ('slot', 'track', 'mid' if k < lane_w - 1 else 'shade')
+
+
+def track_strip(length=64, lanes=4, horizontal=True, seed=1):
+    lane_w = 7
+    depth = 3 + lanes * lane_w + 4
+    rng = random.Random(seed)
+    if horizontal:
+        img = np.zeros((depth, length, 4), np.uint8)
+    else:
+        img = np.zeros((length, depth, 4), np.uint8)
+    for a in range(length):
+        for v in range(depth):
+            if v >= depth - 4:
+                kind = ('rgb', (54, 112, 44)) if v < depth - 1 else ('rgb', (44, 92, 38))   # outer grass verge
+            else:
+                kind = _track_col(v, lane_w)
+            if kind[0] == 'slot':
+                c = SLOT[(kind[1], kind[2])]
+                if rng.random() < 0.06:
+                    c = SLOT[('track', 'shade')]          # rubber grain
+            else:
+                c = kind[1]
+            if horizontal:
+                img[v, a, :3] = c; img[v, a, 3] = 255
+            else:
+                img[a, v, :3] = c; img[a, v, 3] = 255
+    return img
+
+
+def track_corner(R0=0, lanes=4):
+    """quarter ring for a corner (inner kerb radius R0, centred at the top-left -> track runs to the bottom-right).
+    Flip horizontally/vertically for the other corners."""
+    lane_w = 7
+    depth = 3 + lanes * lane_w + 4
+    n = R0 + depth
+    img = np.zeros((n, n, 4), np.uint8)
+    rng = random.Random(4)
+    for y in range(n):
+        for x in range(n):
+            v = int(math.hypot(x + 0.5, y + 0.5) - R0)
+            if 0 <= v < depth:
+                if v >= depth - 4:
+                    c = (54, 112, 44) if v < depth - 1 else (44, 92, 38)
+                else:
+                    kind = _track_col(v, lane_w)
+                    c = SLOT[(kind[1], kind[2])] if kind[0] == 'slot' else kind[1]
+                    if kind[0] == 'slot' and rng.random() < 0.06:
+                        c = SLOT[('track', 'shade')]
+                img[y, x, :3] = c; img[y, x, 3] = 255
+    return img
+
+
 def recolour(img, pal):
     out = img.copy()
     inv = {v: k for k, v in SLOT.items()}
@@ -300,6 +436,19 @@ def main():
     cf = corner_flag()
     Image.fromarray(sheet(cf), 'RGBA').save(os.path.join(OUT, 'corner_flag.png'))
     meta['files']['corner_flag.png'] = dict(kind='corner_flag', frames=len(cf), frame_w=14, frame_h=26, ms=140, base='home', pole_foot=[3, 24])
+    fl = sheet([floodlight(False), floodlight(True)])
+    Image.fromarray(fl, 'RGBA').save(os.path.join(OUT, 'floodlight.png'))
+    meta['files']['floodlight.png'] = dict(kind='floodlight', frames=2, frame_names=['day', 'night'], frame_w=44, frame_h=150, foot=[22, 149],
+                                           lamp_centre=[22, 17], note='mirror horizontally for towers on the right; place at the 4 corners outside the stands')
+    Image.fromarray(glow(48), 'RGBA').save(os.path.join(OUT, 'light_glow.png'))
+    meta['files']['light_glow.png'] = dict(kind='glow', size=96, note='draw with globalCompositeOperation="lighter" (or screen) at lamp_centre and over the pitch for light pools; scale up with nearest for big pools')
+    Image.fromarray(track_strip(64, 4, True), 'RGBA').save(os.path.join(OUT, 'track_h.png'))
+    Image.fromarray(track_strip(64, 4, False), 'RGBA').save(os.path.join(OUT, 'track_v.png'))
+    Image.fromarray(track_corner(0, 4), 'RGBA').save(os.path.join(OUT, 'track_corner.png'))
+    meta['files']['track_h.png'] = dict(kind='track', tile='x', size=[64, 35], inner_edge='top (kerb at y=0); flip vertically for the far side', base='track')
+    meta['files']['track_v.png'] = dict(kind='track', tile='y', size=[35, 64], inner_edge='left (kerb at x=0); flip horizontally for the left end', base='track')
+    meta['files']['track_corner.png'] = dict(kind='track_corner', size=[35, 35], note='quarter ring around the top-left pixel; flip for other corners', base='track')
+    meta['defaults'] = dict(track=[186, 78, 58], seat=[60, 70, 160], board=[20, 24, 40], board2=[250, 200, 20])
     with open(os.path.join(OUT, 'stadium.json'), 'w') as f:
         json.dump(meta, f, indent=1)
     # preview
@@ -316,6 +465,19 @@ def main():
     can.alpha_composite(Image.fromarray(recolour(dugout(), pal), 'RGBA'), (10, y + 30))
     for k, f in enumerate(cf):
         can.alpha_composite(Image.fromarray(recolour(f, pal), 'RGBA'), (140 + k * 20, y + 40))
+    pal['track'] = (186, 78, 58)
+    for k in range(4):
+        can.alpha_composite(Image.fromarray(recolour(track_strip(64, 4, True), pal), 'RGBA'), (k * 64, y + 100))
+    can.alpha_composite(Image.fromarray(recolour(track_corner(0, 4), pal), 'RGBA'), (260, y + 100))
+    night = Image.new('RGBA', (110, 170), (20, 26, 48, 255))
+    night.alpha_composite(Image.fromarray(floodlight(True), 'RGBA'), (8, 10))
+    g = Image.fromarray(glow(30), 'RGBA')
+    night.alpha_composite(g, (0, -10))
+    night.alpha_composite(Image.fromarray(floodlight(False), 'RGBA'), (60, 10))
+    can = can.resize((can.width, can.height + 120))
+    can2 = Image.new('RGBA', (can.width, can.height + 60), (78, 150, 56, 255)); can2.alpha_composite(can, (0, 0))
+    can2.alpha_composite(night, (300, y + 30))
+    can = can2
     can.resize((can.width * 3, can.height * 3), Image.NEAREST).save(os.path.join(OUT, 'preview.png'))
     print('stadium done')
 
