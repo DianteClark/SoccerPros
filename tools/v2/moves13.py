@@ -86,11 +86,13 @@ _STAND = dict(torso=3, head=0, fa=176, fe=166, ba=184, be=194, fl=178, fk=184, b
 JOG = [_blend(_STAND, p, 0.62) for p in (R1, R2, R3, R4)]
 for p in JOG:
     p['torso'] = 7
-WALK = [_blend(_STAND, p, 0.38) for p in (R1, R2, R3, R4)]
-for p in WALK:
-    p['torso'] = 3; p['air'] = 0.0
+_W = dict(torso=3, head=0, aspread=10, lspread=4, air=0.0)
+WALK = [dict(_W, fl=154, fk=164, bl=202, bk=216, fa=196, fe=178, ba=164, be=146),     # heel strike
+        dict(_W, fl=166, fk=180, bl=194, bk=230, fa=190, fe=172, ba=170, be=152),     # load
+        dict(_W, fl=180, fk=186, bl=168, bk=208, fa=180, fe=166, ba=180, be=164),     # passing
+        dict(_W, fl=192, fk=198, bl=156, bk=176, fa=170, fe=154, ba=190, be=176)]     # reach
 MOVES['jog'] = (_cycle(JOG, 90), 20, 30, 'base')
-MOVES['walk'] = (_cycle(WALK, 130), 20, 30, 'base')
+MOVES['walk'] = (_cycle(WALK, 125), 20, 30, 'base')
 
 
 def pass_short(d):
