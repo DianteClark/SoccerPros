@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 93 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 100 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -212,8 +212,20 @@ Every number below comes from that move's `atlas.json`, which is the source of t
 | ankle_break | 16 | 32x37 (16,28) | one-shot, `root_local_m` | commit 2, slip 4, down 6, rise 11, stun_until 14 | - | `fx.png`, `fx_over.png` (stars f7-10); turned rows S/N; hold f9 to stay sat down |
 | side_roll | 6 | 48x43 (24,25) | one-shot, `root_local_m` | on_side 5 | - | `fx.png`. f0 = fall's last frame, f5 = injured_down's f0 (pixel-exact on every row). Play backwards (negate the root motion) to go from injured_down to get_up |
 
+### Batch I: showboat skills, acrobatic finishes, Zone, solo runs
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| rainbow_flick | 12 | 28x37 (14,30) | one-shot, `root_local_m` (0.9 m) | touch_R [2, 11], flick 4, apex 7 | anim (heel flick over the head, taken in stride) | `fx.png`; mirrored rows SE/NW; turned rows S/N. Also sombrero flick |
+| roulette | 12 | 28x37 (14,30) | one-shot, `root_local_m`, `end_turn` 0 | touch_R [2], spin 4, touch_L [7] | anim | `fx.png` (speed lines). 360° drag-spin; also samba spin |
+| bicycle_kick | 12 | 44x44 (22,32) | one-shot | takeoff 2, scissor 4, smear 5, contact 6, release 6, land 8 | anim until release; launch 24 m/s @ -5°, BACKWARDS | `fx.png`; turned rows S/N. Ends on the back. Also scorpion/scissor volleys |
+| backheel_pass | 8 | 24x36 (12,29) | one-shot | step_over 2, heel_contact 3, release 3 | anim until release; launch 12 m/s @ 0°, BACKWARDS | mirrored rows SW; turned rows S/N. Use heel_contact as the contact frame. Also no-look heel pass |
+| fake_shot | 10 | 28x37 (14,30) | one-shot, `root_local_m` | plant 2, windup_peak 3, fake 5, touch_R [6], burst 7 | anim (no launch) | `fx.png`; mirrored rows N/NE (the cut goes RIGHT there: negate the right component of root_local_m); turned rows S/N. Also fake volley |
+| zone_awaken | 10 | 26x38 (13,31) | one-shot | charge 1, awaken 3, roar 4, settle 8 | - | `fx.png` (dust shock-ring), `fx_over.png` (eye glint) |
+| solo_charge | 10 | 30x38 (15,30) | loop, distance `stride_m` 3.125 | touch_R [9] | anim | `fx.png` (speed lines); mirrored rows NW/N. Head-down breakaway dribble |
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..h>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..i>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.

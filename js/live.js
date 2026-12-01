@@ -19,7 +19,7 @@ const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
 const LIVE_ACT = { crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
-  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
+  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
   parry: 'parry_side', punch: 'punch_clear', goal_kick: 'goal_kick', roll_out: 'roll_out', throw_overarm: 'throw_overarm', smother: 'smother' };
 const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_placed: 3, volley: 2, header_attack: 4, header_defend: 4, poke: 2, clear: 3,
@@ -721,7 +721,7 @@ export class LiveMatch {
         } else L.cand = null;
       }
       // stride-synced run cycle: ~3.9 m per 8 frames at sprint, never slower than a jog cadence
-      L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.injured = !!pl.injured; L.tired = pl.stamina < 0.5; L.carrier = E.ball.owner === pl;
+      L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.injured = !!pl.injured; L.tired = pl.stamina < 0.5; L.carrier = E.ball.owner === pl; L.solo = L.carrier && pl.soloUntil > E.clock;
       // gait with hysteresis so players near a threshold don't flip walk/jog/run every frame
       const gt = L.gait || 'walk';
       L.gait = gt === 'walk' ? (sp > 2.5 ? (sp > 5.4 ? 'run' : 'jog') : 'walk')
@@ -1068,7 +1068,8 @@ export class LiveMatch {
     if (!a || this.speed > 2) { E.clearHighlight(); return; }
     const pl = h.player;
     const keeperMove = MOVE_CAT[h.move] === 'keeper';
-    const dir = E.dirOf(pl.side) > 0 ? 'E' : 'W';
+    let dir = E.dirOf(pl.side) > 0 ? 'E' : 'W';
+    if (a.name === 'bicycle_kick') dir = OPP_DIR[dir];          // the overhead kick goes back over his head
     const cast = { main: { player: pl.p, team: this.kitTeam[pl.side] }, main_keeper: { player: pl.p, team: this.kitTeam[pl.side] } };
     const opps = E.players.filter(o => o.side !== pl.side);
     const near = h.other && h.other.side !== pl.side ? h.other : opps.filter(o => !o.gk).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0];
@@ -1308,7 +1309,7 @@ export class LiveMatch {
     }
     else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : L.tired && this.E.ball.dead && A.hands_on_knees ? A.hands_on_knees : A.idle;
     else if (L.runA) a = L.runA;
-    else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : (L.injured && A.limp ? A.limp : L.tired && !L.boosted && !L.carrier && A.fatigue_jog && L.speed > 1.6 ? A.fatigue_jog : L.boosted && A.sprint ? A.sprint : L.carrier && A.dribble ? A.dribble : A.run);
+    else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : (L.injured && A.limp ? A.limp : L.solo && A.solo_charge ? A.solo_charge : L.tired && !L.boosted && !L.carrier && A.fatigue_jog && L.speed > 1.6 ? A.fatigue_jog : L.boosted && A.sprint ? A.sprint : L.carrier && A.dribble ? A.dribble : A.run);
     if (!L.mode) L.locoA = a;
     if (f == null) f = moving && L.cyc != null ? Math.floor(L.cyc * a.frames) % a.frames : Math.floor(L.phase) % a.frames;
     if (!this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy)) this.sprite(g, A.idle, L.dir, 0, L.cast, x, y, ox, oy);

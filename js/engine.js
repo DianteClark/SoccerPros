@@ -28,7 +28,7 @@ function xiOf(t) {
 
 // seconds a player stays planted (crawls at ~20% pace) while the action animation plays
 const PLANT = { poke: 0.4, block: 0.45, star_block: 0.5, whiff: 0.55, header_attack: 0.4, header_defend: 0.4, chest: 0.45, trap: 0.25, intercept: 0.3, shoulder: 0.35,
-  catch_low: 0.5, catch_chest: 0.5, catch_high: 0.6, punch: 0.5, smother: 0.6, throw: 0.6, roll_out: 0.6, throw_overarm: 0.7, stepover: 0.3, cruyff: 0.35, dragback: 0.35, feint: 0.25, diving_header: 0.7, diving_clear: 0.7, flying_intercept: 0.6, scan: 0.75 };
+  catch_low: 0.5, catch_chest: 0.5, catch_high: 0.6, punch: 0.5, smother: 0.6, throw: 0.6, roll_out: 0.6, throw_overarm: 0.7, stepover: 0.3, cruyff: 0.35, dragback: 0.35, feint: 0.25, diving_header: 0.7, diving_clear: 0.7, flying_intercept: 0.6, scan: 0.75, fake_shot: 0.4, zone_awaken: 0.9 };
 
 export class Engine {
   constructor(home, away, seed, opts = {}) {
@@ -531,7 +531,7 @@ export class Engine {
       const behind = this.score[pl.side] < this.score[1 - pl.side], late = this.clock > 2700;
       const big = (behind && late) || this.knockout || this.rival || (pl.ace && this.score[pl.side] <= this.score[1 - pl.side] && late);
       if (!big || this.r() > 0.01) continue;
-      pl.zone = this.clock + 600; pl.zoneDone = true; this.zoneCount[pl.side]++; pl.spirit = 100;
+      pl.zone = this.clock + 600; pl.zoneDone = true; this.anim(pl, 'zone_awaken'); this.zoneCount[pl.side]++; pl.spirit = 100;
       pl.sBase = pl.s; pl.vmaxBase = pl.vmax;
       pl.s = Object.fromEntries(Object.entries(pl.s).map(([k, v]) => [k, typeof v === 'number' ? Math.min(99, v + 9) : v]));
       pl.vmax *= 1.06;
@@ -635,6 +635,15 @@ export class Engine {
         if (dd < 1.2 + t * 2.5) blockers += dd < 0.8 ? 1 : 0.5;
       }
       shootU -= blockers * 0.32;
+      // a body in the way: sell the shot, chop it across, go round him
+      if (blockers >= 1 && gd < 22 && st.dribble > 60 && !pl.pendingKick && !(pl.fakeT > this.clock - 60) && this.r() < 0.3) {
+        pl.fakeT = this.clock;
+        const lat = (pl.y < WID / 2 ? 1 : -1);
+        this.anim(pl, 'fake_shot'); pl.dribble = [d * 0.45, lat * 0.9]; pl.cd = 0.85;
+        if (opp && od < 3.2) { this.anim(opp, 'block'); opp.stun = Math.max(opp.stun, 0.55); }
+        this.log('dribble', pl.side, pl, this.say(`${pl.p.name} shapes to shoot... and cuts inside!`, `What a dummy from ${pl.p.name}!`));
+        return;
+      }
     }
     // passing
     let bestU = -1, best = null, bestKind = 'ground', bestPt = null;
@@ -779,7 +788,7 @@ export class Engine {
     // no team-mate ahead and grass in front: he takes it on himself
     const matesAhead = this.mates(pl).some(m => !m.gk && m !== pl && (m.x - pl.x) * d > 2);
     if (!matesAhead && od > 4.5 && gd < 48 && !(pl.soloT > this.clock)) {
-      pl.soloT = this.clock + 300; pl.boost = { k: 1.14 + (this.abType(pl, 'speed') ? 0.08 : 0), t: 2.2 };
+      pl.soloT = this.clock + 300; pl.soloUntil = this.clock + 30; pl.boost = { k: 1.14 + (this.abType(pl, 'speed') ? 0.08 : 0), t: 2.2 };
       this.log('solo', pl.side, pl, this.say(`${pl.p.name} goes it alone!`, `Nobody with him — ${pl.p.name} charges at goal!`, `${pl.p.name} takes on the whole defence!`));
     }
     // two or three defenders closing in front of a skilled dribbler: he takes them all on
@@ -1217,7 +1226,8 @@ export class Engine {
       else if (skill) this.log('beaten', o.side, o, `${pl.p.name}'s ankles are gone!`, { victim: pl.p.id, count: 1 });
       // the carrier's escape: a skill that suits his style
       const t = oAb ? oAb.type : ['tech', 'read', 'power', 'speed'][Math.floor(this.r() * 4)];
-      this.anim(o, { tech: this.r() < 0.5 ? 'stepover' : 'dragback', read: 'feint', power: this.r() < 0.5 ? 'cruyff' : 'dragback', speed: 'burst' }[t]);
+      const big = oAb && oAb.tier !== 'B', rr = this.r();
+      this.anim(o, { tech: big && rr < 0.35 ? 'rainbow' : rr < 0.55 ? 'stepover' : 'dragback', read: 'feint', power: big && rr < 0.4 ? 'roulette' : rr < 0.6 ? 'cruyff' : 'dragback', speed: 'burst' }[t]);
       this.gainSpirit(o, 6);
       if (oAb) { o.dribble = null; o.cd = 0.15; if (oAb.fx.sprint) o.boost = { k: oAb.fx.sprint, t: 1.2 }; }
       if (oAb || this.r() < 0.35) this.log('dribble', o.side, o, oAb ? `${o.p.name} skips past ${pl.p.name} — ${oAb.name}!` : `${o.p.name} beats ${pl.p.name}.`);

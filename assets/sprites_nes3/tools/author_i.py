@@ -114,7 +114,7 @@ def roulette():
     # ball: under the right sole (f2) then dragged round and under the left sole (f7); otherwise it rolls on ahead
     path_w = []
     for f in range(12):
-        path_w.append([pels[f][0] + 3.2, 0.8])        # the ball stays just ahead; the body spins round it
+        path_w.append([pels[f][0] + 2.2, 3.4])        # the ball stays just ahead; the body spins round it
     for f, p in enumerate(fr):
         a = math.radians(yaws[f])
         lx, ly = rot(path_w[f][0] - pels[f][0], path_w[f][1] - pels[f][1], -yaws[f])
@@ -123,8 +123,7 @@ def roulette():
     fr[7]["ball"] = at_toe(fr[7], "legL", fwd=0.6)
     fr[2]["front"] = ["legR"]
     fr[7]["front"] = ["legL"]
-    write("roulette", fr, [80, 70, 70, 55, 55, 55, 55, 55, 60, 70, 80, 100], loop=False, ball_solve=True,
-          solver_no_mirror=True, ball_hidden_allow={"N": 3, "NE": 2, "NW": 2, "E": 2, "W": 2, "SE": 2, "SW": 2, "S": 2},
+    write("roulette", fr, [80, 70, 70, 55, 55, 55, 55, 55, 60, 70, 80, 100], loop=False, ball_solve=True, ball_hidden_allow={"N": 3, "NE": 2, "NW": 2, "E": 2, "W": 2, "SE": 2, "SW": 2, "S": 2},
           root_local_px=rl, holds=[11],
           events={"touch_R": [2], "spin": 4, "touch_L": [7]},
           atlas={"end_turn": 0, "note": "roulette / Marseille turn: right sole stops and drags the ball (f2), "
