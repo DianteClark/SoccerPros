@@ -1,7 +1,7 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
-  FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID } from './data.js';
-import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable } from './sprites.js';
+  FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, HAIR_COL, BOOTS, SKIN } from './data.js';
+import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable, hairCount } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
 import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover, aiTransfers, newBoard, boardReact, boardSeasonEnd, jobOffers } from './career.js';
@@ -83,7 +83,7 @@ function hexagon(p, size = 240) {
 }
 
 // ---------------------------------------------------------------- navigation
-const SCREENS = { hub: 'Club', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers' };
+const SCREENS = { hub: 'Club', kit: 'Kit & crest', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers' };
 function nav(active) {
   const n = $('#nav'); n.innerHTML = '';
   if (!W || W.myTeam == null) return;
@@ -97,7 +97,7 @@ function show(screen, arg) {
   nav(screen);
   const s = $('#screen'); s.innerHTML = '';
   ({ start: screenStart, hub: screenHub, squad: screenSquad, player: screenPlayer, tactics: screenTactics, league: screenLeague,
-     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup })[screen](s, arg);
+     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook })[screen](s, arg);
   window.scrollTo(0, 0);
 }
 
@@ -212,6 +212,7 @@ async function screenPlayer(s, id) {
   right.append(el('h2', {}, `#${p.num} ${p.name}`),
     el('div', { class: 'row' }, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), el('span', { class: 'dim' }, `Age ${p.age} · Potential `), gradeEl(p.potential),
       el('span', { class: 'dim' }, ` · Position rating ${rating(p)} · ${p.apps} apps, ${p.goals} goals, ${p.assists} assists`)),
+    t.id === W.myTeam ? el('button', { class: 'small', style: 'margin:4px 0', onclick: () => show('look', p.id) }, '✂ Edit look') : '',
     el('div', { class: 'row', style: 'margin:4px 0' }, el('span', { class: 'dim' }, 'Value '), el('b', {}, money(value(p))),
       el('span', { class: 'dim' }, ` · ${t.name} · fitness ${Math.round(p.fitness)}%`),
       ...(p.ratings && p.ratings.length ? [el('span', { class: 'dim' }, ' · form '), ...p.ratings.slice(-5).map(r => el('span', { class: 'formchip r' + Math.floor(r) }, r.toFixed(1)))] : [])),
@@ -491,6 +492,71 @@ async function screenMatch(s, { watch }) {
   await lm.preload(f => { load.textContent = `Dressing the players… ${Math.round(f * 100)}%`; });
   load.textContent = 'Teams are out. Ready when you are.';
   kick.removeAttribute('disabled');
+}
+
+// ---------------------------------------------------------------- kit & crest editor
+const swatches = (cur, onPick) => el('div', { class: 'swatches' }, ...KIT_COLOURS.map((c, i) =>
+  el('span', { class: 'sw' + (i === cur ? ' on' : ''), style: `background:${rgb(c)}`, onclick: () => onPick(i) })));
+async function spriteStrip(players, t, dirs = ['S', 'SE', 'E', 'NE', 'N'], zoom = 3) {
+  const a = await atlas('base', 'idle');
+  const c = el('canvas', { style: 'image-rendering:pixelated;background:#2f7d34;border-radius:6px' });
+  c.width = a.frame_w * dirs.length * players.length; c.height = a.frame_h;
+  c.style.width = c.width * zoom + 'px'; c.style.maxWidth = '100%'; c.style.height = 'auto';
+  const g = c.getContext('2d');
+  let x = 0;
+  for (const p of players) for (const d of dirs) { g.drawImage(await composeFrame(a, d, 0, { main: { player: p, team: t }, main_keeper: { player: p, team: t } }), x, 0); x += a.frame_w; }
+  return c;
+}
+async function screenKit(s) {
+  const t = me(), k = t.kit;
+  const set = fn => { fn(); save(); show('kit'); };
+  const outfield = t.players.find(p => p.role !== 'GK'), keeper = t.players.find(p => p.role === 'GK');
+  const prev = el('div', { class: 'panel', style: 'text-align:center' }, el('h2', {}, 'Preview'));
+  s.append(el('div', { class: 'grid2' },
+    el('div', { class: 'panel' }, el('h2', {}, `${t.name} — kit`),
+      el('div', { class: 'dim' }, 'Shirt'), swatches(k.jersey, i => set(() => k.jersey = i)),
+      el('div', { class: 'dim' }, 'Trim / pattern colour'), swatches(k.trim, i => set(() => k.trim = i)),
+      el('div', { class: 'dim' }, 'Shorts'), swatches(k.shorts, i => set(() => k.shorts = i)),
+      el('div', { class: 'dim' }, 'Socks'), swatches(k.sock, i => set(() => k.sock = i)),
+      el('div', { class: 'dim', style: 'margin-top:6px' }, `Pattern (${PATTERNS.length})`),
+      el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...PATTERNS.map(pt => el('button', { class: 'small' + (pt === k.pattern ? ' on' : ''), onclick: () => set(() => k.pattern = pt) }, pt.replace(/_/g, ' '))))),
+    prev));
+  prev.append(await spriteStrip([outfield, keeper], t, ['S', 'SE', 'N'], 3));
+  // crest picker
+  const crestPane = el('div', { class: 'panel' }, el('h2', {}, 'Crest'), el('div', { class: 'dim' }, 'Crest colours follow your shirt and trim.'));
+  const grid = el('div', { class: 'crestgrid' });
+  const cur = t.crest.art ?? ((t.id * 37 + t.crest.shape * 11 + t.crest.c1) % 128);
+  for (let i = 0; i < 192; i++) {
+    const fake = { ...t, crest: { ...t.crest, art: i, c1: k.jersey, c2: k.trim } };
+    grid.append(el('span', { class: 'cpick' + (i === cur ? ' on' : ''), onclick: () => set(() => { t.crest.art = i; t.crest.c1 = k.jersey; t.crest.c2 = k.trim; }) }, crest(fake, 32)));
+  }
+  crestPane.append(grid);
+  s.append(crestPane);
+}
+
+// ---------------------------------------------------------------- player look editor ("the barber")
+async function screenLook(s, id) {
+  const t = W.teams.find(x => x.players.some(p => p.id === id)), p = t.players.find(x => x.id === id), L = p.look;
+  const set = fn => { fn(); save(); show('look', id); };
+  s.append(el('button', { onclick: () => show('player', id) }, `← ${p.name}`));
+  const prev = el('div', { class: 'panel', style: 'text-align:center' }, el('h2', {}, p.name));
+  prev.append(await portrait(p, t, 4), el('div', { style: 'margin-top:8px' }, await spriteStrip([p], t, ['S', 'SE', 'E', 'NE', 'N'], 3)));
+  const n = hairCount();
+  const hairs = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...Array.from({ length: n }, (_, i) => el('button', { class: 'small' + (i === L.hair ? ' on' : ''), onclick: () => set(() => L.hair = i) }, String(i))));
+  const cols = (arr, cur, fn) => el('div', { class: 'swatches' }, ...arr.map((c, i) => el('span', { class: 'sw' + (i === cur ? ' on' : ''), style: `background:${rgb(c)}`, onclick: () => set(() => fn(i)) })));
+  s.append(el('div', { class: 'grid2' }, prev, el('div', { class: 'panel' }, el('h2', {}, 'Look'),
+    el('div', { class: 'dim' }, `Hairstyle (${n})`), hairs,
+    el('div', { class: 'dim' }, 'Hair colour'), cols(HAIR_COL, L.hairCol, i => L.hairCol = i),
+    el('div', { class: 'dim' }, 'Skin tone'), cols(SKIN, L.skin, i => L.skin = i),
+    el('div', { class: 'dim' }, 'Boots'), cols(BOOTS, L.boot, i => L.boot = i),
+    el('div', { class: 'dim' }, 'Headwear'), el('div', { class: 'row', style: 'gap:4px' },
+      ...[['none', -1, null], ['headband', 2, 'headband'], ['hairband', 0, 'hairband'], ...(p.role === 'GK' ? [['cap', 3, 'cap']] : [])].map(([lbl, col, acc]) =>
+        el('button', { class: 'small' + ((acc === null ? L.headband < 0 : L.headband >= 0 && (L.accessory || 'headband') === acc) ? ' on' : ''), onclick: () => set(() => { L.headband = col < 0 ? -1 : (L.headband >= 0 ? L.headband : col); L.accessory = acc || undefined; }) }, lbl))),
+    L.headband >= 0 ? el('div', {}, el('div', { class: 'dim' }, 'Headwear colour'), swatches(L.headband, i => set(() => L.headband = i))) : '',
+    el('div', { class: 'row', style: 'gap:10px;margin-top:8px' },
+      el('label', {}, el('input', { type: 'checkbox', checked: L.longSleeve ? '' : null, onchange: e => set(() => L.longSleeve = e.target.checked) }), ' long sleeves'),
+      el('label', {}, el('input', { type: 'checkbox', checked: L.longSock ? '' : null, onchange: e => set(() => L.longSock = e.target.checked) }), ' long socks'),
+      el('label', {}, el('input', { type: 'checkbox', checked: L.armband ? '' : null, onchange: e => set(() => L.armband = e.target.checked) }), ' captain armband')))));
 }
 
 // ---------------------------------------------------------------- transfers

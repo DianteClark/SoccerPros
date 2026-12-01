@@ -98,3 +98,10 @@ tr.top td:first-child { color: var(--accent2); } tr.bottom td:first-child { colo
 .xin { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .inj { color: #e5484d; font-size: 11px; font-weight: bold; }
+
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.sw { width: 22px; height: 22px; border-radius: 4px; border: 2px solid #0b0f14; cursor: pointer; display: inline-block; }
+.sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.crestgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin-top: 8px; }
+.cpick { padding: 3px; border-radius: 4px; cursor: pointer; text-align: center; border: 2px solid transparent; }
+.cpick.on { border-color: var(--accent); background: #24324a; }
