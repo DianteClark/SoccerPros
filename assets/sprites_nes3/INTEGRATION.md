@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 78 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 93 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -187,8 +187,34 @@ Every number below comes from that move's `atlas.json`, which is the source of t
 | ar_flag_up | 8 | 28x38 (14,32) | one-shot | raise 3 | - | - |
 | ar_run | 8 | 26x38 (13,29) | loop, distance `stride_m` 1.3 | - | - | - |
 
+### Batch G: reactions, burst, injury, extra keeper and defending moves
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| whiff_lunge | 8 | 30x37 (15,28) | one-shot, `root_local_m` | lunge 2, miss 3, stun_until 6 | - | `fx.png`; turned rows S/N. A beaten defender stabs and misses; use instead of poke_steal/tackle when the duel is lost |
+| dash_burst | 6 | 32x39 (16,32) | one-shot, `root_m` (1.8 m) | load 1, burst 2 | - | `fx.png` (dust, speed lines); `chain` sprint. Off-ball speed-skill burst |
+| injured_down | 6 | 38x32 (19,19) | loop | - | - | Lying on the right side clutching the knee, rocking. Cut in after fall/tackled; leave with get_up, then limp |
+| limp | 10 | 22x37 (11,29) | loop, distance `stride_m` 0.812 | - | - | Right leg drags, body dips onto it, hand on the thigh. Walking pace |
+| gk_punt | 10 | 26x37 (13,29) | one-shot | plant 2, drop 3, windup_peak 4, contact 5, release 5 | anim until release; launch 26 m/s @ 35° (`launch.drop_kick` 24 m/s @ 18°) | gloves; turned rows S/N. Punt or drop kick from the hands |
+| thigh_trap | 10 | 24x35 (12,28) | one-shot | thigh_contact 4, touch_R [6], control 7 | anim until control | mirrored rows NW; turned rows S/N. Use thigh_contact as the contact frame |
+| clearance | 10 | 26x39 (13,30) | one-shot | plant 2, windup_peak 4, smear 5, contact 5, release 5 | anim until release; launch 24 m/s @ 40° | mirrored rows NW; turned rows S/N. Big defensive hoof |
+| gk_star_block | 8 | 28x37 (14,29) | one-shot | spread 2, block_contact 3, release 4, land 5 | anim until release; launch 9 m/s @ 25° (rebound) | gloves; mirrored rows N; E/W rows turned 50° (`cheat: side`). Spread-eagle 1-v-1 block |
+
+### Batch H: fatigue, vision, airborne defending, ankle break, injury transition
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| fatigue_jog | 10 | 24x38 (12,30) | loop, distance `stride_m` 1.625 | - | - | Hunched exhausted jog; use instead of jog/run when stamina is low |
+| hands_on_knees | 6 | 32x35 (16,29) | loop | - | - | Gassed at a stoppage, back heaving |
+| scan | 10 | 26x36 (13,30) | one-shot | check_L 2, check_R 5, lock 7, point 9 | - | `fx_over.png` (vision glint); head turns on the shoulder checks |
+| flying_intercept | 10 | 34x43 (17,35) | one-shot, `root_local_m` | read 1, takeoff 2, contact 5, land 7, control 8, steal_window [3, 6] | anim (ends at the defender's feet); pass comes from the right | `fx.png`; mirrored rows W |
+| diving_header | 10 | 48x47 (24,29) | one-shot, `root_local_m` | takeoff 2, head_contact 4, release 4, land 6 | anim until release; launch 18 m/s @ 4° (`launch.clearance` 15 m/s @ 30°) | `fx.png`; turned rows S/N; last frame = get_up's first frame (`chain` get_up) |
+| ankle_break | 16 | 32x37 (16,28) | one-shot, `root_local_m` | commit 2, slip 4, down 6, rise 11, stun_until 14 | - | `fx.png`, `fx_over.png` (stars f7-10); turned rows S/N; hold f9 to stay sat down |
+| side_roll | 6 | 48x43 (24,25) | one-shot, `root_local_m` | on_side 5 | - | `fx.png`. f0 = fall's last frame, f5 = injured_down's f0 (pixel-exact on every row). Play backwards (negate the root motion) to go from injured_down to get_up |
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..f>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF`
+`cd tools && python3 author_<a..h>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+* Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.
 * The previews (`*_8dir.gif`, `batch*_showcase.gif`) also act out the engine's side: shadows, root motion, the ball after release and partners.

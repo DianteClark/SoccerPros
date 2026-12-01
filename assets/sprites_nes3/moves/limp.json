@@ -1,0 +1,404 @@
+{
+ "name": "limp",
+ "durations": [
+  110,
+  110,
+  110,
+  110,
+  110,
+  110,
+  110,
+  110,
+  110,
+  110
+ ],
+ "loop": true,
+ "cycle": "distance",
+ "body_travel_px_per_frame": 1.3,
+ "events": {},
+ "atlas": {
+  "note": "injured / exhausted limp (loop): right leg drags low, the body dips and lurches when weight goes onto it, right hand on the thigh. ~0.8 m per cycle; walking pace only."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.7
+   ],
+   "lean": 8,
+   "twist": 3.8,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     3.25,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "L": {
+    "foot": [
+     -3.25,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 30
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    -13.5,
+    22,
+    50
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.3
+   ],
+   "lean": 14,
+   "twist": 2.35,
+   "roll": -12,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.95,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     -2.574,
+     -2.0,
+     1.705
+    ],
+    "foot_pitch": 22.4
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    -9.9,
+    40,
+    50
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.3
+   ],
+   "lean": 14,
+   "twist": 0.0,
+   "roll": -12,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.65,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     -0.962,
+     -2.0,
+     2.141
+    ],
+    "foot_pitch": 14.8
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    -4.0,
+    40,
+    50
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.3
+   ],
+   "lean": 14,
+   "twist": -2.35,
+   "roll": -12,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.65,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     0.962,
+     -2.0,
+     2.141
+    ],
+    "foot_pitch": 7.2
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    1.9,
+    40,
+    50
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.3
+   ],
+   "lean": 14,
+   "twist": -3.8,
+   "roll": -12,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.95,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     2.574,
+     -2.0,
+     1.705
+    ],
+    "foot_pitch": -0.4
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    5.5,
+    40,
+    50
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.7
+   ],
+   "lean": 8,
+   "twist": -3.8,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -3.25,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     3.25,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    5.5,
+    22,
+    50
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.7
+   ],
+   "lean": 8,
+   "twist": -2.35,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.574,
+     2.0,
+     1.24675
+    ],
+    "foot_pitch": 35
+   },
+   "L": {
+    "foot": [
+     1.95,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    1.9,
+    22,
+    50
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.7
+   ],
+   "lean": 8,
+   "twist": -0.0,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.962,
+     2.0,
+     1.39935
+    ],
+    "foot_pitch": 35
+   },
+   "L": {
+    "foot": [
+     0.65,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    -4.0,
+    22,
+    50
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.7
+   ],
+   "lean": 8,
+   "twist": 2.35,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.962,
+     2.0,
+     1.39935
+    ],
+    "foot_pitch": 35
+   },
+   "L": {
+    "foot": [
+     -0.65,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    -9.9,
+    22,
+    50
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.7
+   ],
+   "lean": 8,
+   "twist": 3.8,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.574,
+     2.0,
+     1.24675
+    ],
+    "foot_pitch": 35
+   },
+   "L": {
+    "foot": [
+     -1.95,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    25,
+    12,
+    60
+   ],
+   "armL": [
+    -13.5,
+    22,
+    50
+   ]
+  }
+ ]
+}

@@ -471,7 +471,7 @@ def stamp(cv, tmpl, cx, cy):
 def draw(pose, facing_deg, W, H, gx, gy, hair="bald", band=False, pattern=None):
     sk = skeleton(pose, facing_deg)
     cv = Canvas(W, H)
-    front_t, back_t = head_template(math.degrees(sk["facing"]), hair, band)
+    front_t, back_t = head_template(math.degrees(sk["facing"]) + pose.get("head_yaw", 0), hair, band)  # head_yaw: look round (scan)
     hc = proj(sk["head"], gx, gy)
     tdep = depth(sk["pel"] + sk["Mt"] @ v3(0, 0, 3))
     hero = set(pose.get("front", ()))

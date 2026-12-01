@@ -1,0 +1,546 @@
+{
+ "name": "diving_header",
+ "durations": [
+  70,
+  70,
+  60,
+  50,
+  50,
+  60,
+  80,
+  110,
+  140,
+  200
+ ],
+ "loop": false,
+ "cheat": true,
+ "ball_solve": true,
+ "ball_hidden_allow": {
+  "N": 3
+ },
+ "root_local_px": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   0.518,
+   0.0
+  ],
+  [
+   1.036,
+   0.0
+  ],
+  [
+   1.346,
+   0.0
+  ],
+  [
+   1.139,
+   0.0
+  ],
+  [
+   0.725,
+   0.0
+  ],
+  [
+   0.414,
+   0.0
+  ],
+  [
+   0.518,
+   0.0
+  ],
+  [
+   0.052,
+   0.0
+  ],
+  [
+   0.052,
+   0.0
+  ]
+ ],
+ "holds": [
+  9
+ ],
+ "events": {
+  "takeoff": 2,
+  "head_contact": 4,
+  "release": 4,
+  "land": 6
+ },
+ "launch": {
+  "speed_mps": 18,
+  "elev_deg": 4,
+  "clearance": {
+   "speed_mps": 15,
+   "elev_deg": 30
+  }
+ },
+ "atlas": {
+  "note": "full-length diving header: two-footed spring (f1-2), flies flat with the arms forward (f3), forehead meets the ball (f4), belly-flop landing with dust (f6), ends face-down (chain get_up). As a defender's diving clearance use launch.clearance. Align the engine's ball with ball[0..4].",
+  "ball_owner": "anim until release",
+  "chain": "get_up"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0.0,
+    0,
+    8.2
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.6,
+     2.1,
+     2.6
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     2.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    -40,
+    20,
+    85
+   ],
+   "armL": [
+    40,
+    20,
+    85
+   ],
+   "ball": [
+    43.2,
+    0.0,
+    5.06
+   ]
+  },
+  {
+   "pelvis": [
+    0.482,
+    0,
+    6.6
+   ],
+   "lean": 34,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.12,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.082,
+     2.1,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     -2.518,
+     -2.2,
+     2.4
+    ],
+    "foot_pitch": 40
+   },
+   "armR": [
+    -60,
+    25,
+    60
+   ],
+   "armL": [
+    -50,
+    25,
+    60
+   ],
+   "ball": [
+    37.19,
+    0.0,
+    4.66
+   ]
+  },
+  {
+   "pelvis": [
+    1.446,
+    0,
+    7.6
+   ],
+   "lean": 62,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.154,
+     2.1,
+     2.4
+    ],
+    "foot_pitch": 60
+   },
+   "L": {
+    "foot": [
+     -4.154,
+     -2.2,
+     4.4
+    ],
+    "foot_pitch": 60
+   },
+   "armR": [
+    110,
+    30,
+    20
+   ],
+   "armL": [
+    110,
+    30,
+    20
+   ],
+   "dust": [
+    [
+     0.0,
+     1.6,
+     1.8
+    ]
+   ],
+   "ball": [
+    30.65,
+    0.0,
+    4.26
+   ],
+   "front": [
+    "armR",
+    "armL"
+   ]
+  },
+  {
+   "pelvis": [
+    2.7,
+    0,
+    7.2
+   ],
+   "lean": 82,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -4.5,
+     2.0,
+     6.2
+    ],
+    "foot_pitch": 80
+   },
+   "L": {
+    "foot": [
+     -4.9,
+     -2.0,
+     7.0
+    ],
+    "foot_pitch": 80
+   },
+   "armR": [
+    150,
+    35,
+    10
+   ],
+   "armL": [
+    150,
+    35,
+    10
+   ],
+   "speed": 2,
+   "ball": [
+    23.8,
+    0.0,
+    3.86
+   ],
+   "front": [
+    "armR",
+    "armL"
+   ]
+  },
+  {
+   "pelvis": [
+    3.761,
+    0,
+    6.4
+   ],
+   "lean": 88,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -3.639,
+     2.0,
+     6.8
+    ],
+    "foot_pitch": 85
+   },
+   "L": {
+    "foot": [
+     -4.039,
+     -2.0,
+     7.6
+    ],
+    "foot_pitch": 85
+   },
+   "armR": [
+    160,
+    45,
+    10
+   ],
+   "armL": [
+    160,
+    45,
+    10
+   ],
+   "speed": 2,
+   "ball": [
+    17.17,
+    0.0,
+    3.46
+   ],
+   "front": [
+    "armR",
+    "armL"
+   ]
+  },
+  {
+   "pelvis": [
+    4.436,
+    0,
+    4.8
+   ],
+   "lean": 88,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.764,
+     2.0,
+     5.2
+    ],
+    "foot_pitch": 85
+   },
+   "L": {
+    "foot": [
+     -3.164,
+     -2.0,
+     5.8
+    ],
+    "foot_pitch": 85
+   },
+   "armR": [
+    150,
+    50,
+    20
+   ],
+   "armL": [
+    150,
+    50,
+    20
+   ],
+   "front": [
+    "armR",
+    "armL"
+   ]
+  },
+  {
+   "pelvis": [
+    4.821,
+    0,
+    3.0
+   ],
+   "lean": 88,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.12,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.579,
+     2.2,
+     2.6
+    ],
+    "foot_pitch": 85
+   },
+   "L": {
+    "foot": [
+     -1.979,
+     -2.2,
+     3.0
+    ],
+    "foot_pitch": 85
+   },
+   "armR": [
+    135,
+    55,
+    30
+   ],
+   "armL": [
+    135,
+    55,
+    30
+   ],
+   "dust": [
+    [
+     14.0,
+     0.0,
+     2.4
+    ],
+    [
+     9.0,
+     2.8,
+     1.8
+    ],
+    [
+     9.0,
+     -2.8,
+     1.8
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    5.304,
+    0,
+    2.6
+   ],
+   "lean": 90,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.896,
+     2.4,
+     1.6
+    ],
+    "foot_pitch": 88
+   },
+   "L": {
+    "foot": [
+     -1.096,
+     -2.4,
+     1.8
+    ],
+    "foot_pitch": 88
+   },
+   "armR": [
+    150,
+    55,
+    40
+   ],
+   "armL": [
+    150,
+    55,
+    40
+   ],
+   "dust": [
+    [
+     16.0,
+     0.4,
+     2.0
+    ]
+   ]
+  },
+  {
+   "armR": [
+    160.0,
+    55.0,
+    40.0
+   ],
+   "twist": 0.0,
+   "armL": [
+    157.5,
+    55.0,
+    40.0
+   ],
+   "R": {
+    "foot": [
+     -2.048,
+     2.4,
+     1.4
+    ],
+    "foot_pitch": 88.0
+   },
+   "roll": 0.0,
+   "L": {
+    "foot": [
+     -2.048,
+     -2.4,
+     1.5
+    ],
+    "foot_pitch": 88.0
+   },
+   "squash": 0.0,
+   "yaw": 0.0,
+   "lean": 90.0,
+   "dust": [
+    [
+     16.0,
+     0.4,
+     2.0
+    ]
+   ],
+   "pelvis": [
+    5.352,
+    0.0,
+    2.5
+   ]
+  },
+  {
+   "pelvis": [
+    5.4,
+    0,
+    2.4
+   ],
+   "lean": 90,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -3.2,
+     2.4,
+     1.2
+    ],
+    "foot_pitch": 88
+   },
+   "L": {
+    "foot": [
+     -3.0,
+     -2.4,
+     1.2
+    ],
+    "foot_pitch": 88
+   },
+   "armR": [
+    170,
+    55,
+    40
+   ],
+   "armL": [
+    165,
+    55,
+    40
+   ]
+  }
+ ]
+}

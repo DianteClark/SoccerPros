@@ -84,9 +84,38 @@ STAR_S = (220, 150, 30)
 OUTC = (20, 16, 36)
 
 
+GLINT = (255, 255, 255)
+GLINT_S = (120, 220, 255)
+
+
+def glint_layer(im, pose, facing, sk):
+    """'vision' glint: a 4-point sparkle beside the head in the look direction (facing + head_yaw);
+    pose["glint"] = size 1 (small) or 2 (big). Literal colours, drawn OVER the body."""
+    a = math.radians(facing + pose.get("head_yaw", 0))
+    hx, hy = R.proj(sk["head"], GX, GY)
+    x = int(round(hx + math.cos(a) * 6))
+    y = int(round(hy - 2 + math.sin(a) * 6 * 0.75))
+    n = int(pose["glint"])
+    pts = {(0, 0)} | {(d * i, 0) for d in (-1, 1) for i in range(1, n + 1)} | {(0, d * i) for d in (-1, 1) for i in range(1, n + 1)}
+    if n >= 2:
+        pts |= {(1, 1), (-1, -1), (1, -1), (-1, 1)}
+    ring = {(px + dx, py + dy) for px, py in pts for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - pts
+    for (dx, dy) in ring:
+        if 0 <= y + dy < CH and 0 <= x + dx < CW:
+            im[y + dy, x + dx] = OUTC + (255,)
+    for (dx, dy) in pts:
+        if 0 <= y + dy < CH and 0 <= x + dx < CW:
+            im[y + dy, x + dx] = (GLINT if (dx, dy) == (0, 0) or abs(dx) + abs(dy) == 1 else GLINT_S) + (255,)
+    return im
+
+
 def over_layer(pose, facing, sk):
-    """stars circling above the head (stunned), literal colours, drawn OVER the body"""
+    """stars circling above the head (stunned) and/or a vision glint, literal colours, drawn OVER the body"""
     im = np.zeros((CH, CW, 4), np.uint8)
+    if pose.get("glint"):
+        glint_layer(im, pose, facing, sk)
+    if pose.get("stars") is None:
+        return im
     hx, hy = R.proj(sk["head"], GX, GY)
     ph = pose["stars"]
     for i in range(3):
@@ -185,6 +214,10 @@ def render(mv):
                 p["roll"] = p.get("roll", 0) * rm.get("roll_k", 1) + rm.get("roll_add", 0)
                 p["lean"] = p.get("lean", 0) * rm.get("lean_k", 1) + rm.get("lean_add", 0)
                 p["twist"] = p.get("twist", 0) * rm.get("twist_k", 1)
+            if "yaw_to" in rm:  # per-row body turn ramped in over the move (matches the next move's row facing)
+                nfr = max(1, len(frames_d) - 1)
+                for i, p in enumerate(frames_d):
+                    p["yaw"] = p.get("yaw", 0) + rm["yaw_to"] * i / nfr
         for f, pose in enumerate(frames_d):
             face = face0 + pose.get("yaw", 0)
             base, sk = R.draw(pose, face, CW, CH, GX, GY)
@@ -202,7 +235,7 @@ def render(mv):
                 s, _ = R.draw(pose, face, CW, CH, GX, GY, hair=h, band=True)
                 bands[h] = np.where((s != withh[h]) & (s >= 0), s, -1)
             fx = dust_layer(pose, face) if (pose.get("dust") or pose.get("speed")) else None
-            fxo = over_layer(pose, face, sk) if pose.get("stars") is not None else None
+            fxo = over_layer(pose, face, sk) if (pose.get("stars") is not None or pose.get("glint")) else None
             ball = None
             if pose.get("ball") is not None:
                 w = L2W(pose["ball"], face)

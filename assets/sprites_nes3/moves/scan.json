@@ -1,0 +1,404 @@
+{
+ "name": "scan",
+ "durations": [
+  90,
+  70,
+  160,
+  70,
+  70,
+  160,
+  80,
+  220,
+  120,
+  140
+ ],
+ "loop": false,
+ "holds": [
+  9
+ ],
+ "events": {
+  "check_L": 2,
+  "check_R": 5,
+  "lock": 7,
+  "point": 9
+ },
+ "atlas": {
+  "note": "vision player scans: shoulder check left (f2) and right (f5) with the head turned and a glint in fx_over, hand to the brow (f6-7, big glint = target found), points the pass (f9). Row = the player's facing; can be played while standing or drifting at walking pace."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    18,
+    40
+   ],
+   "armL": [
+    0,
+    18,
+    40
+   ],
+   "head_yaw": 0.0
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.7
+   ],
+   "lean": 6,
+   "twist": -14,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    10,
+    22,
+    40
+   ],
+   "armL": [
+    -10,
+    30,
+    40
+   ],
+   "head_yaw": -45.0
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 4,
+   "twist": -24,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    15,
+    25,
+    40
+   ],
+   "armL": [
+    -15,
+    35,
+    40
+   ],
+   "head_yaw": -90.0,
+   "glint": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 6,
+   "twist": -4,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    20,
+    40
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ],
+   "head_yaw": 0.0
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.7
+   ],
+   "lean": 6,
+   "twist": 14,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    -10,
+    30,
+    40
+   ],
+   "armL": [
+    10,
+    22,
+    40
+   ],
+   "head_yaw": 45.0
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 4,
+   "twist": 24,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    -15,
+    35,
+    40
+   ],
+   "armL": [
+    15,
+    25,
+    40
+   ],
+   "head_yaw": 90.0,
+   "glint": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": -4,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    150,
+    30,
+    150
+   ],
+   "armL": [
+    -5,
+    20,
+    40
+   ],
+   "head_yaw": 0.0
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": -6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    155,
+    30,
+    155
+   ],
+   "armL": [
+    -5,
+    20,
+    40
+   ],
+   "head_yaw": 0.0,
+   "glint": 2
+  },
+  {
+   "armR": [
+    92.5,
+    50.0,
+    82.5
+   ],
+   "twist": 0.0,
+   "head_yaw": 0.0,
+   "armL": [
+    -5.0,
+    20.0,
+    40.0
+   ],
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "roll": 0.0,
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "squash": 0.0,
+   "yaw": 0.0,
+   "lean": 2.0,
+   "pelvis": [
+    0.0,
+    0.0,
+    7.9
+   ],
+   "glint": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 10,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    30,
+    70,
+    10
+   ],
+   "armL": [
+    -5,
+    20,
+    40
+   ],
+   "head_yaw": 0.0
+  }
+ ]
+}

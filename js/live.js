@@ -18,12 +18,12 @@ const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // engine action -> live one-actor animation (assets/sprites/live), and the frame to start on so the foot meets the ball
 const LIVE_ACT = { crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
-  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', stepover: 'stepover_live', feint: 'body_feint',
+  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
   parry: 'parry_side', punch: 'punch_clear', goal_kick: 'goal_kick', roll_out: 'roll_out', throw_overarm: 'throw_overarm', smother: 'smother' };
 const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_placed: 3, volley: 2, header_attack: 4, header_defend: 4, poke: 2, clear: 3,
   goal_kick: 3, roll_out: 3, throw_overarm: 3, shoulder: 2, punch: 3, parry: 2, kick: 1 };
-const BALL_DIR = new Set(['kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
+const BALL_DIR = new Set(['diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
 const FACE_BALL = new Set(['chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
 const FALLBACK_MOVE = { pass: 'driven_pass', shot: 'power_shot', dribble: 'body_feint', defend: 'standing_tackle', keeper: 'keeper_low_dive' };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -364,6 +364,12 @@ export class LiveMatch {
     if (A.ref_card_red) A.ref_card_red = { ...A.ref_card_red, base: A.ref_card_red.base + ':red', cardCol: [228, 0, 88] };
     for (const o of this.refs) o.look.runA = o.kind === 'ar' && A.linesman_run ? A.linesman_run : null;
     this.fxShadows = false;
+    // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
+    this.E.contactT = {};
+    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley']) {
+      const a = this.L[LIVE_ACT[n]]; if (!a || !a.contactF) continue;
+      this.E.contactT[n] = Math.max(0.18, Math.min(0.7, a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000));
+    }
     if (this.E.weather.night) { try { this.glow = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/stadium/light_glow.png'; }); } catch (e) { this.glow = null; } }
     // NES3 ball (5 px, 2 roll frames) + its shadow
     try {
@@ -696,7 +702,7 @@ export class LiveMatch {
         } else L.cand = null;
       }
       // stride-synced run cycle: ~3.9 m per 8 frames at sprint, never slower than a jog cadence
-      L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.carrier = E.ball.owner === pl;
+      L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.injured = !!pl.injured; L.tired = pl.stamina < 0.5; L.carrier = E.ball.owner === pl;
       // gait with hysteresis so players near a threshold don't flip walk/jog/run every frame
       const gt = L.gait || 'walk';
       L.gait = gt === 'walk' ? (sp > 2.5 ? (sp > 5.4 ? 'run' : 'jog') : 'walk')
@@ -705,7 +711,7 @@ export class LiveMatch {
       L.ready = pl.gk && Math.abs(b.x - E.ownGoalX(pl.side)) < 35 && b.owner !== pl;
       this.locoMode(pl, L, sp, dt);
       // gait-matched cycle: one full cycle per stride length (walk 1.5 m, jog 2.6 m, sprint 3.9 m)
-      this._gait = L.gait; L.cyc = (L.cyc || 0) + (sp > 0.35 ? sp * dt / this.stride(sp) : 0); this._gait = null;
+      this._gait = L.gait; const st = (L.locoA && L.locoA.stride_m) || this.stride(sp); L.cyc = (L.cyc || 0) + (sp > 0.12 ? sp * dt / st : 0); this._gait = null;
       L.phase += Math.max(sp, 3.2) * dt * (8 / 3.9) * (sp > 0.35 ? 1 : 0) + (sp <= 0.35 ? dt * 4 : 0);
     }
     // goal celebration
@@ -723,6 +729,8 @@ export class LiveMatch {
     const E = this.E, b = E.ball, A = this.A, LV = this.L || {};
     L.mode = null; L.modeA = null; L.rev = false;
     if (L.act) return;
+    if (pl.injured && pl.stun > 0.35 && A.injured_down) { L.mode = 'injured'; L.modeA = A.injured_down; L.downed = true; return; }
+    if (L.downed && A.get_up) { L.downed = false; L.act = A.side_roll ? { a: A.side_roll, f: 0, ft: 0, dir: L.dir, next: A.get_up, rev: true } : { a: A.get_up, f: 0, ft: 0, dir: L.dir, next: null }; return; }
     if (pl.stun > 0 && pl.crossed > E.clock && A.stunned) { L.mode = 'stunned'; L.modeA = A.stunned; return; }
     const fxs = (L.svx ?? pl.vx) * PX, fys = (L.svy ?? pl.vy) * PY;
     // sharp cuts at speed
@@ -893,6 +901,7 @@ export class LiveMatch {
     if (BALL_DIR.has(name) && this.speed <= 2) this.audio.kick(Math.min(1, (name.startsWith('header') ? 0.2 : 0.35) + Math.hypot(b.vx, b.vy) / 30));
     // left-footed players use the mirrored sheets where the art has them
     const leftFoot = (pl.p.id * 7) % 5 === 0;
+    if (L.act && !L.act.hold && !L.act.a.loop && L.act.f < L.act.a.frames - 2 && !BALL_DIR.has(name) && !['fall', 'crossed', 'dive', 'parry', 'punch', 'whiff'].includes(name) && !(L.act.a.contactF > L.act.f)) return;
     const la = LIVE_ACT[name] && this.L && ((leftFoot && this.L[LIVE_ACT[name] + '_left']) || this.L[LIVE_ACT[name]]);
     if (la) {
       a = la;
@@ -907,10 +916,12 @@ export class LiveMatch {
       else if (name.startsWith('catch') || name === 'parry' || name === 'punch' || name === 'smother') dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
       if (name.startsWith('header') && pl.face && !(bs > 1)) dir = dirFromVec(pl.face[0] * PX, pl.face[1] * PY);
       const pk = pl.pendingKick, cf = a.contactF ?? (CONTACT[name] ? CONTACT[name] : 0);
-      const f0 = pk ? 0 : Math.min(a.frames - 1, cf ? cf - 1 : 0);
+      // instant contacts (headers, traps, steals) start two frames before the touch so the reach still reads
+      const f0 = pk ? 0 : Math.max(0, Math.min(a.frames - 1, cf ? cf - 2 : 0));
       let rate = 1;
-      if (pk && cf) { const toC = a.durations.slice(0, cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.5, Math.min(2.5, toC / Math.max(0.05, pk.t))); }
+      if (pk && cf) { const toC = a.durations.slice(0, cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.8, Math.min(1.35, toC / Math.max(0.05, pk.t))); }
       L.dir = dir;
+      if (!next && /^diving_/.test(name)) next = this.A.get_up;
       L.act = { a, f: f0, ft: 0, dir, next, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
       for (let f = 0; f < a.frames; f++) this.req(a, dir, f, L.cast);
       return;
@@ -923,7 +934,7 @@ export class LiveMatch {
     else if (name === 'keeperthrow') { a = A.keeper_throw || A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
     else if (name === 'throw') { a = A.throw_in && A.throw_in.actors.length === 1 ? A.throw_in : A.kick; dir = pl.y < WID / 2 ? 'S' : 'N'; }
     else if (name === 'slide_tackle') { a = A.slide_tackle; const s = Math.hypot(pl.vx, pl.vy); if (s > 0.5) dir = dirFromVec(pl.vx * PX, pl.vy * PY); }
-    else if (name === 'fall') { a = A.tackled || A.fall; next = A.get_up; }
+    else if (name === 'fall') { a = A.tackled || A.fall; next = pl.injured ? (A.side_roll || null) : A.get_up; }
     else if (name === 'dive') {
       // dives are relative to the keeper's facing (E for home, W for away): facing E, 'right' is screen-down
       dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
@@ -1170,19 +1181,20 @@ export class LiveMatch {
   drawActor(g, L, x, y, ox, oy) {
     const A = this.A;
     if (L.act) {
-      const a = L.act.a, f = Math.min(L.act.f, a.frames - 1);
+      const a = L.act.a, f0_ = Math.min(L.act.f, a.frames - 1), f = L.act.rev ? a.frames - 1 - f0_ : f0_;
       if (this.sprite(g, a, L.act.dir, f, L.cast, x, y, ox, oy)) return;
     }
-    const moving = L.speed > 0.35;
+    const moving = L.speed > 0.12;
     let a, f = null;
     if (L.mode && L.modeA) {
       a = L.modeA;
       const n = a.frames, k = Math.floor((L.cyc2 || 0) * n) % n;
-      f = L.mode === 'shield' || L.mode === 'stunned' ? Math.floor(this.t * 9) % n : L.rev ? (n - 1 - k) : k;
+      f = L.mode === 'injured' ? Math.floor(this.t * 1000 / 150) % n : L.mode === 'shield' || L.mode === 'stunned' ? Math.floor(this.t * 9) % n : L.rev ? (n - 1 - k) : k;
     }
-    else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : A.idle;
+    else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : L.tired && this.E.ball.dead && A.hands_on_knees ? A.hands_on_knees : A.idle;
     else if (L.runA) a = L.runA;
-    else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : (L.boosted && A.sprint ? A.sprint : L.carrier && A.dribble ? A.dribble : A.run);
+    else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : (L.injured && A.limp ? A.limp : L.tired && !L.boosted && !L.carrier && A.fatigue_jog && L.speed > 1.6 ? A.fatigue_jog : L.boosted && A.sprint ? A.sprint : L.carrier && A.dribble ? A.dribble : A.run);
+    if (!L.mode) L.locoA = a;
     if (f == null) f = moving && L.cyc != null ? Math.floor(L.cyc * a.frames) % a.frames : Math.floor(L.phase) % a.frames;
     if (!this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy)) this.sprite(g, A.idle, L.dir, 0, L.cast, x, y, ox, oy);
   }

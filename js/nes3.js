@@ -32,7 +32,7 @@ export async function nesAtlas(name) {
       const a = { ...m, nes: true, base: 'nes3:' + name, actors: ['main'], name };
       if (m.end_turn == null) a.end_turn = 0;
       a.ball_in_sheet = false;                       // the engine draws the ball (contact frames come from events)
-      a.contactF = m.events ? (m.events.contact ?? m.events.release ?? m.events.head_contact ?? m.events.hand_contact ?? null) : null;
+      a.contactF = m.events ? (m.events.contact ?? m.events.release ?? m.events.thigh_contact ?? m.events.head_contact ?? (m.events.steal_window ? m.events.steal_window[0] : null) ?? m.events.hand_contact ?? null) : null;
       if (a.stride_m != null) a.stride_m = Math.abs(a.stride_m);
       return a;
     } catch (e) { return null; }
@@ -118,10 +118,10 @@ export const NES_BASE = { idle: 'idle', run: 'run', walk: 'walk', jog: 'jog', ba
   keeper_dive_left_low: 'gk_dive_low_L', keeper_dive_right_low: 'gk_dive_low_R', keeper_dive_left_high: 'gk_dive_high_L', keeper_dive_right_high: 'gk_dive_high_R', keeper_jump_catch: 'gk_catch_high',
   throw_in: 'throw_in', keeper_throw: 'gk_throw', ref_whistle: 'ref_whistle', ref_card_yellow: 'ref_card', ref_card_red: 'ref_card', ref_point: 'ref_point', linesman_flag_up: 'ar_flag_up', linesman_run: 'ar_run',
   knee_slide: 'cel_knee_slide', jump_fist_pump: 'cel_fist_pump', airplane_run: 'cel_airplane', backflip: 'cel_spin_point', point_to_sky: 'cel_spin_point', shush: 'cel_huddle', muscle_flex: 'cel_fist_pump', knee_punch: 'cel_knee_slide',
-  sprint: 'sprint', stunned: 'stunned', crossed_stumble: 'crossed_stumble', beaten_spin: 'beaten_spin', tackled: 'tackled', dejected: 'dejected', appeal: 'appeal', dribble: 'dribble', shield_loop: 'shield', gk_get_up_L: 'gk_get_up_L', gk_get_up_R: 'gk_get_up_R' };
+  sprint: 'sprint', stunned: 'stunned', crossed_stumble: 'crossed_stumble', beaten_spin: 'beaten_spin', tackled: 'tackled', dejected: 'dejected', appeal: 'appeal', dribble: 'dribble', shield_loop: 'shield', injured_down: 'injured_down', limp: 'limp', side_roll: 'side_roll', fatigue_jog: 'fatigue_jog', hands_on_knees: 'hands_on_knees', gk_get_up_L: 'gk_get_up_L', gk_get_up_R: 'gk_get_up_R' };
 export const NES_LIVE = { driven_pass: 'driven_pass', through_pass: 'through_ball', lofted_pass: 'lofted_pass', cross: 'cross', shot_power: 'powershot', shot_placed: 'placed_shot', volley_strike: 'volley',
-  header_attack: 'header', header_defend: 'clear_header', chest_control: 'first_touch', intercept_stretch: 'intercept', poke_tackle: 'poke_steal', shoulder_charge_live: 'shoulder_charge', standing_block: 'block',
-  clearance_kick: 'lofted_pass', stepover_live: 'stepover', body_feint: 'crossover', drag_back: 'drag_back', cruyff_turn: 'cruyff', skill_burst: 'burst_cut', catch_low: 'gk_catch_low', catch_chest: 'gk_catch_chest',
+  header_attack: 'header', header_defend: 'clear_header', chest_control: 'thigh_trap', intercept_stretch: 'intercept', poke_tackle: 'poke_steal', shoulder_charge_live: 'shoulder_charge', standing_block: 'block',
+  clearance_kick: 'clearance', diving_header: 'diving_header', diving_clear: 'diving_header', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff_lunge', dash_burst: 'dash_burst', punt: 'gk_punt', star_block: 'gk_star_block', stepover_live: 'stepover', body_feint: 'crossover', drag_back: 'drag_back', cruyff_turn: 'cruyff', skill_burst: 'burst_cut', catch_low: 'gk_catch_low', catch_chest: 'gk_catch_chest',
   catch_high: 'gk_catch_high', parry_side: 'gk_dive_low_R_parry', punch_clear: 'gk_punch', goal_kick: 'gk_goal_kick', roll_out: 'gk_roll_out', throw_overarm: 'gk_throw', smother: 'gk_smother', shield: 'shield', set_shuffle: 'gk_shuffle_R',
   crossed: 'crossed_stumble', nutmeg: 'nutmeg', elastico: 'elastico',
   parry_side_L: 'gk_dive_low_L_parry', parry_high_R: 'gk_dive_high_R_parry', parry_high_L: 'gk_dive_high_L_parry', set_shuffle_L: 'gk_shuffle_L' };
@@ -131,8 +131,8 @@ export function nesMoveFor(m, cat) {
   if (cat === 'shots' || m === 'set_piece_kick') return /volley|bicycle|scissor|scorpion/.test(m) ? 'volley' : /chip|panenka|lob/.test(m) ? 'chip' : /header/.test(m) ? 'header' : /finesse|curl|toe|placed|knuckle/.test(m) ? 'placed_shot' : 'powershot';
   if (cat === 'dribbles') return /nutmeg/.test(m) ? 'nutmeg' : /elastico/.test(m) ? 'elastico' : /step|scissor/.test(m) ? 'stepover' : /cruyff|roulette|spin|around/.test(m) ? 'cruyff' : /drag/.test(m) ? 'drag_back' : /burst|zigzag|cut|lightning|chop|hook/.test(m) ? 'burst_cut' : /shield/.test(m) ? 'shield' : 'crossover';
   if (cat === 'passes') return /cross/.test(m) ? 'cross' : /lob|lofted|long|switch/.test(m) ? 'lofted_pass' : /through|threaded|killer/.test(m) ? 'through_ball' : 'short_pass';
-  if (cat === 'defense') return /slid/.test(m) ? 'tackle' : /jockey|backpedal/.test(m) ? 'jockey_R' : /intercept|snatch|shadow/.test(m) ? 'intercept' : /block|wall/.test(m) ? 'block' : /shoulder/.test(m) ? 'shoulder_charge' : /header/.test(m) ? 'clear_header' : 'poke_steal';
-  if (cat === 'keeper') return /punch/.test(m) ? 'gk_punch' : /smother/.test(m) ? 'gk_smother' : /tip|fingertip/.test(m) ? 'gk_tip_over' : /drop_kick|punt|sweeper_clear/.test(m) ? 'gk_goal_kick' : /throw/.test(m) ? 'gk_throw' : /catch|guardian/.test(m) ? 'gk_catch_high' : /low/.test(m) ? 'gk_dive_low_R' : 'gk_dive_high_R';
+  if (cat === 'defense') return /slid/.test(m) ? 'tackle' : /jockey|backpedal/.test(m) ? 'jockey_R' : /flying|snatch|shadow/.test(m) ? 'flying_intercept' : /intercept/.test(m) ? 'intercept' : /block|wall/.test(m) ? 'block' : /shoulder/.test(m) ? 'shoulder_charge' : /header/.test(m) ? 'clear_header' : /clear/.test(m) ? 'clearance' : 'poke_steal';
+  if (cat === 'keeper') return /punch/.test(m) ? 'gk_punch' : /star|wall|block/.test(m) ? 'gk_star_block' : /smother/.test(m) ? 'gk_smother' : /tip|fingertip/.test(m) ? 'gk_tip_over' : /drop_kick|punt/.test(m) ? 'gk_punt' : /sweeper_clear/.test(m) ? 'clearance' : /throw/.test(m) ? 'gk_throw' : /catch|guardian/.test(m) ? 'gk_catch_high' : /low/.test(m) ? 'gk_dive_low_R' : 'gk_dive_high_R';
   if (cat === 'control') return 'first_touch';
   return null;
 }

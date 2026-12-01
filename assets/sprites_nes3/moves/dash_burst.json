@@ -1,0 +1,290 @@
+{
+ "name": "dash_burst",
+ "durations": [
+  60,
+  90,
+  50,
+  50,
+  55,
+  55
+ ],
+ "loop": false,
+ "cheat": false,
+ "root_m": [
+  0.0,
+  0.0,
+  0.35,
+  0.45,
+  0.5,
+  0.5
+ ],
+ "events": {
+  "load": 1,
+  "burst": 2
+ },
+ "atlas": {
+  "note": "off-ball speed-skill burst: coil (f1, deep squash), explosive push-off with dust and speed lines (f2), two bounding strides (f3-5); then hand over to the sprint loop. 1.8 m of root_m in total.",
+  "chain": "sprint"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 10,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    18,
+    40
+   ],
+   "armL": [
+    0,
+    18,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    -0.6,
+    0,
+    5.8
+   ],
+   "lean": 34,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.18,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     1.0,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    -70,
+    25,
+    80
+   ],
+   "armL": [
+    50,
+    25,
+    90
+   ]
+  },
+  {
+   "pelvis": [
+    0.6,
+    0,
+    7.4
+   ],
+   "lean": 44,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -4.6,
+     2.2,
+     2.2
+    ],
+    "foot_pitch": 60
+   },
+   "L": {
+    "foot": [
+     3.2,
+     -2.0,
+     4.0
+    ],
+    "foot_pitch": 10,
+    "knee": [
+     1,
+     0,
+     0.6
+    ]
+   },
+   "armR": [
+    85,
+    20,
+    90
+   ],
+   "armL": [
+    -80,
+    20,
+    90
+   ],
+   "speed": 2,
+   "dust": [
+    [
+     -5.0,
+     2.2,
+     2.2
+    ],
+    [
+     -6.5,
+     -0.4,
+     1.6
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0.6,
+    0,
+    8.4
+   ],
+   "lean": 36,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.8,
+     2.0,
+     3.6
+    ],
+    "knee": [
+     1,
+     0,
+     0.6
+    ]
+   },
+   "L": {
+    "foot": [
+     -4.6,
+     -2.0,
+     3.0
+    ],
+    "foot_pitch": 60
+   },
+   "armR": [
+    -80,
+    20,
+    90
+   ],
+   "armL": [
+    80,
+    20,
+    90
+   ],
+   "speed": 3,
+   "dust": [
+    [
+     -7.0,
+     1.0,
+     1.8
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0.6,
+    0,
+    8.2
+   ],
+   "lean": 30,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -4.0,
+     2.0,
+     2.6
+    ],
+    "foot_pitch": 60
+   },
+   "L": {
+    "foot": [
+     3.6,
+     -2.0,
+     2.4
+    ],
+    "knee": [
+     1,
+     0,
+     0.6
+    ]
+   },
+   "armR": [
+    75,
+    20,
+    92
+   ],
+   "armL": [
+    -75,
+    20,
+    92
+   ],
+   "speed": 3
+  },
+  {
+   "pelvis": [
+    0.6,
+    0,
+    8.4
+   ],
+   "lean": 26,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     3.0,
+     2.0,
+     2.0
+    ]
+   },
+   "L": {
+    "foot": [
+     -3.8,
+     -2.0,
+     3.4
+    ],
+    "foot_pitch": 50
+   },
+   "armR": [
+    -65,
+    20,
+    92
+   ],
+   "armL": [
+    65,
+    20,
+    92
+   ],
+   "speed": 3
+  }
+ ]
+}

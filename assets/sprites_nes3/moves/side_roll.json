@@ -1,0 +1,319 @@
+{
+ "name": "side_roll",
+ "durations": [
+  90,
+  90,
+  90,
+  100,
+  110,
+  130
+ ],
+ "loop": false,
+ "cheat": true,
+ "root_local_px": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   1.08,
+   0.0
+  ],
+  [
+   1.08,
+   0.0
+  ],
+  [
+   1.08,
+   0.0
+  ],
+  [
+   1.08,
+   0.0
+  ],
+  [
+   1.08,
+   0.0
+  ]
+ ],
+ "row_mods": {
+  "E": {
+   "yaw_to": 50.0
+  },
+  "S": {
+   "yaw_to": 35.0
+  },
+  "W": {
+   "yaw_to": -50.0
+  },
+  "N": {
+   "yaw_to": -35.0
+  }
+ },
+ "events": {
+  "on_side": 5
+ },
+ "atlas": {
+  "note": "transition: starts on fall's last frame (face-down) and rolls onto the right side into injured_down's first frame (same rows, same facing turns). Play it backwards (frames 5..0, root motion negated) to go from injured_down back to face-down before get_up.",
+  "from": "fall",
+  "to": "injured_down",
+  "reverse_to": "get_up"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    5.4,
+    0,
+    2.4
+   ],
+   "lean": 90,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -3.2,
+     2.4,
+     1.2
+    ],
+    "foot_pitch": 88
+   },
+   "L": {
+    "foot": [
+     -3.0,
+     -2.4,
+     1.2
+    ],
+    "foot_pitch": 88
+   },
+   "armR": [
+    170,
+    55,
+    40
+   ],
+   "armL": [
+    165,
+    55,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    4.32,
+    0,
+    2.4
+   ],
+   "lean": 84,
+   "twist": 0,
+   "roll": 14,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -4.28,
+     2.4,
+     1.2
+    ],
+    "foot_pitch": 88
+   },
+   "L": {
+    "foot": [
+     -4.08,
+     -2.4,
+     1.2
+    ],
+    "foot_pitch": 88
+   },
+   "armR": [
+    150,
+    60,
+    40
+   ],
+   "armL": [
+    165,
+    55,
+    40
+   ]
+  },
+  {
+   "armR": [
+    135.0,
+    45.0,
+    45.0
+   ],
+   "twist": 0.0,
+   "armL": [
+    137.5,
+    47.5,
+    50.0
+   ],
+   "R": {
+    "foot": [
+     -2.06,
+     1.0,
+     2.3
+    ],
+    "foot_pitch": 69.0,
+    "knee": [
+     1,
+     0,
+     0.4
+    ]
+   },
+   "roll": 29.5,
+   "L": {
+    "foot": [
+     -3.16,
+     -3.0,
+     1.5
+    ],
+    "foot_pitch": 74.0
+   },
+   "squash": 0.0,
+   "yaw": 0.0,
+   "lean": 69.5,
+   "pelvis": [
+    3.24,
+    0.0,
+    2.9
+   ],
+   "dust": [
+    [
+     2.0,
+     3.0,
+     1.4
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    2.16,
+    0,
+    3.4
+   ],
+   "lean": 55,
+   "twist": 0,
+   "roll": 45,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.16,
+     -0.4,
+     3.4
+    ],
+    "foot_pitch": 50,
+    "knee": [
+     1,
+     0,
+     0.4
+    ]
+   },
+   "L": {
+    "foot": [
+     -2.24,
+     -3.6,
+     1.8
+    ],
+    "foot_pitch": 60
+   },
+   "armR": [
+    120,
+    30,
+    50
+   ],
+   "armL": [
+    110,
+    40,
+    60
+   ]
+  },
+  {
+   "armR": [
+    107.5,
+    20.0,
+    60.0
+   ],
+   "twist": 0.0,
+   "armL": [
+    97.5,
+    32.5,
+    70.0
+   ],
+   "R": {
+    "foot": [
+     1.58,
+     -1.0,
+     3.3
+    ],
+    "foot_pitch": 35.0,
+    "knee": [
+     1.0,
+     0.0,
+     0.4
+    ]
+   },
+   "roll": 61.5,
+   "L": {
+    "foot": [
+     -1.02,
+     -4.0,
+     1.6
+    ],
+    "foot_pitch": 60.0
+   },
+   "squash": 0.0,
+   "yaw": 0.0,
+   "lean": 40.5,
+   "pelvis": [
+    1.08,
+    0.0,
+    2.9
+   ]
+  },
+  {
+   "pelvis": [
+    0.0,
+    0,
+    2.4
+   ],
+   "lean": 26.0,
+   "twist": 0,
+   "roll": 78.0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     3.0,
+     -1.6,
+     3.2
+    ],
+    "foot_pitch": 20,
+    "knee": [
+     1,
+     0,
+     0.4
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -4.4,
+     1.4
+    ],
+    "foot_pitch": 60
+   },
+   "armR": [
+    95.0,
+    10,
+    70
+   ],
+   "armL": [
+    85.0,
+    25,
+    80
+   ]
+  }
+ ]
+}

@@ -51,7 +51,7 @@ def lerp(a, b, t):
     return a if t < 1.0 else b
 
 
-INTERP_SKIP = {"front", "ghosts", "dust", "stars", "speed", "ball_front", "prop", "gloves"}
+INTERP_SKIP = {"front", "ghosts", "dust", "stars", "speed", "ball_front", "prop", "gloves", "glint"}
 
 
 def interpolate(keys, n):
