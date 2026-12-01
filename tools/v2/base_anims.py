@@ -13,14 +13,22 @@ I0 = dict(torso=2, fa=172, fe=160, ba=188, be=200, fl=176, fk=184, bl=184, bk=17
 I1 = dict(I0, torso=4, head=4, fa=170, fe=155, ba=190, be=205, fl=170, fk=192, bl=190, bk=170)
 I2 = dict(I0, torso=2, head=0)
 I3 = dict(I0, torso=0, head=-3, fa=175, fe=165, ba=185, be=195, fl=180, fk=180, bl=180, bk=180)
-IDLE = [(I0, 220), (I1, 260), (I2, 220), (I3, 260)]
+# v3 idle: planted feet, breathing (chest rises, arms drift, tiny head bob) - no foot sliding
+_ID = dict(torso=4, head=0, fa=168, fe=150, ba=190, be=200, fl=168, fk=184, bl=192, bk=178, aspread=18, lspread=8)
+IDLE = [(_ID, 240), (dict(_ID, torso=4, head=2, fa=172, fe=155, ba=188, be=205), 200),
+        (dict(_ID, torso=5, head=3, fa=171, fe=153, ba=189, be=207), 260), (dict(_ID, torso=4, head=1), 200)]
 
 # ---------------- RUN (8 frames: contact, down, pass, up x2)
 C = dict(torso=12, fl=148, fk=168, bl=208, bk=232, fa=218, fe=245, ba=138, be=85, aspread=34)
 Dn = dict(torso=14, fl=162, fk=188, bl=200, bk=262, fa=205, fe=230, ba=150, be=100, aspread=34)
 Ps = dict(torso=12, fl=182, fk=186, bl=165, bk=245, fa=185, fe=200, ba=170, be=130, aspread=34, air=0.3)
 Up = dict(torso=11, fl=205, fk=215, bl=130, bk=195, fa=150, fe=105, ba=210, be=240, aspread=34, air=0.5)
-RUN = [(C, 70), (Dn, 70), (Ps, 70), (Up, 70), (mirror(C), 70), (mirror(Dn), 70), (mirror(Ps), 70), (mirror(Up), 70)]
+# v3 hand-tuned sprint cycle: clear leg opposition, bent elbows (~90 deg), knee drive, heel kick
+R1 = dict(torso=12, head=-4, fl=148, fk=172, bl=208, bk=262, fa=214, fe=128, ba=146, be=62, aspread=16, lspread=5, air=0.0)   # contact
+R2 = dict(torso=14, head=-4, fl=166, fk=192, bl=192, bk=272, fa=202, fe=118, ba=158, be=72, aspread=16, lspread=5, air=0.0)  # load
+R3 = dict(torso=13, head=-4, fl=182, fk=204, bl=148, bk=226, fa=184, fe=104, ba=176, be=92, aspread=16, lspread=5, air=0.15)   # pass
+R4 = dict(torso=12, head=-4, fl=204, fk=236, bl=122, bk=196, fa=150, fe=64, ba=210, be=126, aspread=16, lspread=5, air=0.6)    # flight
+RUN = [(R1, 70), (R2, 70), (R3, 70), (R4, 70), (mirror(R1), 70), (mirror(R2), 70), (mirror(R3), 70), (mirror(R4), 70)]
 
 # ---------------- KICK (plant, wind-up, strike, follow-through, recover)
 K = [
