@@ -36,7 +36,8 @@ HAIRS = {
 }
 DEFAULT = {"jersey": "#2a6ee0", "jersey2": "#ffffff", "pattern": "plain", "sleeves": "short", "sleeve": None,
            "shorts": "#ffffff", "socks": "#2a6ee0", "boots": "#26242e", "skin": "light", "hair_shape": "short",
-           "hair": "dark", "headband": None, "gloves": "#f0e040"}
+           "hair": "dark", "headband": None, "gloves": "#f0e040", "card": "#ffd800", "flag": "#ffd800",
+           "flag2": "#e02020"}
 
 
 def hexrgb(c):
@@ -81,6 +82,11 @@ def palette(look):
     put("headband", pair(lk["headband"] or "#ffffff"))
     if "gloves" in SLOTS:
         put("gloves", pair(lk["gloves"] or "#f0e040"))
+    if "card" in SLOTS:  # yellow / red card: set look["card"]
+        c = hexrgb(lk["card"])
+        put("card", (c, shade(c)))
+    if "flag" in SLOTS:  # assistant's flag: two check colours
+        put("flag", (hexrgb(lk["flag"]), hexrgb(lk["flag2"])))
     return pal, lk
 
 

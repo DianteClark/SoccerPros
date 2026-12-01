@@ -114,6 +114,26 @@
    170,
    50,
    0
+  ],
+  "card": [
+   255,
+   0,
+   128
+  ],
+  "card_s": [
+   160,
+   0,
+   80
+  ],
+  "flag": [
+   128,
+   0,
+   255
+  ],
+  "flag_s": [
+   80,
+   0,
+   160
   ]
  },
  "shade_note": "*_s = shade tone; recolor3.shade() derives one from any main colour",

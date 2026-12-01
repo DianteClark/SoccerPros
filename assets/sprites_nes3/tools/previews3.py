@@ -21,6 +21,11 @@ KIT_A = dict(jersey="#d8312c", jersey2="#ffffff", shorts="#ffffff", socks="#d831
 KIT_B = dict(jersey="#1f8a4c", jersey2="#f4f4f0", pattern="stripes", shorts="#1c2230", socks="#f4f4f0", boots="#f0f0f0")
 LOOK_A = dict(KIT_A, skin="light", hair_shape="short", hair="dark", headband="#ffffff")
 LOOK_B = dict(KIT_B, skin="dark", hair_shape="afro", hair="black", sleeves="long")
+REF_Y = dict(jersey="#1c1c24", jersey2="#ffffff", shorts="#1c1c24", socks="#1c1c24", boots="#24222c", skin="light",
+             hair_shape="bald", hair="dark", card="#ffd800")
+REF_R = dict(REF_Y, card="#e02020", skin="brown", hair_shape="short", hair="black")
+AR_A = dict(jersey="#f2c12e", jersey2="#1c1c24", shorts="#1c1c24", socks="#1c1c24", boots="#24222c", skin="tan",
+            hair_shape="short", hair="dark", flag="#ffd800", flag2="#e02020")
 GK_A = dict(jersey="#f2c12e", jersey2="#1c1c24", shorts="#1c1c24", socks="#f2c12e", boots="#24222c", sleeves="long",
             gloves="#3ad16a", skin="tan", hair_shape="short", hair="black")
 GK_B = dict(jersey="#7a3fd1", jersey2="#ffffff", pattern="hoops", shorts="#7a3fd1", socks="#1c1c24", boots="#f0f0f0",
@@ -198,11 +203,20 @@ def grid_gif(anim, look=LOOK_A, k=3):
     save_gif(frames, durs, f"{anim}_8dir.gif")
 
 
-def batch_showcase(name, moves, k=4, d="SE", looks=None):
-    ps = [Player(l) for l in (looks or (LOOK_A, LOOK_B))]
+def batch_showcase(name, moves, k=4, d="SE", looks=None, looks_for=None):
+    ps0 = [Player(l) for l in (looks or (LOOK_A, LOOK_B))]
+    alt = {}
     cw, ch = 72, 64
     frames, durs = [], []
     for anim in moves:
+        lk = looks_for(anim) if looks_for else None
+        if lk:
+            key = repr(lk)
+            if key not in alt:
+                alt[key] = [Player(l) for l in lk]
+            ps = alt[key]
+        else:
+            ps = ps0
         at = ps[0].get(anim)[0]
         reps = 2 if at.get("loop") else 1
         seq = [(f, at["durations"][f]) for _ in range(reps) for f in range(at["frames"])]
@@ -324,6 +338,15 @@ if __name__ == "__main__":
                                                "gk_dive_low_R", "gk_get_up_R", "gk_dive_high_L_parry", "gk_punch",
                                                "gk_tip_over", "gk_throw", "gk_roll_out", "gk_goal_kick", "gk_smother"],
                        looks=(GK_A, GK_B))
+        sys.exit(0)
+    if sys.argv[1:2] == ["batchF"]:
+        BATCH_F = ["cel_knee_slide", "cel_fist_pump", "cel_airplane", "cel_spin_point", "cel_huddle", "dejected",
+                   "appeal", "ref_run", "ref_whistle", "ref_card", "ref_point", "ar_flag_up", "ar_run"]
+        for a in BATCH_F:
+            grid_gif(a, look=(REF_Y if a.startswith("ref_") else AR_A if a.startswith("ar_") else LOOK_A))
+        batch_showcase("batchF_showcase.gif", BATCH_F,
+                       looks_for=lambda a: (REF_Y, REF_R) if a.startswith("ref_") else (AR_A, dict(AR_A, skin="dark",
+                       hair_shape="afro", hair="black")) if a.startswith("ar_") else None)
         sys.exit(0)
     if sys.argv[1:2] == ["grid"]:
         for a in sys.argv[2:]:

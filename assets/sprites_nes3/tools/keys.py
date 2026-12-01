@@ -51,7 +51,7 @@ def lerp(a, b, t):
     return a if t < 1.0 else b
 
 
-INTERP_SKIP = {"front", "ghosts", "dust", "stars", "speed", "ball_front"}
+INTERP_SKIP = {"front", "ghosts", "dust", "stars", "speed", "ball_front", "prop", "gloves"}
 
 
 def interpolate(keys, n):
@@ -102,6 +102,9 @@ def mirror(p):
     for k in ("dust",):
         if k in q:
             q[k] = [[a, -b, r] for a, b, r in q[k]]
+    if q.get("prop"):
+        q["prop"] = dict(q["prop"], hand={"R": "L", "L": "R"}[q["prop"].get("hand", "R")],
+                         side=-q["prop"].get("side", 1))
     if "ghosts" in q:
         for g in q["ghosts"]:
             g["foot"] = [g["foot"][0], -g["foot"][1], g["foot"][2]]

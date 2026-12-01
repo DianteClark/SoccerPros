@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 import rig3 as R  # noqa: E402
 
 RGB2ID = {tuple(v): i for i, v in enumerate(R.SLOTS.values())}
-ALLOW_LONE = {"skin", "boots", "hair", "headband", "forearm", "sleeve", "gloves"}
+ALLOW_LONE = {"skin", "boots", "hair", "headband", "forearm", "sleeve", "gloves", "card", "flag"}
 
 
 def slots(img):

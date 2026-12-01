@@ -177,3 +177,24 @@ Build: `python3 tools/author_b.py && python3 tools/build3.py <moves> && python3 
 | gk_roll_out | 9 | release 5 | bowling roll along the grass |
 | gk_goal_kick | 10 | contact 5 = release | long kick with run-up (25 m/s, 30°) |
 | gk_smother | 10 | launch 3, hand_contact 5, secure 8, steal_window [4,6] | rush and spread at the feet. Partner: `tackled` 1.25 m ahead, facing opposite, starts on f5 |
+
+## Batch F: celebrations, reactions, officials
+* **Celebrations:**
+  * `cel_knee_slide` (12): run, drop, knee slide with dust, roar.
+  * `cel_fist_pump` (10): leap with a fist pump, land, pull the fist down.
+  * `cel_airplane` (8, distance loop): arms out like wings, banking.
+  * `cel_spin_point` (12): hop-spin 360°, then point to the sky.
+  * `cel_huddle` (8, loop): team-hug jumping; place players about 0.6 m apart.
+* **Reactions:**
+  * `dejected` (8, loop): hands on the head.
+  * `appeal` (10): palms up, shrug, point; the row faces the referee.
+* **Officials:**
+  * `ref_run` (8, distance loop).
+  * `ref_whistle` (8): blow on f3, then signal.
+  * `ref_card` (10): card shown from f5. Slot `card`: yellow or red through `look["card"]`.
+  * `ref_point` (10): straight-arm point along the row.
+  * `ar_flag_up` (8): flag raised, fluttering.
+  * `ar_run` (8, sideways distance loop): flag down. Flag slots `flag` / `flag_s` = `look["flag"]` and `look["flag2"]`.
+* **Props:** the card and the flag are drawn in the hand on top of everything (pose key `prop`).
+
+See **INTEGRATION.md** for the engine checklist and the full move table.

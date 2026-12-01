@@ -27,6 +27,8 @@ SLOTS = {
     "boots": (110, 70, 40), "boots_s": (60, 36, 20),
     "headband": (0, 255, 0), "headband_s": (0, 150, 0),
     "gloves": (255, 96, 0), "gloves_s": (170, 50, 0),
+    "card": (255, 0, 128), "card_s": (160, 0, 80),
+    "flag": (128, 0, 255), "flag_s": (80, 0, 160),
 }
 NAMES = list(SLOTS)
 ID = {n: i for i, n in enumerate(NAMES)}
@@ -502,7 +504,40 @@ def draw(pose, facing_deg, W, H, gx, gy, hair="bald", band=False, pattern=None):
         elif kind == "head":
             m, fl = stamp(cv, front_t, *hc)
             cv.paint(fl, m)
+    if pose.get("prop"):
+        draw_prop(cv, sk, gx, gy, pose["prop"])
     return cleanup(cv.slot), sk
+
+
+def draw_prop(cv, sk, gx, gy, prop):
+    """referee card / assistant's flag held in a hand (slots card / flag, flag_s), painted last"""
+    wx, wy = proj(sk["arm" + prop.get("hand", "R")]["wr"], gx, gy)
+    m = cv.blank()
+    fill = np.full(m.shape, -1)
+
+    def put(x, y, slot):
+        if 0 <= x < cv.W and 0 <= y < cv.H:
+            m[y, x] = True
+            fill[y, x] = slot
+    if prop["kind"] == "card":
+        for y in range(wy - 5, wy - 1):
+            for x in range(wx - 1, wx + 2):
+                put(x, y, ID["card"] if x < wx + 1 else ID["card_s"])
+        cv.paint(fill, m)
+        return
+    # flag: stick (drawn as the shade colour) + 4x3 checked cloth
+    up = prop.get("up", True)
+    sgn = -1 if up else 1
+    length = 7 if up else 5
+    tip = wy + sgn * length
+    for t in range(1, length + 1):
+        put(wx, wy + sgn * t, ID["flag_s"])
+    cy0 = tip if up else tip - 2
+    side = 1 if prop.get("side", 1) > 0 else -4
+    for yy in range(3):
+        for xx in range(4):
+            put(wx + side + xx, cy0 + yy, ID["flag"] if (xx + yy) % 2 == 0 else ID["flag_s"])
+    cv.paint(fill, m)
 
 
 def cleanup(s):
@@ -523,13 +558,13 @@ def cleanup(s):
                     elif sum(1 for n in n4 if n < 0) >= 3 and not any(n >= 0 and n != OUT for n in n4):
                         s[y, x] = -1
                     continue
-                if all(n == OUT for n in n4) and FAM[v] not in ("hair", "headband", "gloves"):
+                if all(n == OUT for n in n4) and FAM[v] not in ("hair", "headband", "gloves", "card", "flag"):
                     s[y, x] = OUT  # 1-px colour speck boxed in by outline -> solid outline (no muddy dots)
                     continue
                 if any(n >= 0 and FAM[n] == FAM[v] for n in n4):
                     continue
                 cols = [n for n in n4 if n >= 0 and n != OUT]
-                if FAM[v] in ("skin", "boots", "hair", "headband", "gloves"):
+                if FAM[v] in ("skin", "boots", "hair", "headband", "gloves", "card", "flag"):
                     continue
                 s[y, x] = max(set(cols), key=cols.count) if cols else OUT
     # closure: every colour pixel touching transparency gets an outline pixel there

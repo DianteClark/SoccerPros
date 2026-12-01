@@ -1,0 +1,362 @@
+{
+ "name": "ar_flag_up",
+ "durations": [
+  90,
+  80,
+  70,
+  100,
+  110,
+  110,
+  110,
+  200
+ ],
+ "loop": false,
+ "events": {
+  "raise": 3
+ },
+ "holds": [
+  3,
+  7
+ ],
+ "atlas": {
+  "note": "assistant referee raises the flag (offside / foul); flag colours = look['flag'], look['flag2']; the flag flutters on f4-5"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 4,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    18,
+    10
+   ],
+   "armL": [
+    0,
+    18,
+    40
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false,
+    "side": 1
+   }
+  },
+  {
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false,
+    "side": 1
+   },
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "pelvis": [
+    0.0,
+    0.0,
+    7.8
+   ],
+   "yaw": 0.0,
+   "squash": 0.0,
+   "lean": 2.0,
+   "armL": [
+    0.0,
+    18.0,
+    40.0
+   ],
+   "twist": 0.0,
+   "roll": 0.0,
+   "armR": [
+    50.0,
+    14.0,
+    10.0
+   ],
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 0,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    100,
+    10,
+    10
+   ],
+   "armL": [
+    0,
+    18,
+    40
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": true,
+    "side": 1
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": -2,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    176,
+    8,
+    0
+   ],
+   "armL": [
+    0,
+    18,
+    40
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": true,
+    "side": 1
+   }
+  },
+  {
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": true,
+    "side": -1
+   },
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "pelvis": [
+    0.0,
+    0.0,
+    8.0
+   ],
+   "yaw": 0.0,
+   "squash": 0.0,
+   "lean": -2.0,
+   "armL": [
+    0.0,
+    19.5,
+    40.0
+   ],
+   "twist": 0.0,
+   "roll": 0.0,
+   "armR": [
+    177.5,
+    8.0,
+    0.0
+   ],
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": -2,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    178,
+    8,
+    0
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": true,
+    "side": 1
+   }
+  },
+  {
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": true,
+    "side": -1
+   },
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "pelvis": [
+    0.0,
+    0.0,
+    8.0
+   ],
+   "yaw": 0.0,
+   "squash": 0.0,
+   "lean": -2.0,
+   "armL": [
+    0.0,
+    20.0,
+    40.0
+   ],
+   "twist": 0.0,
+   "roll": 0.0,
+   "armR": [
+    178.0,
+    8.0,
+    0.0
+   ],
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": -2,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    178,
+    8,
+    0
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": true,
+    "side": 1
+   }
+  }
+ ]
+}

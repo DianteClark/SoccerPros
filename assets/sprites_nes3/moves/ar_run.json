@@ -1,0 +1,377 @@
+{
+ "name": "ar_run",
+ "durations": [
+  80,
+  80,
+  80,
+  80,
+  80,
+  80,
+  80,
+  80
+ ],
+ "loop": true,
+ "cycle": "distance",
+ "body_travel_px_per_frame": 2.6,
+ "travel_axis": "y",
+ "row_mods": {
+  "E": {
+   "roll_k": 2.0,
+   "lean_add": 4
+  },
+  "W": {
+   "roll_k": 2.0,
+   "lean_add": 4
+  }
+ },
+ "events": {},
+ "atlas": {
+  "note": "assistant side-steps along the touchline (to its right; row = facing the pitch) with the flag down. For the other direction play the frames in reverse order."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 6,
+   "twist": 1.85,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     6.9,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -6.089,
+     1.635
+    ],
+    "foot_pitch": 0.0
+   },
+   "armR": [
+    5,
+    18,
+    10
+   ],
+   "armL": [
+    -13.2,
+    20,
+    60
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.5
+   ],
+   "lean": 6,
+   "twist": 0.77,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     4.3,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -4.154,
+     2.027
+    ],
+    "foot_pitch": 0.0
+   },
+   "armR": [
+    5,
+    18,
+    10
+   ],
+   "armL": [
+    -7.8,
+    20,
+    60
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 6,
+   "twist": -0.77,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     1.7,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -1.846,
+     2.027
+    ],
+    "foot_pitch": 0.0
+   },
+   "armR": [
+    5,
+    18,
+    10
+   ],
+   "armL": [
+    -0.2,
+    20,
+    60
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.5
+   ],
+   "lean": 6,
+   "twist": -1.85,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     -0.9,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     0.4,
+     0.089,
+     1.635
+    ],
+    "foot_pitch": 0.0
+   },
+   "armR": [
+    5,
+    18,
+    10
+   ],
+   "armL": [
+    5.2,
+    20,
+    60
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 6,
+   "twist": -1.85,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     -0.089,
+     1.635
+    ],
+    "foot_pitch": 0.0
+   },
+   "L": {
+    "foot": [
+     0.4,
+     0.9,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    5,
+    18,
+    10
+   ],
+   "armL": [
+    5.2,
+    20,
+    60
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.5
+   ],
+   "lean": 6,
+   "twist": -0.77,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     1.846,
+     2.027
+    ],
+    "foot_pitch": 0.0
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -1.7,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    5,
+    18,
+    10
+   ],
+   "armL": [
+    -0.2,
+    20,
+    60
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 6,
+   "twist": 0.77,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     4.154,
+     2.027
+    ],
+    "foot_pitch": 0.0
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -4.3,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    5,
+    18,
+    10
+   ],
+   "armL": [
+    -7.8,
+    20,
+    60
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.5
+   ],
+   "lean": 6,
+   "twist": 1.85,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     6.089,
+     1.635
+    ],
+    "foot_pitch": 0.0
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -6.9,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    5,
+    18,
+    10
+   ],
+   "armL": [
+    -13.2,
+    20,
+    60
+   ],
+   "prop": {
+    "kind": "flag",
+    "hand": "R",
+    "up": false
+   }
+  }
+ ]
+}

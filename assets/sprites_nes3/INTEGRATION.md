@@ -1,0 +1,194 @@
+# NES3 sprite set: integration guide
+
+There are 78 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+Every number below comes from that move's `atlas.json`, which is the source of truth.
+
+## 1. Sheets and drawing
+* **Sheet layout:** rows are directions `E, SE, S, SW, W, NW, N, NE`, columns are frames. Each cell is `frame_w` x `frame_h`.
+* **Placement:** `origin[dir]` is the feet / ground anchor. Draw the cell at `player_pos - origin`.
+* **Scale:** draw at a whole-number **2x**: 1 sprite px = 2 view px, and the pitch is 32 view px per metre across and 24 down. Sprites are authored at 16 px/m across and 12 px/m down.
+* **Layer order for one player:**
+  1. Shadow: `shadow.png` stretched to `shadow[dir][f]` = `[dx, dy, width]`, relative to the origin.
+  2. `fx.png` (dust, speed lines; final colours), drawn **under** the body.
+  3. Ball, if `ball[dir][f][3]` (front) is false.
+  4. Composed body.
+  5. Ball, if front is true.
+  6. `fx_over.png` (stars, final colours).
+  7. If `ball_hidden[dir][f]` is true, draw the ball's dark outline over the body (x-ray).
+* **Composing the body** (once per player look and move, kept offscreen), all in slot colours:
+  1. `body.png`
+  2. `hair_<shape>.png` (no layer for bald)
+  3. `headband_<shape>.png`, only if the player wears one
+  4. `patterns/<pattern>_<shape>.png`, applied only over pixels that are exactly the `jersey` or `jersey_s` slot colour
+  5. Recolour every slot RGB. `tools/recolor3.py` is the reference implementation.
+* **Slots** (`slots.json`): `skin, hair, jersey, jersey2, sleeve, forearm, shorts, socks, boots, headband, gloves, card, flag`, each with an `_s` shade tone, plus `outline`.
+  * Short sleeves: `forearm` takes the skin colours. Long sleeves: `forearm` takes the sleeve colours.
+  * Keepers use `gloves`. The referee's card uses `card` (yellow or red). The assistant's flag uses `flag` / `flag_s` as its two check colours.
+  * Referees and keepers use the normal kit slots in their own colours.
+
+## 2. Directions, body turns, mirroring
+* **Mirroring for left-footers:** all sources are right-footed. Flip the sheet horizontally and swap rows E<->W, SE<->SW, NE<->NW.
+  * Flip `origin.x`, `ball.dx`, `shadow.dx` and the screen-x of `root_px`.
+  * Swap `_R`/`_L` move pairs (jockey, turn, gk_shuffle, gk dives, gk_get_up).
+  * Event names stay the same.
+* **`body_facing_deg[dir]`:** some rows show the body turned away from the row direction, for readability. Only the drawing changes; move the player along the row direction as usual. The turns are:
+  * 35° on N/S rows for shots and tackles.
+  * 50° on E/W rows for keeper dives.
+  * Ball-choreography turns of up to 50°.
+* **`mirrored_rows`:** on these rows the left-foot version of the move is used so the ball stays visible. These rows are already baked into the sheet; there is nothing to do except swap any foot-specific logic.
+* **`end_turn`:** the player's facing after the move is `dirs[(i + end_turn) % 8]`.
+
+## 3. Moving the player
+* **Distance loops** (`cycle: "distance"`): `frame = floor(dist / stride_m * frames) % frames`. Planted feet then never slide.
+  * `travel_axis: "y"` means the move travels sideways, to the facing's right (jockey, gk_shuffle, ar_run). The `_L` versions, or the frames played in reverse, go left.
+  * backpedal travels backwards.
+* **`root_m[f]`:** metres to move along the row direction when frame f starts.
+* **`root_local_m[f]`:** `[forward, right]` metres to move when frame f starts, relative to the row's facing.
+* **`root_px[dir][f]`:** the same movement already converted to screen px for each row.
+* **`durations`** are ms per frame for one-shots and idles. Distance loops ignore them.
+* **`holds`:** intentional pauses. A repeated frame there is deliberate.
+
+## 4. Ball
+* **`ball[dir][f]`:** `[dx, dy, h, front]` or `null`. dx/dy is the ball's ground point relative to the origin in px, and h is its height in px. Draw `ball.png` (5x5, roll frame `f % 2`) centred at `(dx, dy - h - 2)`.
+* **`null`** means the engine owns the ball on that frame.
+* **Who owns the ball:** see `ball_owner` in the atlas.
+  * Kicks, headers and throws: the anim draws the ball up to `release` (or `contact`). The engine takes over from the next frame and uses `launch` (`speed_mps`, `elev_deg`, plus optional `curl`/`spin`/`direction`).
+  * Incoming balls (first_touch, volley, header, intercept, block, keeper catches and dives): line the engine's incoming ball up with `ball[0..contact]`.
+  * Steals (poke_steal, intercept, gk catches and smother): the ball ends at the player's feet or in the gloves.
+* **`ball_hidden[dir][f]`:** the ball is behind the body and fully covered on that frame, so draw its outline over the body. These frames are deliberate and recorded in each move's `ball_hidden_allow`: mostly N rows, and balls held against a keeper's chest.
+
+## 5. Events (frame indices, 0-based)
+`contact`, `release`, `touch_R`/`touch_L`/`receive_R`/`receive_L` (lists), `head_contact`, `hand_contact`, `block_contact`, `steal_window` [first, last], `stun_until`, `secure`, `control`, `plant`, `windup_peak`, `smear`, `land`, and others. They are listed per move below.
+
+## 6. Two-actor moves
+`partner` (nutmeg uses the older key `defender`) = `{anim, offset_local_m [forward, right], facing same|opposite, start_on_frame}`.
+* Place the partner at the main actor's origin plus the offset, rotated into the row direction.
+* Play `anim` from `start_on_frame` on the partner's row: the opposite row (`dirs[(i+4)%8]`) or the same row.
+* Sort the two players by ground y each frame.
+* nutmeg: the ball passes between the defender's feet on f8. Draw it after the defender's far leg.
+
+## 8. Move list
+
+### Locomotion & idle
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| idle | 8 | 22x35 (11,29) | loop | - | - | - |
+| walk | 10 | 20x37 (10,29) | loop, distance `stride_m` 1.062 | - | - | - |
+| jog | 10 | 22x37 (11,30) | loop, distance `stride_m` 2.125 | - | - | - |
+| run | 8 | 22x39 (11,32) | loop, distance `stride_m` 3.255 | - | - | - |
+| sprint | 10 | 30x38 (15,31) | loop, distance `stride_m` 3.5 | - | - | `fx.png` |
+| backpedal | 10 | 22x36 (11,29) | loop, distance `stride_m` -1.125 | - | - | - |
+| jockey_R | 8 | 24x37 (12,29) | loop, distance `stride_m` 0.75 | - | - | - |
+| jockey_L | 8 | 24x37 (12,29) | loop, distance `stride_m` -0.75 | - | - | - |
+| turn_R | 8 | 26x37 (13,30) | one-shot, `root_local_m`, `end_turn` 2 | plant 1, pivot 3 | - | - |
+| turn_L | 8 | 26x37 (13,30) | one-shot, `root_local_m`, `end_turn` -2 | plant 1, pivot 3 | - | - |
+| first_touch | 10 | 26x36 (13,30) | one-shot | contact 5, control 7 | anim until control | - |
+
+### Reactions
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| crossed_stumble | 12 | 30x39 (15,30) | one-shot, `root_local_m` | commit 2, slip 5, stun_until 11 | - | `fx.png` |
+| stunned | 4 | 28x37 (14,31) | loop | - | - | `fx_over.png` |
+| fall | 10 | 48x48 (24,30) | one-shot, `root_m` | impact 4, down 6 | - | `fx.png`; turned rows S/N |
+| get_up | 10 | 48x47 (24,29) | one-shot | standing 8 | - | `fx.png`; turned rows S/N |
+| beaten_spin | 12 | 28x35 (14,29) | one-shot, `root_local_m`, `end_turn` 4 | stun_until 9 | - | `fx.png` |
+| tackled | 10 | 32x37 (16,30) | one-shot, `root_local_m` | impact 1, stun_until 8 | - | `fx.png` |
+| dejected | 8 | 22x36 (11,30) | loop | - | - | - |
+| appeal | 10 | 28x38 (14,31) | one-shot | plead 4, shrug 5, point 8 | - | - |
+
+### Ball skills
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| dribble | 10 | 22x38 (11,30) | loop, distance `stride_m` 2.0 | touch_R [9] | anim | mirrored rows NW/N |
+| crossover | 12 | 26x39 (13,29) | loop, distance `stride_m` 0.75 | touch_R [0], receive_L [2], touch_L [6], receive_R [8] | anim | turned rows NW/N/NE |
+| stepover | 12 | 32x43 (16,32) | one-shot | fake 4, plant 6, touch_L [8] | anim until f11 | `fx.png`; mirrored rows W/NW/N; turned rows S/NW/N/NE |
+| drag_back | 10 | 26x36 (13,29) | one-shot, `root_local_m`, `end_turn` 4 | sole [2], pull 3, turn 6 | anim | mirrored rows SW/W/NW; turned rows S/N |
+| cruyff | 12 | 26x36 (13,29) | one-shot, `root_local_m`, `end_turn` 4 | plant 1, fake_peak 3, touch_R [4], turn 7 | anim | mirrored rows SE/S/W/NW; turned rows SE/S/SW/NW/N/NE |
+| nutmeg | 12 | 30x37 (15,29) | one-shot, `root_local_m` | feint 2, touch_R [4], through_legs 8 | anim until f11 | `fx.png`; partner `crossed_stumble` at [1.25, 0.0] m, opposite, from f2; mirrored rows NW; turned rows S/NW/N/NE |
+| elastico | 12 | 32x42 (16,32) | one-shot | touch_R [2, 6], snap 5 | anim until f11 | `fx.png`; mirrored rows W; turned rows S/NW/N/NE |
+| burst_cut | 10 | 28x39 (14,31) | one-shot, `root_local_m`, `end_turn` -1 | touch_R [1], plant 2, burst 3 | anim | `fx.png`; mirrored rows NW; turned rows S/N |
+| shield | 8 | 30x34 (15,29) | loop | sole [0, 1, 2, 3, 4, 5, 6, 7] | anim | mirrored rows SE/S; turned rows S |
+
+### Passing & shooting
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| short_pass | 8 | 24x37 (12,30) | one-shot | contact 3, release 3, plant 1, backswing 2 | anim until release; launch 11 m/s @ 0° | mirrored rows N/NE; turned rows NW/NE |
+| driven_pass | 9 | 26x39 (13,30) | one-shot | contact 4, release 4, plant 1, windup_peak 3 | anim until release; launch 20 m/s @ 2° | mirrored rows NW; turned rows S/N |
+| through_ball | 9 | 26x37 (13,29) | one-shot | contact 3, release 3, plant 1, backswing 2 | anim until release; launch 16 m/s @ 1° | mirrored rows N/NE; turned rows S/N |
+| lofted_pass | 10 | 26x37 (13,29) | one-shot | contact 5, release 5, plant 2, windup_peak 4 | anim until release; launch 21 m/s @ 32° | mirrored rows NW; turned rows S/N |
+| cross | 10 | 30x37 (15,29) | one-shot | contact 5, release 5, plant 2, windup_peak 4 | anim until release; launch 22 m/s @ 18° | mirrored rows NE; turned rows S/N |
+| chip | 9 | 24x36 (12,28) | one-shot | contact 4, release 4, plant 1, windup_peak 3 | anim until release; launch 13 m/s @ 48° | mirrored rows NW; turned rows S/N |
+| powershot | 10 | 26x38 (13,29) | one-shot | contact 6, release 6, plant 2, windup_peak 4, smear 5 | anim until release; launch 27 m/s @ 6° | mirrored rows NW; turned rows S/N |
+| placed_shot | 9 | 28x37 (14,29) | one-shot | contact 4, release 4, plant 1, windup_peak 3 | anim until release; launch 17 m/s @ 3° | mirrored rows N/NE; turned rows S/NW/N/NE |
+| volley | 10 | 32x37 (16,30) | one-shot | contact 6, release 6, windup_peak 4, smear 5 | anim until release; launch 25 m/s @ 4° | turned rows S/N |
+| header | 10 | 28x40 (14,33) | one-shot | crouch 1, takeoff 2, head_contact 5, release 5, land 7 | anim until release; launch 15 m/s @ -8° | turned rows S/N |
+| throw_in | 10 | 26x35 (13,29) | one-shot | windup_peak 4, release 6 | anim until release; launch 12 m/s @ 25° | turned rows E/S/N |
+
+### Defending
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| poke_steal | 10 | 30x40 (15,29) | one-shot | lunge 2, contact 4, steal_window [2, 5], control 8 | anim (ends at the defender's feet) | partner `tackled` at [1.0, 0.0] m, opposite, from f4; mirrored rows NE; turned rows S/NW/N/NE |
+| tackle | 10 | 36x42 (18,30) | one-shot, `root_m` | launch 2, smear 3, contact 4, release 5, steal_window [3, 6], recover 8 | anim until release; launch 9 m/s @ 10° | `fx.png`; partner `tackled` at [2.5, 0.0] m, opposite, from f4; turned rows S/N |
+| intercept | 10 | 32x38 (16,30) | one-shot, `root_local_m` | read 1, spring 2, contact 5, control 7, steal_window [3, 6] | anim (ends at the defender's feet) | `fx.png`; mirrored rows W |
+| block | 9 | 24x37 (12,29) | one-shot | set 1, block_contact 4, release 5 | anim until release; launch 10 m/s @ 35° | turned rows S/N |
+| shoulder_charge | 10 | 26x37 (13,30) | one-shot, `root_m` | load 3, contact 4 | - | `fx.png`; partner `tackled` at [0.2, 0.9] m, same, from f4 |
+| clear_header | 10 | 28x40 (14,34) | one-shot | crouch 1, takeoff 2, head_contact 5, release 5, land 7 | anim until release; launch 17 m/s @ 50° | turned rows S/N |
+
+### Goalkeeper
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| gk_catch_chest | 9 | 24x34 (12,28) | one-shot | hand_contact 4, secure 6 | anim (held at the end) | turned rows S/NW/N/NE |
+| gk_catch_high | 10 | 22x38 (11,32) | one-shot | takeoff 2, hand_contact 5, secure 7, land 8 | anim (held at the end) | turned rows S/NW/N/NE |
+| gk_catch_low | 10 | 28x36 (14,28) | one-shot | kneel 2, hand_contact 5, secure 7 | anim (held at the end) | turned rows S/NW/N/NE |
+| gk_dive_high_L | 12 | 38x43 (19,29) | one-shot, `root_local_m` | push 2, hand_contact 5, land 7, secure 10 | anim (held at the end) | `fx.png`; turned rows E/SE/W/N/NE |
+| gk_dive_high_L_parry | 12 | 38x44 (19,29) | one-shot, `root_local_m` | push 2, hand_contact 5, land 7, release 5 | anim until release; launch 9 m/s @ 15° | `fx.png`; turned rows E/W/NE |
+| gk_dive_high_R | 12 | 38x43 (19,29) | one-shot, `root_local_m` | push 2, hand_contact 5, land 7, secure 10 | anim (held at the end) | `fx.png`; turned rows E/SW/W/NW/N |
+| gk_dive_high_R_parry | 12 | 38x45 (19,30) | one-shot, `root_local_m` | push 2, hand_contact 5, land 7, release 5 | anim until release; launch 9 m/s @ 15° | `fx.png`; turned rows E/W/NW |
+| gk_dive_low_L | 12 | 38x43 (19,29) | one-shot, `root_local_m` | push 2, hand_contact 5, land 7, secure 10 | anim (held at the end) | `fx.png`; turned rows E/SE/W/N/NE |
+| gk_dive_low_L_parry | 12 | 38x44 (19,29) | one-shot, `root_local_m` | push 2, hand_contact 5, land 7, release 5 | anim until release; launch 9 m/s @ 5° | `fx.png`; turned rows E/W/NE |
+| gk_dive_low_R | 12 | 38x43 (19,29) | one-shot, `root_local_m` | push 2, hand_contact 5, land 7, secure 10 | anim (held at the end) | `fx.png`; turned rows E/SW/W/NW/N |
+| gk_dive_low_R_parry | 12 | 38x44 (19,29) | one-shot, `root_local_m` | push 2, hand_contact 5, land 7, release 5 | anim until release; launch 9 m/s @ 5° | `fx.png`; turned rows E/W/NW |
+| gk_get_up_L | 10 | 38x42 (19,29) | one-shot | standing 7 | - | turned rows E/W |
+| gk_get_up_R | 10 | 38x42 (19,29) | one-shot | standing 7 | - | turned rows E/W |
+| gk_goal_kick | 10 | 26x37 (13,29) | one-shot | contact 5, release 5, plant 2, windup_peak 4 | anim until release; launch 25 m/s @ 30° | mirrored rows NW; turned rows S/N |
+| gk_punch | 10 | 26x40 (13,33) | one-shot | takeoff 2, hand_contact 5, release 5, land 8 | anim until release; launch 14 m/s @ 40° | turned rows S/N |
+| gk_ready | 8 | 24x35 (12,29) | loop | - | - | - |
+| gk_roll_out | 9 | 28x36 (14,29) | one-shot | windup_peak 2, hand_contact 5, release 5 | anim until release; launch 10 m/s @ 0° | mirrored rows SW/W/NW; turned rows S/N |
+| gk_shuffle_L | 8 | 24x37 (12,29) | loop, distance `stride_m` -0.8 | - | - | - |
+| gk_shuffle_R | 8 | 24x37 (12,29) | loop, distance `stride_m` 0.8 | - | - | - |
+| gk_smother | 10 | 36x42 (18,28) | one-shot, `root_local_m` | rush 0, launch 3, hand_contact 5, secure 8, steal_window [4, 6] | anim (held at the end) | `fx.png`; partner `tackled` at [1.25, 0.0] m, opposite, from f5; mirrored rows W/NW; turned rows S/NW/N/NE |
+| gk_throw | 10 | 28x38 (14,30) | one-shot | windup_peak 4, hand_contact 6, release 6 | anim until release; launch 16 m/s @ 20° | mirrored rows NW; turned rows S/N |
+| gk_tip_over | 10 | 34x41 (17,35) | one-shot | takeoff 2, hand_contact 5, release 5, land 8 | anim until release; launch 8 m/s @ 75° | turned rows S/N |
+
+### Celebrations
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| cel_knee_slide | 12 | 30x37 (15,29) | one-shot, `root_m` | drop 3, slide 4, roar 9 | - | `fx.png`; turned rows S/N |
+| cel_fist_pump | 10 | 22x38 (11,32) | one-shot | takeoff 2, pump 4, land 6, pull_down 8 | - | turned rows S/N |
+| cel_airplane | 8 | 30x37 (15,30) | loop, distance `stride_m` 1.7 | - | - | - |
+| cel_spin_point | 12 | 26x37 (13,31) | one-shot | spin 1, point 8 | - | - |
+| cel_huddle | 8 | 26x37 (13,31) | loop | - | - | - |
+
+### Officials
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| ref_run | 8 | 20x37 (10,30) | loop, distance `stride_m` 1.6 | - | - | - |
+| ref_whistle | 8 | 24x35 (12,29) | one-shot | blow 3, signal 6 | - | - |
+| ref_card | 10 | 22x36 (11,30) | one-shot | reach 2, show 5 | - | - |
+| ref_point | 10 | 24x37 (12,30) | one-shot | point 4 | - | - |
+| ar_flag_up | 8 | 28x38 (14,32) | one-shot | raise 3 | - | - |
+| ar_run | 8 | 26x38 (13,29) | loop, distance `stride_m` 1.3 | - | - | - |
+
+## 7. Rebuilding
+`cd tools && python3 author_<a..f>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF`
+
+* Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.
+* The previews (`*_8dir.gif`, `batch*_showcase.gif`) also act out the engine's side: shadows, root motion, the ball after release and partners.
