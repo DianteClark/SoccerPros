@@ -317,7 +317,9 @@ export class LiveMatch {
     const A = this.A = {};
     for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle', 'keeper_dive_left_low', 'keeper_dive_right_low', 'keeper_dive_left_high', 'keeper_dive_right_high']) A[m] = await atlas('base', m);
     A.throw_in = await atlas('set_pieces', 'throw_in');
-    if (A.throw_in) A.throw_in.noFx = true;            // its fx layer carries a ball; the live ball is drawn by the engine
+    if (A.throw_in) A.throw_in.noFx = true;
+    A.keeper_throw = await atlas('set_pieces', 'keeper_throw');
+    if (A.keeper_throw) A.keeper_throw.noFx = true;            // its fx layer carries a ball; the live ball is drawn by the engine
     for (const m of ['ref_whistle', 'ref_card_yellow', 'ref_card_red', 'ref_point', 'linesman_flag_up', 'linesman_run']) A[m] = await atlas('officials', m);
     for (const o of this.refs) o.look.runA = o.kind === 'ar' && A.linesman_run ? A.linesman_run : null;
     this.fxShadows = !!(A.run && A.run.fx);
@@ -572,6 +574,7 @@ export class LiveMatch {
     let a = null, next = null, dir = L.dir;
     if (name === 'kick' && this.speed <= 2) this.audio.kick(Math.min(1, 0.35 + Math.hypot(b.vx, b.vy) / 30));
     if (name === 'kick') { a = A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
+    else if (name === 'keeperthrow') { a = A.keeper_throw || A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
     else if (name === 'throw') { a = A.throw_in && A.throw_in.actors.length === 1 ? A.throw_in : A.kick; dir = pl.y < WID / 2 ? 'S' : 'N'; }
     else if (name === 'slide_tackle') { a = A.slide_tackle; const s = Math.hypot(pl.vx, pl.vy); if (s > 0.5) dir = dirFromVec(pl.vx * PX, pl.vy * PY); }
     else if (name === 'fall') { a = A.fall; next = A.get_up; }

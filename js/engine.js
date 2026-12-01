@@ -372,8 +372,12 @@ export class Engine {
     const [opp, od] = this.nearestOpp(pl);
     const pressure = clamp(1 - od / 6, 0, 1);
     if (pl.gk) {
+      // distribution: throw it out to a free defender, or go long
+      const near = this.mates(pl).filter(m => !m.gk && hyp(m.x - pl.x, m.y - pl.y) < 32 && this.nearestOpp(m)[1] > 6)
+        .sort((a, c) => this.nearestOpp(c)[1] - this.nearestOpp(a)[1]);
+      if (near.length && this.r() < 0.6) { this.kickTo(pl, near[0].x + d * 1.5, near[0].y, 'throw', near[0]); this.anim(pl, 'keeperthrow'); return; }
       const t = this.mates(pl).filter(m => !m.gk).sort((a, c) => (c.fy - a.fy) * 0.5 + this.r() - 0.5)[0];
-      this.kickTo(pl, t.x, t.y, this.r() < 0.5 ? 'long' : 'ground', t);
+      this.kickTo(pl, t.x, t.y, this.r() < 0.6 ? 'long' : 'ground', t);
       return;
     }
     // shooting
@@ -521,7 +525,7 @@ export class Engine {
     }
     // pressers vs the ball carrier
     const pressers = new Set();
-    if (b.owner) {
+    if (b.owner && !b.owner.gk) {
       const ps = this.opps(b.owner).filter(p => !p.gk).sort((a, c) => hyp(a.x - b.x, a.y - b.y) - hyp(c.x - b.x, c.y - b.y));
       pressers.add(ps[0]); if (hyp(ps[1].x - b.x, ps[1].y - b.y) < 12 + this.ment[ps[1].side] * 5) pressers.add(ps[1]);
     }
@@ -681,7 +685,7 @@ export class Engine {
 
   tackles(dt) {
     const b = this.ball, o = b.owner;
-    if (!o) return;
+    if (!o || o.gk) return;
     for (const pl of this.opps(o)) {
       if (pl.gk || pl.cd > 0 || pl.stun > 0) continue;
       const d = hyp(pl.x - o.x, pl.y - o.y);
