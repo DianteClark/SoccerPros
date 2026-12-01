@@ -304,6 +304,7 @@ export class LiveMatch {
     const A = this.A = {};
     for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle', 'keeper_dive_left_low', 'keeper_dive_right_low', 'keeper_dive_left_high', 'keeper_dive_right_high']) A[m] = await atlas('base', m);
     A.throw_in = await atlas('set_pieces', 'throw_in');
+    if (A.throw_in) A.throw_in.noFx = true;            // its fx layer carries a ball; the live ball is drawn by the engine
     for (const m of ['ref_whistle', 'ref_card_yellow', 'ref_card_red', 'ref_point', 'linesman_flag_up', 'linesman_run']) A[m] = await atlas('officials', m);
     for (const o of this.refs) o.look.runA = o.kind === 'ar' && A.linesman_run ? A.linesman_run : null;
     this.fxShadows = !!(A.run && A.run.fx);
@@ -363,7 +364,7 @@ export class LiveMatch {
   key(a, d, f, cast) { return `${a.base}|${d}|${f}|` + Object.entries(cast).map(([k, v]) => k + ':' + v.player.id + ':' + v.team.id).join(','); }
   load(a, d, f, cast) {
     const k = this.key(a, d, f, cast);
-    if (!this.promises.has(k)) this.promises.set(k, composeFrame(a, d, f, cast).then(c => { this.ready.set(k, c); return c; }).catch(() => null));
+    if (!this.promises.has(k)) this.promises.set(k, composeFrame(a, d, f, cast, { fx: !a.noFx }).then(c => { this.ready.set(k, c); return c; }).catch(() => null));
     return this.promises.get(k);
   }
   req(a, d, f, cast) {
