@@ -111,3 +111,5 @@ tr.top td:first-child { color: var(--accent2); } tr.bottom td:first-child { colo
 .movecard.have { opacity: 1; border-color: #2f6f45; }
 
 @media (max-width: 700px) { #nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; } #nav button { flex: 0 0 auto; } }
+
+.guide ul { margin: 4px 0 8px 18px; padding: 0; } .guide li { margin: 3px 0; font-size: 13px; }

@@ -159,7 +159,22 @@ async function screenHub(s) {
       (t.trophies || []).length ? el('div', {}, '🏆 ', t.trophies.join(', ')) : '')),
     el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { onclick: () => { if (confirm('Start a brand new career? Your current save will be replaced.')) { localStorage.removeItem(SAVE); boot(true); } } }, 'New career')));
   top.append(left, right);
+  if (!W.seenGuide) {
+    s.append(el('div', { class: 'panel guide' }, el('h2', {}, 'How to play'),
+      el('ul', {},
+        el('li', {}, el('b', {}, '▶ Watching'), ' a fixture plays it live: real ball physics, special-move cut-ins for players who unlock them, replays of every goal. Use the Touchline panel to change mentality or make up to 5 subs (they come on at the next stoppage).'),
+        el('li', {}, el('b', {}, 'Simulating'), ' gives you the result straight away.'),
+        el('li', {}, el('b', {}, 'Tactics'), ': pick a formation, then tap a position and a player to swap your XI. ', el('b', {}, 'Training'), ' sets a weekly focus.'),
+        el('li', {}, el('b', {}, 'Transfers'), ': buy and sell with your budget. ', el('b', {}, 'Kit & crest'), ' and the player page ✂ ', el('b', {}, 'Edit look'), ' let you style everything.'),
+        el('li', {}, 'Keep the board happy (target on the Club panel), win the league and the ', el('b', {}, CUP_NAME), '.')),
+      el('button', { class: 'small', onclick: e => { W.seenGuide = true; save(); e.target.closest('.panel').remove(); } }, 'Got it')));
+  }
   s.append(top);
+  if ((W.history || []).length || (t.trophies || []).length) {
+    s.append(el('div', { class: 'panel' }, el('h2', {}, 'Club history'),
+      (t.trophies || []).length ? el('div', {}, '🏆 ', t.trophies.join(' · ')) : el('div', { class: 'dim' }, 'No trophies yet.'),
+      ...(W.history || []).map(h => el('div', { class: 'dim' }, `Season ${h.season}: champions ${team(h.champion).name}` + (h.cup != null ? ` · cup ${team(h.cup).name}` : '') + (h.myPos ? ` · you finished ${h.myPos}` : '')))));
+  }
   const news = el('div', { class: 'panel' }, el('h2', {}, 'Latest'), ...(W.news.slice(-8).reverse().map(n => el('div', {}, n))));
   s.append(news);
   // star players with portraits
