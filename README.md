@@ -2,6 +2,8 @@
 
 A pixel-art soccer **manager / sim** game (HTML + canvas, no build step).
 
+**Play it: https://dianteclark.github.io/SoccerPros/**
+
 ## Layout
 
 | Path | What |
@@ -10,6 +12,7 @@ A pixel-art soccer **manager / sim** game (HTML + canvas, no build step).
 | `assets/v1_archive/` | Exported v1 sprite batches (zips: strips, 8-direction sheets, preview GIFs). |
 | `tools/v2/` | Generators for the v2 sprite set (32x48 players, slot colours, customisation layers). |
 | `assets/sprites/` | v2 sprite sheets + JSON atlases used by the game. |
+| `index.html`, `js/`, `css/` | The game (ES modules, runs straight from GitHub Pages). |
 
 ## Sprite system (v2)
 

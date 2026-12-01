@@ -1,0 +1,357 @@
+// SoccerPros — app shell, screens, saving.
+import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
+  FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength } from './data.js';
+import { initSprites, atlas, composeFrame } from './sprites.js';
+import { simulate, weeklyUpdate } from './sim.js';
+import { MatchView } from './matchview.js';
+
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+const SAVE = 'soccerpros-save-v1';
+let W = null;            // world
+let view = null;         // running match view
+const rgb = c => `rgb(${c.join(',')})`;
+const team = id => W.teams.find(t => t.id === id);
+const me = () => team(W.myTeam);
+const gradeEl = v => el('span', { class: 'grade g-' + grade(v) }, grade(v));
+const save = () => localStorage.setItem(SAVE, JSON.stringify(W));
+
+// ---------------------------------------------------------------- crest (procedural until the art set lands)
+function crest(t, size = 28) {
+  const c = el('canvas', { width: 32, height: 36, style: `width:${size}px;height:${size * 36 / 32}px` });
+  const g = c.getContext('2d'), a = rgb(KIT_COLOURS[t.crest.c1]), b = rgb(KIT_COLOURS[t.crest.c2]);
+  g.fillStyle = '#111'; g.beginPath();
+  const shapes = [
+    () => { g.moveTo(2, 2); g.lineTo(30, 2); g.lineTo(30, 18); g.quadraticCurveTo(30, 30, 16, 34); g.quadraticCurveTo(2, 30, 2, 18); g.closePath(); },
+    () => { g.arc(16, 18, 15, 0, Math.PI * 2); },
+    () => { g.moveTo(16, 1); g.lineTo(31, 10); g.lineTo(31, 26); g.lineTo(16, 35); g.lineTo(1, 26); g.lineTo(1, 10); g.closePath(); },
+    () => { g.rect(2, 3, 28, 30); },
+    () => { g.moveTo(2, 2); g.lineTo(30, 2); g.lineTo(16, 34); g.closePath(); },
+  ];
+  shapes[t.crest.shape % shapes.length](); g.fill();
+  g.save(); g.clip();
+  g.fillStyle = a; g.fillRect(0, 0, 32, 36);
+  g.fillStyle = b; if (t.crest.shape % 2) g.fillRect(0, 12, 32, 8); else { g.fillRect(10, 0, 4, 36); g.fillRect(18, 0, 4, 36); }
+  g.restore();
+  g.fillStyle = '#fff'; g.font = 'bold 13px monospace'; g.textAlign = 'center';
+  g.strokeStyle = '#000'; g.lineWidth = 3; g.strokeText(t.crest.initial, 16, 23); g.fillText(t.crest.initial, 16, 23);
+  return c;
+}
+const kitSwatch = t => el('span', { class: 'kit', style: `background:linear-gradient(90deg, ${rgb(KIT_COLOURS[t.kit.jersey])} 60%, ${rgb(KIT_COLOURS[t.kit.trim])} 60%)` });
+
+// ---------------------------------------------------------------- portraits
+async function portrait(p, t, px = 3, dir = 'S', crop = true) {
+  const a = await atlas('base', 'idle');
+  const fr = await composeFrame(a, dir, 0, { main: { player: p, team: t } }, { fx: false });
+  const c = el('canvas');
+  const head = a.cells[dir][0][0].head;
+  const w = crop ? 36 : a.frame_w, h = crop ? 36 : a.frame_h;
+  c.width = w * px; c.height = h * px;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const sx0 = crop ? Math.round(head.x - 18) : 0, sy0 = crop ? Math.round(head.y - 12) : 0;
+  g.drawImage(fr, sx0, sy0, w, h, 0, 0, w * px, h * px);
+  return c;
+}
+
+// ---------------------------------------------------------------- hexagon
+function hexagon(p, size = 240) {
+  const keys = p.role === 'GK' ? GK_STATS : OUTFIELD_STATS, labels = p.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
+  const c = el('canvas', { width: size * 2, height: size * 2, style: `width:${size}px;height:${size}px` });
+  const g = c.getContext('2d'); g.scale(2, 2);
+  const cx = size / 2, cy = size / 2 + 4, R = size * 0.32;
+  const pt = (i, r) => [cx + Math.sin(i * Math.PI / 3) * r, cy - Math.cos(i * Math.PI / 3) * r];
+  g.strokeStyle = '#2e3a48';
+  for (const k of [0.25, 0.5, 0.75, 1]) { g.beginPath(); for (let i = 0; i < 6; i++) { const [x, y] = pt(i, R * k); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.stroke(); }
+  g.beginPath();
+  keys.forEach((k, i) => { const [x, y] = pt(i, R * p.stats[k] / 100); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.closePath(); g.fillStyle = '#39d06e55'; g.fill(); g.strokeStyle = '#39d06e'; g.lineWidth = 2; g.stroke();
+  g.font = 'bold 11px monospace'; g.textAlign = 'center';
+  keys.forEach((k, i) => {
+    const [x, y] = pt(i, R + 26);
+    g.fillStyle = '#8a9aab'; g.fillText(labels[k].toUpperCase(), x, y - 6);
+    const v = Math.round(p.stats[k]), gr = grade(v);
+    g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--' + gr) || '#fff';
+    g.font = 'bold 15px monospace'; g.fillText(`${gr} ${v}`, x, y + 10); g.font = 'bold 11px monospace';
+  });
+  return c;
+}
+
+// ---------------------------------------------------------------- navigation
+const SCREENS = { hub: 'Club', squad: 'Squad', tactics: 'Tactics', league: 'League', fixtures: 'Fixtures', training: 'Training' };
+function nav(active) {
+  const n = $('#nav'); n.innerHTML = '';
+  if (!W || W.myTeam == null) return;
+  for (const [k, label] of Object.entries(SCREENS)) n.append(el('button', { class: k === active ? 'active' : '', onclick: () => show(k) }, label));
+  const t = me();
+  const chip = $('#clubchip'); chip.innerHTML = '';
+  chip.append(crest(t, 22), el('span', {}, t.name), el('span', { class: 'pill' }, `Season ${W.season} · Week ${W.week + 1}/${W.fixtures.length}`));
+}
+function show(screen, arg) {
+  if (view) { view.stop(); view = null; }
+  nav(screen);
+  const s = $('#screen'); s.innerHTML = '';
+  ({ start: screenStart, hub: screenHub, squad: screenSquad, player: screenPlayer, tactics: screenTactics, league: screenLeague,
+     fixtures: screenFixtures, training: screenTraining, match: screenMatch })[screen](s, arg);
+  window.scrollTo(0, 0);
+}
+
+// ---------------------------------------------------------------- screens
+function screenStart(s) {
+  s.append(el('div', { class: 'panel' }, el('h2', {}, 'New career — choose your club'),
+    el('p', { class: 'dim' }, 'Pick a club, set your tactics, train your squad and win the league. Matches are simulated from player stats — the better your players, the more of their special moves you will see on the pitch.')));
+  const grid = el('div', { class: 'grid3' });
+  for (const t of W.teams.slice().sort((a, b) => teamStrength(b) - teamStrength(a))) {
+    grid.append(el('div', { class: 'panel' }, el('div', { class: 'row' }, crest(t, 34), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, `${t.formation} · strength `, gradeEl(teamStrength(t)), ` ${teamStrength(t)}`)),
+      el('div', { class: 'spacer' }), kitSwatch(t)),
+      el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { class: 'primary', onclick: () => { W.myTeam = t.id; save(); show('hub'); } }, 'Manage'))));
+  }
+  s.append(grid);
+}
+
+function nextFixture() {
+  const rd = W.fixtures[W.week];
+  if (!rd) return null;
+  const m = rd.find(([h, a]) => h === W.myTeam || a === W.myTeam);
+  return m ? { home: team(m[0]), away: team(m[1]) } : null;
+}
+
+async function screenHub(s) {
+  const t = me(), nf = nextFixture(), tb = table(W), pos = tb.findIndex(r => r.id === t.id) + 1;
+  const top = el('div', { class: 'grid2' });
+  const left = el('div', { class: 'panel' }, el('h2', {}, 'Next match'));
+  if (nf) {
+    left.append(el('div', { class: 'row', style: 'justify-content:center;gap:24px' },
+      el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)), el('div', { class: 'score' }, 'VS'),
+      el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
+      el('div', { class: 'row', style: 'justify-content:center;margin-top:12px' },
+        el('button', { class: 'primary', onclick: () => show('match', { watch: true }) }, '▶ Watch match'),
+        el('button', { onclick: () => show('match', { watch: false }) }, 'Quick sim')));
+  } else {
+    left.append(el('p', {}, 'Season complete!'), el('button', { class: 'primary', onclick: newSeason }, 'Start next season'));
+  }
+  const right = el('div', { class: 'panel' }, el('h2', {}, 'Club'),
+    el('div', { class: 'row' }, crest(t, 48), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, `League position: ${pos} / ${W.teams.length}`),
+      el('div', {}, 'Squad strength ', gradeEl(teamStrength(t)), ' ', teamStrength(t)))),
+    el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { onclick: () => { if (confirm('Start a brand new career? Your current save will be replaced.')) { localStorage.removeItem(SAVE); boot(true); } } }, 'New career')));
+  top.append(left, right);
+  s.append(top);
+  const news = el('div', { class: 'panel' }, el('h2', {}, 'Latest'), ...(W.news.slice(-8).reverse().map(n => el('div', {}, n))));
+  s.append(news);
+  // star players with portraits
+  const stars = t.players.slice().sort((a, b) => overall(b) - overall(a)).slice(0, 4);
+  const sp = el('div', { class: 'panel' }, el('h2', {}, 'Star players'));
+  const row = el('div', { class: 'row' }); sp.append(row); s.append(sp);
+  for (const p of stars) {
+    const card = el('div', { class: 'panel', style: 'cursor:pointer;text-align:center', onclick: () => show('player', p.id) });
+    card.append(await portrait(p, t, 3), el('div', {}, el('b', {}, p.name)), el('div', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), ' ', gradeEl(overall(p)), ` ${overall(p)}`));
+    row.append(card);
+  }
+}
+
+function screenSquad(s) {
+  const t = me();
+  const tb = el('table', {}, el('tr', {}, ...['#', 'Name', 'Pos', 'Age', 'OVR', 'Rating', 'Fit', 'G', 'A', ''].map(h => el('th', {}, h))));
+  const order = { GK: 0, DF: 1, MF: 2, FW: 3 };
+  for (const p of t.players.slice().sort((a, b) => order[ROLE_GROUP[a.role]] - order[ROLE_GROUP[b.role]] || overall(b) - overall(a))) {
+    const starting = t.lineup.includes(p.id);
+    tb.append(el('tr', { class: 'click', onclick: () => show('player', p.id) },
+      el('td', {}, p.num), el('td', {}, p.name, p.look.armband ? ' (C)' : ''), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)),
+      el('td', {}, p.age), el('td', {}, gradeEl(overall(p)), ' ', overall(p)), el('td', {}, rating(p)),
+      el('td', {}, el('div', { class: 'bar', style: 'width:60px' }, el('i', { style: `width:${p.fitness}%` }))),
+      el('td', {}, p.goals), el('td', {}, p.assists), el('td', { class: 'dim' }, starting ? 'XI' : '')));
+  }
+  s.append(el('div', { class: 'panel' }, el('h2', {}, `${t.name} — squad`), tb));
+}
+
+async function screenPlayer(s, id) {
+  const t = W.teams.find(x => x.players.some(p => p.id === id)), p = t.players.find(x => x.id === id);
+  const pane = el('div', { class: 'panel card' });
+  const left = el('div', {});
+  const right = el('div', {});
+  pane.append(left, right); s.append(el('button', { onclick: () => show('squad') }, '← Squad'), pane);
+  left.append(el('div', { class: 'portrait', style: 'display:flex;align-items:center;justify-content:center' }, await portrait(p, t, 5, 'S')));
+  left.append(el('div', { style: 'text-align:center;margin-top:8px' }, el('div', { class: 'grade g-' + grade(overall(p)), style: 'font-size:28px;padding:4px 14px' }, grade(overall(p))),
+    el('div', { class: 'dim' }, `TOTAL ${overall(p)}`)));
+  right.append(el('h2', {}, `#${p.num} ${p.name}`),
+    el('div', { class: 'row' }, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), el('span', { class: 'dim' }, `Age ${p.age} · Potential `), gradeEl(p.potential),
+      el('span', { class: 'dim' }, ` · Position rating ${rating(p)} · ${p.apps} apps, ${p.goals} goals, ${p.assists} assists`)),
+    el('div', { class: 'row', style: 'align-items:flex-start' }, hexagon(p, 260),
+      el('div', {}, el('div', { class: 'dim' }, 'GRADES'), ...[['S', '90–100'], ['A', '80–89'], ['B', '70–79'], ['C', '60–69'], ['D', '50–59'], ['E', '40–49'], ['F', '30–39'], ['G', '0–29']]
+        .map(([g, r]) => el('div', {}, el('span', { class: 'grade g-' + g }, g), ' ', r)))));
+  const moves = unlockedMoves(p);
+  right.append(el('div', { class: 'moves' }, el('div', { class: 'dim', style: 'margin-top:8px' }, `SPECIAL MOVES (${moves.length})`), ...moves.map(m => el('span', { class: 'badge' }, prettyMove(m)))));
+  // animated gallery of the player's best moves
+  const gal = el('div', { class: 'row', style: 'margin-top:8px' });
+  right.append(gal);
+  for (const m of moves.slice(-3)) {
+    const { MOVE_CAT } = await import('./data.js');
+    const a = await atlas(MOVE_CAT[m], m);
+    if (!a) continue;
+    const zoom = a.frame_w > 100 ? 1 : 2;
+    const c = el('canvas', { width: a.frame_w * zoom, height: a.frame_h * zoom, style: 'background:#2f7d34;border-radius:4px' });
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    const cast = { main: { player: p, team: t }, main_keeper: { player: p, team: t } };
+    const opp = W.teams.find(x => x.id !== t.id);
+    for (const id of a.actors) if (!cast[id]) cast[id] = { player: opp.players[(id.charCodeAt(id.length - 1) * 7) % opp.players.length], team: opp };
+    let f = 0;
+    const tick = async () => {
+      if (!c.isConnected) return;
+      const fr = await composeFrame(a, 'SE', f, cast);
+      g.clearRect(0, 0, c.width, c.height); g.drawImage(fr, 0, 0, c.width, c.height);
+      const d = a.durations[f]; f = (f + 1) % a.frames; setTimeout(tick, d * 1.3);
+    };
+    gal.append(el('div', { style: 'text-align:center' }, c, el('div', { class: 'dim' }, prettyMove(m))));
+    tick();
+  }
+}
+
+function screenTactics(s) {
+  const t = me();
+  let sel = null;
+  const draw = () => {
+    s.innerHTML = '';
+    const roles = formationRoles(t.formation), F = FORMATIONS[t.formation];
+    const pitch = el('div', { class: 'formation' });
+    t.lineup.forEach((id, i) => {
+      const p = t.players.find(x => x.id === id);
+      const d = el('div', { class: 'dot' + (sel === i ? ' sel' : ''), style: `left:${F[i][0] * 100}%;top:${(1 - F[i][1]) * 100}%`, onclick: () => { sel = sel === i ? null : i; draw(); } },
+        el('div', { class: 'pos pos-' + ROLE_GROUP[roles[i]] }, roles[i]), el('div', {}, p.name.split(' ').slice(-1)[0]), gradeEl(rating({ ...p, role: roles[i] })));
+      pitch.append(d);
+    });
+    const ctrl = el('div', { class: 'panel' }, el('h2', {}, 'Tactics'),
+      el('div', { class: 'row' }, 'Formation ', (() => { const sl = el('select', { onchange: e => { t.formation = e.target.value; autoLineup(t); save(); draw(); } }, ...Object.keys(FORMATIONS).map(f => el('option', f === t.formation ? { selected: '' } : {}, f))); return sl; })()),
+      el('div', { class: 'row', style: 'margin-top:8px' }, 'Mentality ', (() => el('select', { onchange: e => { t.mentality = e.target.value; save(); } }, ...['defensive', 'balanced', 'attacking'].map(m => el('option', m === t.mentality ? { selected: '' } : {}, m))))()),
+      el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { onclick: () => { autoLineup(t); save(); draw(); } }, 'Auto-pick best XI')),
+      el('p', { class: 'dim' }, sel === null ? 'Tap a position on the pitch, then a player in the list to swap them in.' : `Choose a player for ${roles[sel]}.`));
+    const list = el('table', {}, el('tr', {}, ...['', 'Name', 'Pos', 'OVR', 'Fit'].map(h => el('th', {}, h))));
+    for (const p of t.players.slice().sort((a, b) => overall(b) - overall(a))) {
+      const inXI = t.lineup.indexOf(p.id);
+      list.append(el('tr', { class: 'click' + (inXI >= 0 ? ' me' : ''), onclick: () => {
+        if (sel === null) return;
+        const j = t.lineup.indexOf(p.id);
+        if (j >= 0) [t.lineup[j], t.lineup[sel]] = [t.lineup[sel], t.lineup[j]]; else t.lineup[sel] = p.id;
+        sel = null; save(); draw();
+      } }, el('td', {}, inXI >= 0 ? 'XI' : ''), el('td', {}, p.name), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)),
+        el('td', {}, gradeEl(overall(p)), ' ', overall(p)), el('td', {}, el('div', { class: 'bar', style: 'width:50px' }, el('i', { style: `width:${p.fitness}%` })))));
+    }
+    s.append(el('div', { class: 'grid2' }, el('div', {}, ctrl, el('div', { class: 'panel' }, pitch)), el('div', { class: 'panel' }, el('h2', {}, 'Players'), list)));
+  };
+  draw();
+}
+
+function screenLeague(s) {
+  const tb = el('table', {}, el('tr', {}, ...['#', '', 'Club', 'P', 'W', 'D', 'L', 'GF', 'GA', 'GD', 'Pts'].map(h => el('th', {}, h))));
+  table(W).forEach((r, i) => {
+    const t = team(r.id);
+    tb.append(el('tr', { class: t.id === W.myTeam ? 'me' : '' }, el('td', {}, i + 1), el('td', {}, crest(t, 18)), el('td', {}, t.name),
+      ...[r.P, r.W, r.D, r.L, r.GF, r.GA, r.GF - r.GA].map(v => el('td', {}, v)), el('td', {}, el('b', {}, r.Pts))));
+  });
+  const scorers = W.teams.flatMap(t => t.players.map(p => ({ p, t }))).filter(x => x.p.goals > 0).sort((a, b) => b.p.goals - a.p.goals).slice(0, 10);
+  s.append(el('div', { class: 'grid2' }, el('div', { class: 'panel' }, el('h2', {}, 'League table'), tb),
+    el('div', { class: 'panel' }, el('h2', {}, 'Top scorers'), el('table', {}, ...scorers.map(x => el('tr', { class: 'click', onclick: () => show('player', x.p.id) },
+      el('td', {}, x.p.name), el('td', { class: 'dim' }, x.t.name), el('td', {}, el('b', {}, x.p.goals))))))));
+}
+
+function screenFixtures(s) {
+  const pane = el('div', { class: 'panel' }, el('h2', {}, 'Fixtures & results'));
+  W.fixtures.forEach((rd, w) => {
+    const m = rd.find(([h, a]) => h === W.myTeam || a === W.myTeam);
+    const res = W.results.find(r => r.week === w && r.home === m[0] && r.away === m[1]);
+    pane.append(el('div', { class: 'row', style: 'padding:3px 0;border-bottom:1px solid #2e3a48' }, el('span', { class: 'dim', style: 'width:70px' }, `Week ${w + 1}`),
+      el('span', { style: 'width:220px;text-align:right' }, team(m[0]).name), el('b', { style: 'width:60px;text-align:center' }, res ? `${res.hg} - ${res.ag}` : 'v'),
+      el('span', {}, team(m[1]).name)));
+  });
+  s.append(pane);
+}
+
+function screenTraining(s) {
+  const t = me();
+  W.training = W.training || {};
+  const pane = el('div', { class: 'panel' }, el('h2', {}, 'Training focus'),
+    el('p', { class: 'dim' }, 'Each week players improve toward their potential (young players fastest). A focus triples growth in one stat for the whole squad. Keepers train their own stats.'));
+  const cur = W.training[t.id] || null;
+  const row = el('div', { class: 'row' });
+  for (const k of [null, ...OUTFIELD_STATS]) row.append(el('button', { class: cur === k ? 'primary' : '', onclick: () => { W.training[t.id] = k; save(); show('training'); } }, k ? OUTFIELD_LABELS[k] : 'Balanced'));
+  pane.append(row);
+  s.append(pane);
+}
+
+// ---------------------------------------------------------------- matches
+function playWeek(myResult) {
+  const rd = W.fixtures[W.week];
+  for (const [h, a] of rd) {
+    const isMine = h === W.myTeam || a === W.myTeam;
+    for (const t of [team(h), team(a)]) if (t.id !== W.myTeam) autoLineup(t);
+    const res = isMine && myResult ? myResult : simulate(team(h), team(a), (W.seed * 1000 + W.week * 37 + h * 7 + a) >>> 0, { detail: false });
+    W.results.push({ week: W.week, home: h, away: a, hg: res.hg, ag: res.ag });
+    if (isMine) W.news.push(`Week ${W.week + 1}: ${team(h).name} ${res.hg}-${res.ag} ${team(a).name}`);
+  }
+  weeklyUpdate(W, RNG(W.seed + W.week * 101), W.training || {});
+  W.week++;
+  save();
+}
+
+function newSeason() {
+  W.season++; W.week = 0; W.results = [];
+  for (const t of W.teams) for (const p of t.players) { p.age++; p.goals = 0; p.assists = 0; p.apps = 0; }
+  W.news.push(`Season ${W.season} begins!`);
+  save(); show('hub');
+}
+
+async function screenMatch(s, { watch }) {
+  const nf = nextFixture();
+  if (!nf) return show('hub');
+  for (const t of [nf.home, nf.away]) if (t.id !== W.myTeam) autoLineup(t);
+  const res = simulate(nf.home, nf.away, (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0, { detail: true });
+  if (!watch) { playWeek(res); return showResult(s, nf, res); }
+  const cv = el('canvas', { id: 'matchcanvas' });
+  const feed = el('div', { class: 'feed' });
+  const bar = el('div', { class: 'row', style: 'margin:8px 0' },
+    el('span', { class: 'dim' }, 'Speed'), ...[1, 2, 4].map(k => el('button', { class: 'small', onclick: () => view && (view.speed = k) }, `${k}x`)),
+    el('div', { class: 'spacer' }), el('button', { class: 'small', onclick: () => { view && view.stop(); playWeek(res); showResult(s, nf, res); } }, 'Skip to result'));
+  const load = el('div', { class: 'dim' }, 'Dressing the players… 0%');
+  s.append(cv, bar, load, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
+  view = new MatchView(cv, nf.home, nf.away, res, {
+    onEvent: e => {
+      if (!e.text) return;
+      feed.prepend(el('div', { class: e.type === 'goal' ? 'goal' : e.move ? 'skill' : '' }, `${e.min}' `, e.text));
+    },
+    onDone: () => { playWeek(res); setTimeout(() => showResult(s, nf, res), 1200); },
+  });
+  await view.preload(f => { load.textContent = `Dressing the players… ${Math.round(f * 100)}%`; });
+  load.remove();
+  view.start();
+}
+
+function showResult(s, nf, res) {
+  if (view) { view.stop(); view = null; }
+  s.innerHTML = '';
+  nav('hub');
+  const goals = res.events.filter(e => e.type === 'goal');
+  const name = id => nf.home.players.concat(nf.away.players).find(p => p.id === id)?.name || '';
+  s.append(el('div', { class: 'panel' }, el('h2', {}, 'Full time'),
+    el('div', { class: 'row', style: 'justify-content:center;gap:24px' }, el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)),
+      el('div', { class: 'score' }, `${res.hg} - ${res.ag}`), el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
+    el('div', { style: 'text-align:center;margin-top:8px' }, ...goals.map(g => el('div', {}, `⚽ ${g.min}' ${name(g.player)} (${(g.team ? nf.away : nf.home).short})`))),
+    el('table', { style: 'max-width:420px;margin:10px auto' }, ...[['Possession', res.stats.possession.map(v => v + '%')], ['Shots', res.stats.shots], ['On target', res.stats.onTarget]]
+      .map(([k, v]) => el('tr', {}, el('td', { style: 'text-align:right' }, v[0]), el('td', { class: 'dim', style: 'text-align:center' }, k), el('td', {}, v[1])))),
+    el('div', { class: 'row', style: 'justify-content:center' }, el('button', { class: 'primary', onclick: () => show('hub') }, 'Continue'))));
+}
+
+// ---------------------------------------------------------------- boot
+async function boot(fresh = false) {
+  $('#loading').style.display = 'flex';
+  try { await initSprites(); } catch (e) { $('#loading').textContent = 'Could not load sprites: ' + e; return; }
+  const raw = !fresh && localStorage.getItem(SAVE);
+  W = raw ? JSON.parse(raw) : newWorld((Math.random() * 1e9) >>> 0);
+  $('#loading').style.display = 'none';
+  show(W.myTeam == null ? 'start' : 'hub');
+}
+boot();

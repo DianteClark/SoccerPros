@@ -1,0 +1,236 @@
+// Game data: seeded RNG, names, clubs, players, stats, grades, move unlocks.
+
+export function RNG(seed) {
+  let s = seed >>> 0 || 1;
+  const r = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  r.int = (a, b) => a + Math.floor(r() * (b - a + 1));
+  r.pick = arr => arr[Math.floor(r() * arr.length)];
+  r.norm = (m, sd) => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return m + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  r.chance = p => r() < p;
+  return r;
+}
+
+export const OUTFIELD_STATS = ['speed', 'offense', 'defense', 'pass', 'shoot', 'dribble'];
+export const OUTFIELD_LABELS = { speed: 'Speed', offense: 'Offense', defense: 'Defense', pass: 'Pass', shoot: 'Shooting', dribble: 'Dribbling' };
+export const GK_STATS = ['save', 'block', 'catch', 'position', 'reaction', 'coaching'];
+export const GK_LABELS = { save: 'Save', block: 'Blocking', catch: 'Catching', position: 'Positioning', reaction: 'Reaction', coaching: 'Coaching' };
+
+export const GRADES = [['S', 90], ['A', 80], ['B', 70], ['C', 60], ['D', 50], ['E', 40], ['F', 30], ['G', 0]];
+export const grade = v => GRADES.find(([, min]) => v >= min)[0];
+
+// position weights for the position rating (stats still show raw on the hexagon)
+export const ROLE_WEIGHTS = {
+  CB: { speed: 1.0, offense: 0.3, defense: 2.4, pass: 0.8, shoot: 0.2, dribble: 0.4 },
+  FB: { speed: 1.6, offense: 0.7, defense: 1.6, pass: 1.0, shoot: 0.3, dribble: 0.8 },
+  DM: { speed: 0.8, offense: 0.5, defense: 1.8, pass: 1.5, shoot: 0.4, dribble: 0.7 },
+  CM: { speed: 0.8, offense: 1.0, defense: 1.0, pass: 1.8, shoot: 0.7, dribble: 1.0 },
+  AM: { speed: 0.9, offense: 1.6, defense: 0.3, pass: 1.6, shoot: 1.0, dribble: 1.5 },
+  W: { speed: 1.8, offense: 1.3, defense: 0.4, pass: 0.9, shoot: 0.9, dribble: 1.6 },
+  ST: { speed: 1.1, offense: 1.9, defense: 0.2, pass: 0.6, shoot: 2.2, dribble: 1.0 },
+  GK: { save: 1.6, block: 1.2, catch: 1.0, position: 1.3, reaction: 1.4, coaching: 0.6 },
+};
+export const ROLE_GROUP = { GK: 'GK', CB: 'DF', FB: 'DF', DM: 'MF', CM: 'MF', AM: 'MF', W: 'FW', ST: 'FW' };
+
+export function overall(p) {
+  const keys = p.role === 'GK' ? GK_STATS : OUTFIELD_STATS;
+  return Math.round(keys.reduce((a, k) => a + p.stats[k], 0) / keys.length);
+}
+export function rating(p) {
+  const w = ROLE_WEIGHTS[p.role];
+  let s = 0, t = 0;
+  for (const k in w) { s += p.stats[k] * w[k]; t += w[k]; }
+  return Math.round(s / t);
+}
+
+// ---------------------------------------------------------------- moves unlocked by stats
+export const MOVE_UNLOCKS = [
+  // [move, category, stat, min]
+  ['power_shot', 'shots', 'shoot', 70], ['finesse_curl', 'shots', 'shoot', 78], ['chip_shot', 'shots', 'shoot', 75],
+  ['toe_poke', 'shots', 'shoot', 60], ['half_volley', 'shots', 'shoot', 74], ['trivela', 'shots', 'shoot', 84],
+  ['knuckle_drive', 'shots', 'shoot', 86], ['curl_bullet', 'shots', 'shoot', 88], ['drive_shot', 'shots', 'shoot', 90],
+  ['thunder_strike', 'shots', 'shoot', 92], ['rabona', 'shots', 'shoot', 88], ['bicycle_kick', 'shots', 'shoot', 91],
+  ['scorpion_kick', 'shots', 'shoot', 95], ['meteor_volley', 'shots', 'shoot', 93], ['scissor_volley', 'shots', 'shoot', 85],
+  ['header_power', 'shots', 'offense', 75], ['diving_header', 'shots', 'offense', 82], ['panenka', 'shots', 'shoot', 87],
+  ['fake_shot', 'shots', 'dribble', 78], ['fake_volley', 'shots', 'dribble', 92], ['corkscrew_volley', 'shots', 'shoot', 94],
+  ['step_over', 'dribbles', 'dribble', 70], ['scissors', 'dribbles', 'dribble', 72], ['body_feint', 'dribbles', 'dribble', 68],
+  ['la_croqueta', 'dribbles', 'dribble', 78], ['cruyff_turn', 'dribbles', 'dribble', 75], ['drag_back_turn', 'dribbles', 'dribble', 72],
+  ['ball_roll_sole', 'dribbles', 'dribble', 74], ['heel_chop', 'dribbles', 'dribble', 80], ['elastico', 'dribbles', 'dribble', 85],
+  ['roulette', 'dribbles', 'dribble', 84], ['stepover_quick_touch', 'dribbles', 'dribble', 76], ['hook_and_go', 'dribbles', 'dribble', 77],
+  ['pullback_hop', 'dribbles', 'dribble', 79], ['chop_past_lunge', 'dribbles', 'dribble', 81], ['drag_cut', 'dribbles', 'dribble', 80],
+  ['block_turn', 'dribbles', 'dribble', 73], ['burst_cut', 'dribbles', 'speed', 88], ['nutmeg', 'dribbles', 'dribble', 86],
+  ['rainbow_flick', 'dribbles', 'dribble', 90], ['sombrero_flick', 'dribbles', 'dribble', 89], ['samba_spin', 'dribbles', 'dribble', 92],
+  ['double_weave', 'dribbles', 'dribble', 91], ['around_the_world', 'dribbles', 'dribble', 94],
+  ['short_pass', 'passes', 'pass', 0], ['driven_pass', 'passes', 'pass', 65], ['through_ball', 'passes', 'pass', 75],
+  ['long_ball', 'passes', 'pass', 72], ['whipped_cross', 'passes', 'pass', 74], ['outside_foot_pass', 'passes', 'pass', 82],
+  ['switch_of_play', 'passes', 'pass', 80], ['one_two', 'passes', 'pass', 70], ['backheel_pass', 'passes', 'pass', 84],
+  ['lob_through', 'passes', 'pass', 83], ['no_look_heel_pass', 'passes', 'pass', 88], ['laser_through_pass', 'passes', 'pass', 92],
+  ['standing_tackle', 'defense', 'defense', 60], ['sliding_block', 'defense', 'defense', 72], ['interception', 'defense', 'defense', 70],
+  ['block_cross', 'defense', 'defense', 74], ['jockey_backpedal', 'defense', 'defense', 0], ['shoulder_charge', 'defense', 'defense', 78],
+  ['shoulder_shield_steal', 'defense', 'defense', 80], ['clearing_header', 'defense', 'defense', 72], ['diving_header_clear', 'defense', 'defense', 82],
+  ['flying_block', 'defense', 'defense', 86], ['spin_steal', 'defense', 'defense', 88], ['shadow_intercept', 'defense', 'defense', 91],
+  ['shockwave_block', 'defense', 'defense', 93],
+  ['keeper_catch_hold', 'set_pieces', 'catch', 0], ['keeper_high_catch', 'keeper', 'catch', 65], ['keeper_low_dive', 'keeper', 'save', 65],
+  ['keeper_punch', 'keeper', 'block', 60], ['keeper_fingertip', 'keeper', 'save', 75], ['keeper_tip_post', 'keeper', 'reaction', 80],
+  ['keeper_smother', 'keeper', 'block', 74], ['keeper_star_block', 'keeper', 'block', 82], ['keeper_penalty_save', 'keeper', 'reaction', 84],
+  ['keeper_sweeper_clear', 'keeper', 'position', 80], ['keeper_double_save', 'keeper', 'reaction', 88], ['keeper_aura_wall', 'keeper', 'save', 92],
+  ['keeper_throw', 'set_pieces', 'coaching', 0], ['keeper_punt', 'set_pieces', 'coaching', 0], ['keeper_drop_kick', 'keeper', 'coaching', 70],
+];
+export const MOVE_CAT = Object.fromEntries(MOVE_UNLOCKS.map(([m, c]) => [m, c]));
+export function unlockedMoves(p, cat = null) {
+  return MOVE_UNLOCKS.filter(([m, c, s, min]) => (cat === null || c === cat) && p.stats[s] !== undefined && p.stats[s] >= min).map(r => r[0]);
+}
+export const prettyMove = m => m.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+// ---------------------------------------------------------------- names
+const FIRST = ['Kai', 'Leo', 'Mateo', 'Noah', 'Hugo', 'Luca', 'Ren', 'Haruto', 'Yuto', 'Sora', 'Diego', 'Rafael', 'Tiago', 'Joao', 'Marco',
+  'Enzo', 'Theo', 'Elias', 'Jonas', 'Felix', 'Omar', 'Yusuf', 'Karim', 'Amadou', 'Kofi', 'Kwame', 'Tunde', 'Sadio', 'Idris', 'Malik',
+  'Andre', 'Bruno', 'Caio', 'Davi', 'Emil', 'Finn', 'Gabe', 'Ivan', 'Jae', 'Min', 'Seo', 'Hyun', 'Lars', 'Nils', 'Oskar', 'Pavel',
+  'Quinn', 'Rui', 'Santi', 'Tomas', 'Ugo', 'Vito', 'Wim', 'Xavi', 'Yann', 'Zane', 'Ayo', 'Bilal', 'Cyrus', 'Dario', 'Eiji', 'Femi',
+  'Gio', 'Hamza', 'Ilya', 'Jude', 'Kenji', 'Lamine', 'Musa', 'Nico', 'Otto', 'Pedri', 'Raul', 'Saka', 'Tiwa', 'Umar', 'Vini', 'Wes'];
+const LAST = ['Silva', 'Santos', 'Costa', 'Moreau', 'Dubois', 'Rossi', 'Bianchi', 'Muller', 'Schmidt', 'Nakamura', 'Tanaka', 'Sato',
+  'Kim', 'Park', 'Lee', 'Okafor', 'Mensah', 'Diallo', 'Traore', 'Kone', 'Garcia', 'Lopez', 'Fernandes', 'Novak', 'Kowalski', 'Hansen',
+  'Larsen', 'Berg', 'Ivanov', 'Petrov', 'Yilmaz', 'Demir', 'Haddad', 'Mansour', 'Reyes', 'Cruz', 'Vargas', 'Ortega', 'Mendes', 'Rocha',
+  'Isagi', 'Kurogane', 'Shidou', 'Hayate', 'Kaneda', 'Mbeki', 'Adeyemi', 'Owusu', 'Nkosi', 'Abara', 'Lindqvist', 'Virtanen', 'Moller',
+  'Byrne', 'Walsh', 'Hughes', 'Carter', 'Brooks', 'Price', 'Doyle', 'Varga', 'Horvat', 'Kovac', 'Marin', 'Popescu', 'Stoica', 'Rahman',
+  'Akhtar', 'Haider', 'Quispe', 'Mamani', 'Ramos', 'Pereira', 'Amaral', 'Leclerc', 'Girard', 'Fontaine', 'Ricci', 'Conti', 'Gallo'];
+const CITY = ['Harbor', 'Ironvale', 'Northgate', 'Redcliff', 'Stonebridge', 'Westmere', 'Eastport', 'Kingsfield', 'Riverton', 'Ashford',
+  'Blackwater', 'Coldridge', 'Duskhaven', 'Elmswood', 'Frostfield', 'Goldcrest', 'Highmoor', 'Lakeside', 'Marshfield', 'Oakhurst',
+  'Pinecrest', 'Queensbury', 'Ravenhill', 'Silverton', 'Thornbury', 'Umberlee', 'Valecross', 'Windmere', 'Yarrowby', 'Zenith Bay'];
+const SUFFIX = ['FC', 'United', 'City', 'Athletic', 'Rovers', 'Wanderers', 'Albion', 'Town', 'SC', 'Rangers', 'Dynamo', 'Sporting', 'Olympic', 'Star'];
+export const KIT_COLOURS = [[220, 30, 40], [30, 90, 200], [250, 250, 250], [20, 20, 24], [250, 200, 20], [20, 140, 60], [120, 30, 140],
+  [250, 120, 20], [110, 190, 240], [130, 20, 40], [0, 80, 70], [240, 120, 170], [90, 90, 100], [200, 170, 110], [0, 170, 170], [60, 40, 120]];
+export const PATTERNS = ['plain', 'stripes', 'hoops', 'halves', 'sash', 'pinstripes', 'center_stripe', 'chevron', 'quarters', 'shoulders'];
+export const SKIN = [[255, 214, 170], [241, 194, 150], [224, 172, 128], [198, 140, 96], [171, 112, 72], [141, 85, 50], [112, 64, 38], [86, 48, 28]];
+export const HAIR_COL = [[20, 16, 18], [58, 36, 22], [96, 60, 34], [140, 96, 56], [214, 176, 98], [240, 226, 170], [176, 64, 26], [122, 40, 30],
+  [200, 200, 200], [60, 90, 200], [220, 80, 160], [40, 160, 90]];
+export const BOOTS = [[20, 20, 20], [250, 250, 250], [240, 60, 40], [40, 200, 240], [250, 210, 40], [60, 230, 120], [250, 120, 200], [255, 140, 0]];
+
+const FORMATION_ROLES = {
+  '4-4-2': ['GK', 'FB', 'CB', 'CB', 'FB', 'W', 'CM', 'CM', 'W', 'ST', 'ST'],
+  '4-3-3': ['GK', 'FB', 'CB', 'CB', 'FB', 'CM', 'DM', 'CM', 'W', 'ST', 'W'],
+  '4-2-3-1': ['GK', 'FB', 'CB', 'CB', 'FB', 'DM', 'DM', 'W', 'AM', 'W', 'ST'],
+  '3-5-2': ['GK', 'CB', 'CB', 'CB', 'W', 'CM', 'DM', 'CM', 'W', 'ST', 'ST'],
+  '5-3-2': ['GK', 'FB', 'CB', 'CB', 'CB', 'FB', 'CM', 'DM', 'CM', 'ST', 'ST'],
+};
+// slot positions: x = across (0 left .. 1 right), y = depth (0 own goal .. 1 opponent goal)
+export const FORMATIONS = {
+  '4-4-2': [[.5, .04], [.12, .25], [.37, .2], [.63, .2], [.88, .25], [.12, .55], [.38, .5], [.62, .5], [.88, .55], [.38, .8], [.62, .8]],
+  '4-3-3': [[.5, .04], [.12, .25], [.37, .2], [.63, .2], [.88, .25], [.3, .5], [.5, .4], [.7, .5], [.15, .78], [.5, .84], [.85, .78]],
+  '4-2-3-1': [[.5, .04], [.12, .25], [.37, .2], [.63, .2], [.88, .25], [.38, .42], [.62, .42], [.15, .66], [.5, .64], [.85, .66], [.5, .86]],
+  '3-5-2': [[.5, .04], [.25, .2], [.5, .18], [.75, .2], [.08, .52], [.3, .5], [.5, .4], [.7, .5], [.92, .52], [.38, .8], [.62, .8]],
+  '5-3-2': [[.5, .04], [.08, .3], [.28, .2], [.5, .18], [.72, .2], [.92, .3], [.3, .5], [.5, .42], [.7, .5], [.38, .8], [.62, .8]],
+};
+export const formationRoles = f => FORMATION_ROLES[f];
+
+const ROLE_PROFILE = {
+  GK: {},
+  CB: { speed: -6, offense: -18, defense: 12, pass: -4, shoot: -20, dribble: -12 },
+  FB: { speed: 8, offense: -6, defense: 6, pass: 0, shoot: -14, dribble: -2 },
+  DM: { speed: -4, offense: -8, defense: 8, pass: 6, shoot: -10, dribble: -4 },
+  CM: { speed: -2, offense: 0, defense: 0, pass: 8, shoot: -4, dribble: 2 },
+  AM: { speed: 0, offense: 8, defense: -14, pass: 8, shoot: 2, dribble: 8 },
+  W: { speed: 12, offense: 4, defense: -14, pass: 0, shoot: 0, dribble: 10 },
+  ST: { speed: 2, offense: 12, defense: -20, pass: -6, shoot: 12, dribble: 2 },
+};
+
+function clamp(v, a = 20, b = 99) { return Math.max(a, Math.min(b, Math.round(v))); }
+
+let PID = 1;
+export function makePlayer(r, role, level, kit, num) {
+  const stats = {};
+  const star = r.chance(0.08) ? r.int(6, 14) : 0;
+  if (role === 'GK') {
+    for (const k of GK_STATS) stats[k] = clamp(r.norm(level + star, 7));
+  } else {
+    const prof = ROLE_PROFILE[role];
+    for (const k of OUTFIELD_STATS) stats[k] = clamp(r.norm(level + prof[k] + star * (prof[k] >= 0 ? 1 : 0.3), 7));
+  }
+  const age = r.int(17, 34);
+  const p = {
+    id: PID++, name: `${r.pick(FIRST)} ${r.pick(LAST)}`, role, age, num, stats,
+    potential: clamp(level + star + (age < 23 ? r.int(4, 16) : r.int(-2, 4)), 40, 99),
+    form: 0, fitness: 100, goals: 0, assists: 0, apps: 0,
+    look: {
+      skin: r.int(0, SKIN.length - 1), hair: r.int(0, 40), hairCol: r.int(0, HAIR_COL.length - 1),
+      longSleeve: r.chance(0.25), longSock: r.chance(0.75), boot: r.int(0, BOOTS.length - 1),
+      headband: r.chance(0.12) ? r.int(0, KIT_COLOURS.length - 1) : -1, armband: false,
+    },
+  };
+  return p;
+}
+
+export function makeTeam(r, idx, level) {
+  const c1 = r.int(0, KIT_COLOURS.length - 1);
+  let c2 = r.int(0, KIT_COLOURS.length - 1); if (c2 === c1) c2 = (c1 + 2) % KIT_COLOURS.length;
+  const name = `${CITY[idx % CITY.length]} ${r.pick(SUFFIX)}`;
+  const kit = { jersey: c1, trim: c2, pattern: r.pick(PATTERNS), shorts: r.pick([c1, c2, 2, 3]), sock: r.pick([c1, c2, 2]) };
+  const formation = r.pick(Object.keys(FORMATIONS));
+  const roles = ['GK', 'GK', 'CB', 'CB', 'CB', 'CB', 'FB', 'FB', 'FB', 'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM', 'W', 'W', 'W', 'ST', 'ST', 'ST'];
+  const used = new Set();
+  const players = roles.map((ro) => {
+    let n; do { n = r.int(1, 40); } while (used.has(n)); used.add(n);
+    return makePlayer(r, ro, level, kit, n);
+  });
+  const t = { id: idx, name, short: name.split(' ')[0].slice(0, 3).toUpperCase(), kit, formation, mentality: 'balanced',
+    players, lineup: [], crest: { shape: r.int(0, 4), c1, c2, initial: name[0] }, budget: r.int(5, 60) * 1e5 };
+  autoLineup(t);
+  t.players.find(p => t.lineup[5] === p.id || true).look.armband = false;
+  const cap = t.players.find(p => p.id === t.lineup[3]); if (cap) cap.look.armband = true;
+  return t;
+}
+
+export function autoLineup(t) {
+  const roles = formationRoles(t.formation);
+  const taken = new Set();
+  t.lineup = roles.map(role => {
+    const pool = t.players.filter(p => !taken.has(p.id));
+    let best = null, bs = -1;
+    for (const p of pool) {
+      const fit = (p.role === role ? 6 : ROLE_GROUP[p.role] === ROLE_GROUP[role] ? 0 : -25) + (role === 'GK' ? (p.role === 'GK' ? 0 : -99) : (p.role === 'GK' ? -99 : 0));
+      const s = rating({ ...p, role }) + fit + (p.fitness - 100) * 0.2;
+      if (s > bs) { bs = s; best = p; }
+    }
+    taken.add(best.id);
+    return best.id;
+  });
+}
+
+export function teamStrength(t) {
+  const ps = t.lineup.map(id => t.players.find(p => p.id === id));
+  return Math.round(ps.reduce((a, p, i) => a + rating({ ...p, role: formationRoles(t.formation)[i] }), 0) / ps.length);
+}
+
+export function newWorld(seed) {
+  const r = RNG(seed);
+  PID = 1;
+  const teams = [];
+  for (let i = 0; i < 16; i++) teams.push(makeTeam(r, i, r.int(52, 74)));
+  const fixtures = roundRobin(teams.map(t => t.id), r);
+  return { seed, season: 1, week: 0, teams, fixtures, results: [], myTeam: null, news: [] };
+}
+
+function roundRobin(ids, r) {
+  const n = ids.length, half = n / 2, arr = ids.slice();
+  const rounds = [];
+  for (let k = 0; k < n - 1; k++) {
+    const round = [];
+    for (let i = 0; i < half; i++) {
+      const a = arr[i], b = arr[n - 1 - i];
+      round.push(k % 2 ? [a, b] : [b, a]);
+    }
+    rounds.push(round);
+    arr.splice(1, 0, arr.pop());
+  }
+  const second = rounds.map(rd => rd.map(([a, b]) => [b, a]));
+  return rounds.concat(second);
+}
+
+export function table(world) {
+  const rows = Object.fromEntries(world.teams.map(t => [t.id, { id: t.id, P: 0, W: 0, D: 0, L: 0, GF: 0, GA: 0, Pts: 0 }]));
+  for (const m of world.results) {
+    const a = rows[m.home], b = rows[m.away];
+    a.P++; b.P++; a.GF += m.hg; a.GA += m.ag; b.GF += m.ag; b.GA += m.hg;
+    if (m.hg > m.ag) { a.W++; b.L++; a.Pts += 3; } else if (m.hg < m.ag) { b.W++; a.L++; b.Pts += 3; } else { a.D++; b.D++; a.Pts++; b.Pts++; }
+  }
+  return Object.values(rows).sort((x, y) => y.Pts - x.Pts || (y.GF - y.GA) - (x.GF - x.GA) || y.GF - x.GF);
+}
