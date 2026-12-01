@@ -4,7 +4,7 @@ MOVES[name] = (fn, frame_w, frame_h, category)  (v1 units; export doubles)
 Actor id is 'main_keeper'. Dives move the keeper sideways (to his left/right) inside the frame;
 atlas origin marks the start spot.
 """
-from base_anims import READY
+from base_anims import READY, R1, R2, R3, R4, mirror, I0
 
 KP = 'P*'
 MOVES = {}
@@ -63,3 +63,61 @@ def keeper_jump_catch(d):
 STAND_K = dict(torso=4, fl=172, fk=186, bl=188, bk=174, fa=60, fe=110, ba=60, be=110, aspread=14, lspread=8)
 MOVES['keeper_ready'] = (keeper_ready, 32, 40, 'base')
 MOVES['keeper_jump_catch'] = (keeper_jump_catch, 32, 56, 'base')
+
+
+def _cycle(frames, ms, role=None):
+    def fn(d):
+        out = []
+        for p in frames + [mirror(f) for f in frames]:
+            out.append((dict(body=[(p, 0, 0, 0) + ((role,) if role else ())]), ms))
+        return out
+    return fn
+
+
+def _blend(a, b, t):
+    out = dict(a)
+    for k, v in b.items():
+        if isinstance(v, (int, float)) and k in a:
+            out[k] = a[k] + (v - a[k]) * t
+    return out
+
+
+_STAND = dict(torso=3, head=0, fa=176, fe=166, ba=184, be=194, fl=178, fk=184, bl=182, bk=180, aspread=12, lspread=5, air=0.0)
+JOG = [_blend(_STAND, p, 0.62) for p in (R1, R2, R3, R4)]
+for p in JOG:
+    p['torso'] = 7
+WALK = [_blend(_STAND, p, 0.38) for p in (R1, R2, R3, R4)]
+for p in WALK:
+    p['torso'] = 3; p['air'] = 0.0
+MOVES['jog'] = (_cycle(JOG, 90), 20, 30, 'base')
+MOVES['walk'] = (_cycle(WALK, 130), 20, 30, 'base')
+
+
+def pass_short(d):
+    plant = dict(torso=8, fl=160, fk=180, bl=196, bk=214, fa=200, fe=180, ba=160, be=140, aspread=30)
+    back = dict(torso=4, bl=178, bk=182, fl=205, fk=240, ffoot=160, fa=150, fe=120, ba=200, be=190, aspread=34, lspread=10)
+    hit = dict(torso=2, bl=178, bk=182, fl=145, fk=150, ffoot=170, fa=160, fe=130, ba=195, be=185, aspread=34, lspread=14)
+    fol = dict(torso=4, bl=178, bk=182, fl=125, fk=130, ffoot=175, fa=170, fe=150, ba=190, be=180, aspread=28, lspread=14)
+    rec = dict(_STAND, torso=6)
+    return [(dict(body=[(p, 0, 0, 0)]), ms) for p, ms in ((plant, 80), (back, 90), (hit, 70), (fol, 110), (rec, 140))]
+
+
+def header(d):
+    crouch = dict(torso=18, fl=145, fk=215, bl=150, bk=215, fa=200, fe=220, ba=200, be=220, aspread=30)
+    rise = dict(torso=-12, head=-16, fl=176, fk=200, bl=184, bk=206, fa=120, fe=90, ba=120, be=90, aspread=40, air=2.6)
+    hit = dict(torso=22, head=18, fl=170, fk=210, bl=190, bk=220, fa=200, fe=210, ba=200, be=210, aspread=46, air=2.4)
+    fall = dict(torso=10, fl=165, fk=200, bl=185, bk=210, fa=170, fe=160, ba=170, be=160, aspread=30, air=0.8)
+    land = dict(crouch, torso=14)
+    return [(dict(body=[(p, 0, 0, 0)]), ms) for p, ms in ((crouch, 90), (rise, 100), (hit, 90), (fall, 90), (land, 120), (dict(_STAND), 140))]
+
+
+def trap(d):
+    reach = dict(torso=2, bl=178, bk=182, fl=140, fk=150, ffoot=120, fa=150, fe=130, ba=200, be=190, aspread=40, lspread=8)
+    cush = dict(torso=6, bl=176, bk=186, fl=160, fk=175, ffoot=110, fa=160, fe=140, ba=195, be=185, aspread=36, lspread=8)
+    set_ = dict(_STAND, torso=8, fl=166, fk=190, bl=190, bk=196)
+    return [(dict(body=[(p, 0, 0, 0)]), ms) for p, ms in ((reach, 100), (cush, 110), (set_, 160))]
+
+
+MOVES['pass'] = (pass_short, 24, 32, 'base')
+MOVES['header'] = (header, 24, 44, 'base')
+MOVES['trap'] = (trap, 24, 32, 'base')
