@@ -63,6 +63,8 @@ def crowd_frames(side='home', nframes=4, mood='idle', seed=3):
         for r in range(ROWS):
             y0 = H - 4 - (r + 1) * ROW_H + 2
             for x in range(TW):
+                for yy in range(max(0, y0 - 2), y0 + 6):
+                    put(x, yy, ('rgb', (70, 72, 88) if yy < y0 + 4 else (88, 90, 106)))     # riser wall behind the seats
                 for yy in range(y0 + 6, y0 + ROW_H):
                     put(x, yy, ('rgb', CONCRETE[1 if yy == y0 + 6 else 2]))
                 put(x, y0 + ROW_H, ('rgb', CONCRETE[3]))
@@ -429,6 +431,13 @@ def main():
             Image.fromarray(sheet(fr), 'RGBA').save(os.path.join(OUT, fn))
             meta['files'][fn] = dict(kind='crowd', frames=n, frame_w=TW, frame_h=fr[0].shape[0], tileable_x=True, ms=180 if mood == 'idle' else 120,
                                      bases=[side, side + '2', 'seat'])
+            nf = nightify(fr, seed=7 if mood == 'idle' else 11)
+            fn2 = f'crowd_{side}_{mood}_night.png'
+            Image.fromarray(sheet(nf), 'RGBA').save(os.path.join(OUT, fn2))
+            meta['files'][fn2] = dict(kind='crowd_night', frames=n, frame_w=TW, frame_h=fr[0].shape[0], tileable_x=True,
+                                      ms=180 if mood == 'idle' else 120, bases=[side, side + '2', 'seat'],
+                                      note='night version: slot pixels use darker tones, phone lights + camera flashes are final colours; '
+                                           'draw it without your night overlay (it is already dark)')
     boards = []
     for i, wd in enumerate(WORDS):
         boards.append(ad_board(wd, 'stripe' if i % 3 == 0 else 'plain'))
@@ -463,6 +472,8 @@ def main():
     cr = recolour(crowd_frames('home', 4, 'cheer')[0], pal)
     for k in range(3):
         can.alpha_composite(Image.fromarray(cr, 'RGBA'), (k * TW, 0))
+    crn = recolour(nightify(crowd_frames('home', 4, 'cheer'), 11)[1], pal)
+    can.alpha_composite(Image.fromarray(crn, 'RGBA'), (2 * TW, 0))
     y = cr.shape[0] + 6
     for k in range(4):
         pal2 = dict(pal, board=[(20, 24, 40), (240, 240, 236), (200, 30, 40), (20, 110, 60)][k], board2=[(250, 200, 20), (20, 24, 40), (250, 250, 250), (250, 250, 250)][k])
@@ -485,6 +496,42 @@ def main():
     can = can2
     can.resize((can.width * 3, can.height * 3), Image.NEAREST).save(os.path.join(OUT, 'preview.png'))
     print('stadium done')
+
+
+
+def nightify(frames, seed=5):
+    """darken a crowd strip for night matches + phone lights and camera flashes (final colours)."""
+    inv = {v: k for k, v in SLOT.items()}
+    down = {'hi': 'shade', 'mid': 'shade', 'shade': 'deep', 'deep': 'deep'}
+    out = []
+    rng = random.Random(seed)
+    H, W = frames[0].shape[:2]
+    spots = [(rng.randrange(W), rng.randrange(4, H - 8)) for _ in range(W * H // 260)]
+    for f, img in enumerate(frames):
+        im = img.copy()
+        for y, x in zip(*np.nonzero(im[..., 3])):
+            key = tuple(int(v) for v in im[y, x, :3])
+            if key in inv:
+                b, t = inv[key]
+                im[y, x, :3] = SLOT[(b, down[t])]
+            else:
+                r, g, b_ = im[y, x, :3]
+                im[y, x, :3] = (int(r * 0.38), int(g * 0.4), int(b_ * 0.55 + 10))
+        fr = random.Random(seed * 31 + f)
+        for (x, y) in spots:                       # phone screens: steady-ish, some blink
+            if fr.random() < 0.75:
+                im[y, x, :3] = (236, 246, 255) if fr.random() < 0.6 else (255, 236, 170)
+                if y + 1 < H:
+                    im[y + 1, x, :3] = (120, 140, 170)
+        for _ in range(3):                         # camera flashes
+            x, y = fr.randrange(2, W - 2), fr.randrange(3, H - 8)
+            for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                im[y + dy, (x + dx) % W, :3] = (255, 255, 255)
+            for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2)):
+                if 0 <= y + dy < H:
+                    im[y + dy, (x + dx) % W, :3] = (200, 220, 255)
+        out.append(im)
+    return out
 
 
 if __name__ == '__main__':

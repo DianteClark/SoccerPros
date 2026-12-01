@@ -1,0 +1,64 @@
+{
+ "file": "goal_card.png",
+ "frame_w": 220,
+ "frame_h": 72,
+ "frames": 8,
+ "durations": [
+  50,
+  50,
+  60,
+  60,
+  120,
+  70,
+  70,
+  300
+ ],
+ "loop_from": 4,
+ "slots": {
+  "team": {
+   "hi": [
+    255,
+    80,
+    160
+   ],
+   "mid": [
+    230,
+    40,
+    130
+   ],
+   "shade": [
+    190,
+    20,
+    100
+   ],
+   "deep": [
+    140,
+    10,
+    70
+   ]
+  },
+  "team2": {
+   "hi": [
+    80,
+    255,
+    160
+   ],
+   "mid": [
+    40,
+    230,
+    130
+   ],
+   "shade": [
+    20,
+    190,
+    100
+   ],
+   "deep": [
+    10,
+    140,
+    70
+   ]
+  }
+ },
+ "note": "Recolour: pixels with a team/team2 slot rgb -> tone(team main / team 2nd colour) using the sprite tone ramp. Outline, shine and sparkles are final colours. Frames 0-4 pop in, 5-7 shine; hold the last frame or loop 4-7."
+}

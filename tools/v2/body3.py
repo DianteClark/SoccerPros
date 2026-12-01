@@ -340,7 +340,7 @@ def render(P, cam, hd_cam, rot, W, H, ox, oy, Layer):
     for y, x in zip(ys, xs):
         X, Y = hx - 20 + x, hy - 20 + y
         if 0 <= X < W and 0 <= Y < H:
-            d = hts[y, x] + hc[2]
+            d = hts[y, x] + hc[2] + (50.0 if P.get('torso', 0) <= -60 else 0.0)   # lying on the back: keep the face visible
             if d > t[Y, X]:
                 t[Y, X] = d; c[Y, X] = hcs[y, x]; grp[Y, X] = G_HEAD; isuv[Y, X] = False
     finish(c, t, grp)

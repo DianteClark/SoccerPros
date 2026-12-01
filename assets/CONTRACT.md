@@ -91,3 +91,10 @@ with new fixed colours (listed in `slots.json.fx`).
 * `assets/sprites/ball/` - ball_{8,10,13}.png (8 roll frames) + shadow_N.png, see ball.json.
 * `assets/pitch/goal_<side>_team.png` - team-colour net variant (net_slot in pitch.json); goals lean outward (goal_lean).
 * `assets/stadium/` also: floodlight.png (day/night), light_glow.png, track_h/v/corner.png (slot `track`).
+
+## v3.2 additions
+* `assets/ui/goal_card.png` + goal_card.json - 'GOAL!' title card, 8 frames 220x72 (pop-in + shine, loop_from 4).
+  Pixels with `team` slot colours -> tone(team main colour); `team2` -> tone(team 2nd colour); rest final.
+* `assets/stadium/crowd_<side>_<mood>_night.png` - night crowd strips (same layout/slots as the day strips; phone lights + flashes).
+  Crowd strips now have solid riser walls between tiers (no transparent gaps).
+* Lying on the back: the head is now drawn above the body so the face stays visible.

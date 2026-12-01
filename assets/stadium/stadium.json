@@ -304,6 +304,20 @@
     "seat"
    ]
   },
+  "crowd_home_idle_night.png": {
+   "kind": "crowd_night",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 180,
+   "bases": [
+    "home",
+    "home2",
+    "seat"
+   ],
+   "note": "night version: slot pixels use darker tones, phone lights + camera flashes are final colours; draw it without your night overlay (it is already dark)"
+  },
   "crowd_home_cheer.png": {
    "kind": "crowd",
    "frames": 4,
@@ -316,6 +330,20 @@
     "home2",
     "seat"
    ]
+  },
+  "crowd_home_cheer_night.png": {
+   "kind": "crowd_night",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 120,
+   "bases": [
+    "home",
+    "home2",
+    "seat"
+   ],
+   "note": "night version: slot pixels use darker tones, phone lights + camera flashes are final colours; draw it without your night overlay (it is already dark)"
   },
   "crowd_away_idle.png": {
    "kind": "crowd",
@@ -330,6 +358,20 @@
     "seat"
    ]
   },
+  "crowd_away_idle_night.png": {
+   "kind": "crowd_night",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 180,
+   "bases": [
+    "away",
+    "away2",
+    "seat"
+   ],
+   "note": "night version: slot pixels use darker tones, phone lights + camera flashes are final colours; draw it without your night overlay (it is already dark)"
+  },
   "crowd_away_cheer.png": {
    "kind": "crowd",
    "frames": 4,
@@ -342,6 +384,20 @@
     "away2",
     "seat"
    ]
+  },
+  "crowd_away_cheer_night.png": {
+   "kind": "crowd_night",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 120,
+   "bases": [
+    "away",
+    "away2",
+    "seat"
+   ],
+   "note": "night version: slot pixels use darker tones, phone lights + camera flashes are final colours; draw it without your night overlay (it is already dark)"
   },
   "ad_boards.png": {
    "kind": "ad_boards",
