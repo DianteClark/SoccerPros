@@ -9,7 +9,8 @@ Checks every frame of every direction, for the bare body and for every hair / he
   sliver   1-px colour runs squeezed between two outline pixels (muddy cluster metric)      reported
   static   two consecutive frames with identical silhouettes (dead frame)                   HARD
   contact  ball centre within 3.6 px of the touching toe on contact/touch frames                     HARD
-  slide    planted toe drift vs body travel on distance cycles (E row)                      HARD if > 1 px
+  slide    planted toe drift vs body travel on distance cycles (rows E, S, SE)             HARD if > 1.5 px (rounding + heel-toe roll)
+  ball_hidden  ball fully covered by the body (when drawn behind it) 2+ frames in a row   HARD
 """
 import json
 import os
@@ -73,7 +74,7 @@ def qa_move(name, lines):
     body = load("body")
     layers = {k: load(k) for k in at["sheets"] if k != "body"}
     hard = 0
-    tot = dict(gap=0, border=0, stray=0, sliver=0, static=0, contact=0, slide=0)
+    tot = dict(gap=0, border=0, stray=0, sliver=0, static=0, contact=0, slide=0, ball_hidden=0)
     combos = [("bald", None, None)] + [(h, None, None) for h in R.HAIRS] + [(h, "band", None) for h in R.HAIRS + ["bald"]] \
         + [(h, None, p) for p in R.PATTERNS for h in R.HAIRS + ["bald"]]
     for r, d in enumerate(R.DIRS):
@@ -126,21 +127,55 @@ def qa_move(name, lines):
                 if dist > 3.6:
                     tot["contact"] += 1
                     lines.append(f"  {name} {d} f{f}: ball {dist:.1f}px from the toe")
-    # foot slide on distance cycles (E row): planted toe x + body travel must stay constant
+    # foot slide on distance cycles: planted toe + body travel must stay constant (rows E and S)
     if at.get("cycle") == "distance":
+        import math
         mv = json.load(open(os.path.join(ROOT, "moves", name + ".json")))
         tr = mv["body_travel_px_per_frame"]
-        for leg, key in ((0, "R"), (1, "L")):
-            planted = [f for f, p in enumerate(mv["frames"]) if abs(p[key]["foot"][2] - R.ANKLE_Z) < 0.05]
-            for a, b in zip(planted, planted[1:]):
-                if b != a + 1:
-                    continue
-                xa = meta["toes"]["E"][a][leg][0] + a * tr
-                xb = meta["toes"]["E"][b][leg][0] + b * tr
-                if abs(xa - xb) > 1.01:
-                    tot["slide"] += 1
-                    lines.append(f"  {name} E {key} f{a}->f{b}: planted toe drifts {xb - xa:+.1f}px")
-    for k in ("gap", "border", "stray", "static", "contact", "slide"):
+        axis = mv.get("travel_axis", "x")
+        for d in ("E", "S", "SE"):
+            fa = math.radians(R.DIR_ANGLE[d])
+            lx, ly = (tr, 0.0) if axis == "x" else (0.0, tr)
+            wx, wy = lx * math.cos(fa) - ly * math.sin(fa), lx * math.sin(fa) + ly * math.cos(fa)
+            sx, sy = wx, wy * 0.75
+            n = len(mv["frames"])
+            for leg, key in ((0, "R"), (1, "L")):
+                planted = [f for f, p in enumerate(mv["frames"]) if abs(p[key]["foot"][2] - R.ANKLE_Z) < 0.05]
+                for a in planted:
+                    b = (a + 1) % n
+                    if b not in planted or b == 0:
+                        continue
+                    ta, tb = meta["toes"][d][a][leg], meta["toes"][d][b][leg]
+                    ex = (ta[0] + a * sx) - (tb[0] + b * sx)
+                    ey = (ta[1] + a * sy) - (tb[1] + b * sy)
+                    if abs(ex) > 1.51 or abs(ey) > 1.51:  # 1 px rounding + heel-to-toe roll
+                        tot["slide"] += 1
+                        lines.append(f"  {name} {d} {key} f{a}->f{b}: planted toe drifts ({-ex:+.1f},{-ey:+.1f})px")
+    # ball visibility: never fully hidden behind the body for more than 1 frame in a row
+    if "ball" in at:
+        hid = 0
+        for r, d in enumerate(R.DIRS):
+            run = 0
+            ox, oy = at["origin"][d]
+            for c in range(n):
+                bl = at["ball"][d][c]
+                hidden = False
+                if bl is not None and not bl[3]:
+                    cx, cy = ox + bl[0], oy + bl[1] - bl[2] - 2
+                    sub = body[r * fh:(r + 1) * fh, c * fw:(c + 1) * fw]
+                    cov = tot_px = 0
+                    for yy in range(int(cy) - 2, int(cy) + 3):
+                        for xx in range(int(cx) - 2, int(cx) + 3):
+                            tot_px += 1
+                            if 0 <= yy < fh and 0 <= xx < fw and sub[yy, xx] >= 0:
+                                cov += 1
+                    hidden = cov >= tot_px - 1
+                run = run + 1 if hidden else 0
+                if run > 1:
+                    hid += 1
+                    lines.append(f"  {name} {d} f{c}: ball hidden {run} frames in a row")
+        tot["ball_hidden"] = hid
+    for k in ("gap", "border", "stray", "static", "contact", "slide", "ball_hidden"):
         if tot[k]:
             hard += 1
     return tot, hard

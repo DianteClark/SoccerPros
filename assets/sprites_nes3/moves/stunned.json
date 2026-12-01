@@ -1,0 +1,172 @@
+{
+ "name": "stunned",
+ "durations": [
+  160,
+  160,
+  160,
+  160
+ ],
+ "loop": true,
+ "events": {},
+ "atlas": {
+  "note": "dazed loop with circling stars (fx_over.png, draw over the body); play until stun_until"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0.0,
+    7.0
+   ],
+   "lean": 22,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ],
+    "foot_yaw": 15
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -2.4,
+     1.0
+    ],
+    "foot_yaw": -15
+   },
+   "armR": [
+    -5,
+    8,
+    10
+   ],
+   "armL": [
+    -5,
+    8,
+    10
+   ],
+   "stars": 0.0
+  },
+  {
+   "pelvis": [
+    0,
+    0.4,
+    6.6
+   ],
+   "lean": 22,
+   "twist": 8,
+   "roll": 6,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ],
+    "foot_yaw": 15
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -2.4,
+     1.0
+    ],
+    "foot_yaw": -15
+   },
+   "armR": [
+    3,
+    8,
+    10
+   ],
+   "armL": [
+    -13,
+    8,
+    10
+   ],
+   "stars": 1.7453292519943293
+  },
+  {
+   "pelvis": [
+    0,
+    0.0,
+    7.0
+   ],
+   "lean": 22,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ],
+    "foot_yaw": 15
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -2.4,
+     1.0
+    ],
+    "foot_yaw": -15
+   },
+   "armR": [
+    -5,
+    8,
+    10
+   ],
+   "armL": [
+    -5,
+    8,
+    10
+   ],
+   "stars": 3.4906585039886586
+  },
+  {
+   "pelvis": [
+    0,
+    -0.4,
+    6.6
+   ],
+   "lean": 22,
+   "twist": -8,
+   "roll": -6,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.5,
+     2.4,
+     1.0
+    ],
+    "foot_yaw": 15
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -2.4,
+     1.0
+    ],
+    "foot_yaw": -15
+   },
+   "armR": [
+    -13,
+    8,
+    10
+   ],
+   "armL": [
+    3,
+    8,
+    10
+   ],
+   "stars": 5.235987755982989
+  }
+ ]
+}

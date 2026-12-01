@@ -24,7 +24,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import rig3 as R  # noqa: E402
 
-CW, CH, GX, GY = 64, 56, 32, 40
+CW, CH, GX, GY = 80, 64, 40, 46
 DUST = (238, 230, 206)
 DUST_S = (200, 186, 150)
 DUST_RIM = (150, 136, 104)
@@ -44,6 +44,18 @@ def L2W(p, facing):
 def dust_layer(pose, facing):
     im = np.zeros((CH, CW, 4), np.uint8)
     yy, xx = np.mgrid[0:CH, 0:CW] + 0.5
+    n_sp = pose.get("speed", 0)
+    if n_sp:
+        a = math.radians(facing)
+        fx_, fy_ = -math.cos(a), -math.sin(a) * 0.75
+        nrm = math.hypot(fx_, fy_)
+        fx_, fy_ = fx_ / nrm, fy_ / nrm
+        for i, (h, ln, st) in enumerate(((5, 7, 6), (11, 9, 5), (16, 6, 7))[:n_sp]):
+            for t in range(ln):
+                x = int(round(GX + fx_ * (st + t) + (i - 1) * 2 * -fy_))
+                y = int(round(GY - h + fy_ * (st + t)))
+                if 0 <= x < CW and 0 <= y < CH:
+                    im[y, x] = (255, 255, 240, 200 - t * 18)
     for (x, y, r) in pose.get("dust", ()):
         w = L2W((x, y, 0), facing)
         cx, cy = round(GX + w[0]) + 0.5, round(GY + w[1] * 0.75 - r * 0.6) + 0.5
@@ -54,6 +66,31 @@ def dust_layer(pose, facing):
         im[inside] = DUST + (255,)
         im[shade] = DUST_S + (255,)
         im[rim] = DUST_RIM + (255,)
+    return im
+
+
+STAR = (255, 226, 70)
+STAR_S = (220, 150, 30)
+OUTC = (20, 16, 36)
+
+
+def over_layer(pose, facing, sk):
+    """stars circling above the head (stunned), literal colours, drawn OVER the body"""
+    im = np.zeros((CH, CW, 4), np.uint8)
+    hx, hy = R.proj(sk["head"], GX, GY)
+    ph = pose["stars"]
+    for i in range(3):
+        a = ph * 0.9 + i * 2 * math.pi / 3
+        x = int(round(hx + math.cos(a) * 6))
+        y = int(round(hy - 6 + math.sin(a) * 2))
+        pts = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
+        ring = {(px + dx, py + dy) for px, py in pts for dx, dy in pts} - set(pts)
+        for (dx, dy) in ring:
+            if 0 <= y + dy < CH and 0 <= x + dx < CW:
+                im[y + dy, x + dx] = OUTC + (255,)
+        for (dx, dy) in pts:
+            if 0 <= y + dy < CH and 0 <= x + dx < CW:
+                im[y + dy, x + dx] = (STAR if (dx, dy) != (1, 0) and (dx, dy) != (0, 1) else STAR_S) + (255,)
     return im
 
 
@@ -78,7 +115,9 @@ def render(mv):
         move_deg = R.DIR_ANGLE[d]
         face = R.body_facing(move_deg, mv.get("cheat", False))
         frs = []
+        face0 = face
         for f, pose in enumerate(mv["frames"]):
+            face = face0 + pose.get("yaw", 0)
             base, sk = R.draw(pose, face, CW, CH, GX, GY)
             pats = {}
             for p in R.PATTERNS:
@@ -93,7 +132,8 @@ def render(mv):
             for h in R.HAIRS + ["bald"]:
                 s, _ = R.draw(pose, face, CW, CH, GX, GY, hair=h, band=True)
                 bands[h] = np.where((s != withh[h]) & (s >= 0), s, -1)
-            fx = dust_layer(pose, face) if pose.get("dust") else None
+            fx = dust_layer(pose, face) if (pose.get("dust") or pose.get("speed")) else None
+            fxo = over_layer(pose, face, sk) if pose.get("stars") is not None else None
             ball = None
             if pose.get("ball") is not None:
                 w = L2W(pose["ball"], face)
@@ -107,8 +147,8 @@ def render(mv):
                       int(max(9, round(max(xs) - min(xs) + 6)))]
             # toe positions for QA (ball contact)
             toes = {k: R.proj(sk[k]["toe"], GX, GY) for k in ("legR", "legL")}
-            frs.append(dict(base=base, pat=pats, hair=hairs, band=bands, fx=fx, ball=ball, shadow=shadow,
-                            toes=toes, face=face))
+            frs.append(dict(base=base, pat=pats, hair=hairs, band=bands, fx=fx, fxo=fxo, ball=ball, shadow=shadow,
+                            toes=toes, face=face0))
         out[d] = frs
     return out
 
@@ -126,6 +166,8 @@ def build(name):
                     acc |= ov >= 0
             if fr["fx"] is not None:
                 acc |= fr["fx"][:, :, 3] > 0
+            if fr["fxo"] is not None:
+                acc |= fr["fxo"][:, :, 3] > 0
     ys, xs = np.nonzero(acc)
     half = max(GX - xs.min(), xs.max() + 1 - GX) + 1
     x0, x1 = GX - half, GX + half
@@ -192,7 +234,17 @@ def build(name):
         atlas["root_px"] = {d: [[round(m * PX_PER_M[0] * math.cos(math.radians(R.DIR_ANGLE[d])), 2),
                                  round(m * PX_PER_M[1] * math.sin(math.radians(R.DIR_ANGLE[d])), 2)]
                                 for m in mv["root_m"]] for d in R.DIRS}
-        atlas["root_note"] = "per-frame engine displacement (metres along the move direction / screen px per dir)"
+        atlas["root_note"] = "root_m[f] = metres to move the player along the row's direction when frame f starts; root_px per row"
+    if "root_local_px" in mv:
+        rl = mv["root_local_px"]
+        atlas["root_local_m"] = [[round(x / PX_PER_M[0], 4), round(y / PX_PER_M[0], 4)] for x, y in rl]
+        atlas["root_px"] = {}
+        for d in R.DIRS:
+            a_ = math.radians(R.DIR_ANGLE[d])
+            atlas["root_px"][d] = [[round(x * math.cos(a_) - y * math.sin(a_), 2),
+                                    round((x * math.sin(a_) + y * math.cos(a_)) * 0.75, 2)] for x, y in rl]
+        atlas["root_note"] = ("root_local_m[f] = [forward, right] metres to move the player when frame f starts "
+                              "(relative to the row's facing); root_px = the same in screen px per row")
     if data["E"][0]["ball"] is not None or any(fr["ball"] for fr in data["E"]):
         atlas["ball"] = {d: [fr["ball"] for fr in data[d]] for d in R.DIRS}
         atlas["ball_note"] = ("ball[dir][f] = [dx, dy, h, front] or null: ball ground point relative to origin (px), "
@@ -200,9 +252,16 @@ def build(name):
                               "centred at (dx, dy - h - 2). null = engine owns the ball.")
     if "launch" in mv:
         atlas["launch"] = mv["launch"]
-    if any(fr["fx"] is not None for fr in data["E"]):
+    if any(fr["fx"] is not None for d in R.DIRS for fr in data[d]):
         sheet(lambda fr: fr["fx"], rgba=True).save(os.path.join(odir, "fx.png"))
         atlas["fx"] = "fx.png"
+    if any(fr["fxo"] is not None for d in R.DIRS for fr in data[d]):
+        sheet(lambda fr: fr["fxo"], rgba=True).save(os.path.join(odir, "fx_over.png"))
+        atlas["fx_over"] = "fx_over.png"
+        atlas["fx_over_note"] = "literal colours (stars etc.); draw OVER the body"
+    if "fx" in atlas:
+        atlas["fx_note"] = "literal colours (dust, speed lines); draw UNDER the body"
+    atlas.update(mv.get("atlas", {}))
     with open(os.path.join(odir, "atlas.json"), "w") as f:
         json.dump(atlas, f, indent=1)
     # QA sidecar (not for the game)
@@ -243,5 +302,6 @@ def shared():
 if __name__ == "__main__":
     shared()
     names = sys.argv[1:] or [n[:-5] for n in sorted(os.listdir(os.path.join(ROOT, "moves"))) if n.endswith(".json")]
-    for n in names:
-        build(n)
+    from multiprocessing import Pool
+    with Pool(2) as pool:
+        pool.map(build, names)

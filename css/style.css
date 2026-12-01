@@ -363,3 +363,23 @@ body.match-mode #screen > * { animation: none !important; }
 .railbtn { text-transform: none !important; } .railbtn span { white-space: nowrap; }
 @media (max-height: 500px) { #app { padding-left: 92px !important; } #rail { width: 92px !important; } }
 .fchip { border-radius: 0 !important; border: 1px solid #7c7c7c; } .fchip.fW { background: #00a800; } .fchip.fL { background: #a80020; } .fchip.fD { background: #7c7c7c; }
+/* safe areas: the rail grows by the notch / Dynamic Island inset instead of losing label space to it */
+#rail { width: calc(96px + env(safe-area-inset-left)) !important; box-sizing: border-box; }
+#app { padding-left: calc(96px + env(safe-area-inset-left)) !important; padding-right: env(safe-area-inset-right); box-sizing: border-box; }
+@media (max-height: 500px) { #rail { width: calc(92px + env(safe-area-inset-left)) !important; } #app { padding-left: calc(92px + env(safe-area-inset-left)) !important; } }
+#screen, .panel, .grid2, .grid3 { min-width: 0; max-width: 100%; }
+.grid2 > *, .grid3 > * { min-width: 0; }
+table { max-width: 100%; }
+.panel { overflow-x: auto; }
+select { max-width: 100%; }
+/* small phones: the squad table drops its secondary columns (age, rating, avg, start tag) instead of scrolling */
+@media (max-width: 760px) {
+  .squadtbl th:nth-child(4), .squadtbl td:nth-child(4), .squadtbl th:nth-child(6), .squadtbl td:nth-child(6),
+  .squadtbl th:nth-child(11), .squadtbl td:nth-child(11), .squadtbl th:nth-child(12), .squadtbl td:nth-child(12) { display: none; }
+  .squadtbl .abchip { padding: 0 2px; }
+}
+@media (max-width: 760px) {
+  .panel, .panel .panel { padding: 8px 8px !important; }
+  .squadtbl td:nth-child(7) .abchip:nth-child(n+3) { display: none; }
+  td, th { padding-left: 3px !important; padding-right: 3px !important; }
+}

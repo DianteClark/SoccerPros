@@ -417,7 +417,7 @@ function screenSacked(s) {
 
 function screenSquad(s) {
   const t = me();
-  const tb = el('table', {}, el('tr', {}, ...['#', 'Name', 'Pos', 'Age', 'OVR', 'Rating', 'Abilities', 'Fit', 'G', 'A', 'Avg', ''].map(h => el('th', {}, h))));
+  const tb = el('table', { class: 'squadtbl' }, el('tr', {}, ...['#', 'Name', 'Pos', 'Age', 'OVR', 'Rating', 'Abilities', 'Fit', 'G', 'A', 'Avg', ''].map(h => el('th', {}, h))));
   const order = { GK: 0, DF: 1, MF: 2, FW: 3 };
   for (const p of t.players.slice().sort((a, b) => order[ROLE_GROUP[a.role]] - order[ROLE_GROUP[b.role]] || overall(b) - overall(a))) {
     const starting = t.lineup.includes(p.id);
