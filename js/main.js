@@ -1,10 +1,10 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
-  FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength } from './data.js';
+  FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID } from './data.js';
 import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
-import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes } from './career.js';
+import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover } from './career.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -90,7 +90,7 @@ function nav(active) {
   for (const [k, label] of Object.entries(SCREENS)) n.append(el('button', { class: k === active ? 'active' : '', onclick: () => show(k) }, label));
   const t = me();
   const chip = $('#clubchip'); chip.innerHTML = '';
-  chip.append(crest(t, 22), el('span', {}, t.name), el('span', { class: 'pill' }, `Season ${W.season} · Week ${W.week + 1}/${W.fixtures.length}`));
+  chip.append(crest(t, 22), el('span', {}, t.name), el('span', { class: 'pill' }, W.week >= W.fixtures.length ? `Season ${W.season} · complete` : `Season ${W.season} · Week ${W.week + 1}/${W.fixtures.length}`));
 }
 function show(screen, arg) {
   if (view) { view.stop(); view = null; }
@@ -126,7 +126,7 @@ function nextFixture() {
 async function screenHub(s) {
   const t = me(), nf = nextFixture(), tb = table(W), pos = tb.findIndex(r => r.id === t.id) + 1;
   const top = el('div', { class: 'grid2' });
-  const left = el('div', { class: 'panel' }, el('h2', {}, nf && nf.cup ? `Next match · ${CUP_NAME} ${nf.cup}` : 'Next match'));
+  const left = el('div', { class: 'panel' }, el('h2', {}, !nf ? 'Season over' : nf.cup ? `Next match · ${CUP_NAME} ${nf.cup}` : 'Next match'));
   if (nf) {
     left.append(el('div', { class: 'row', style: 'justify-content:center;gap:24px' },
       el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)), el('div', { class: 'score' }, 'VS'),
@@ -135,7 +135,18 @@ async function screenHub(s) {
         el('button', { class: 'primary', onclick: () => show('match', { watch: true }) }, '▶ Watch match'),
         el('button', { onclick: () => show('match', { watch: false }) }, 'Quick sim')));
   } else {
-    left.append(el('p', {}, 'Season complete!'), el('button', { class: 'primary', onclick: newSeason }, 'Start next season'));
+    // end-of-season review
+    const tb2 = table(W), champ = team(tb2[0].id);
+    const all = W.teams.flatMap(x => x.players.map(p => ({ p, t: x })));
+    const boot = all.slice().sort((a, b) => b.p.goals - a.p.goals)[0];
+    const mine = t.players.slice().sort((a, b) => (b.goals * 2 + b.assists) - (a.goals * 2 + a.assists))[0];
+    left.append(el('h2', {}, `Season ${W.season} review`),
+      el('div', { class: 'row' }, crest(champ, 36), el('div', {}, el('b', {}, `🏆 Champions: ${champ.name}`), el('div', { class: 'dim' }, `${tb2[0].Pts} pts`))),
+      W.cup && W.cup.winner != null ? el('div', {}, `${CUP_NAME}: `, el('b', {}, team(W.cup.winner).name)) : '',
+      el('div', {}, 'Golden Boot: ', el('b', {}, `${boot.p.name} (${boot.t.short}) — ${boot.p.goals}`)),
+      el('div', {}, `${t.name} finished `, el('b', {}, `${pos}${['st', 'nd', 'rd'][pos - 1] || 'th'}`), mine ? ` · player of the season: ${mine.name} (${mine.goals}G ${mine.assists}A)` : ''),
+      el('p', { class: 'dim' }, 'Next season: prize money is paid, veterans retire and academy graduates join.'),
+      el('button', { class: 'primary', onclick: newSeason }, 'Start next season'));
   }
   const right = el('div', { class: 'panel' }, el('h2', {}, 'Club'),
     el('div', { class: 'row' }, crest(t, 48), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, `League position: ${pos} / ${W.teams.length}`),
@@ -318,9 +329,11 @@ function playWeek(myResult) {
 
 function newSeason() {
   seasonPrizes(W, table(W), team);
+  W.history = (W.history || []).concat({ season: W.season, champion: table(W)[0].id, myPos: table(W).findIndex(r => r.id === W.myTeam) + 1, cup: W.cup && W.cup.winner });
   W.season++; W.week = 0; W.results = [];
   newCup(W);
   for (const t of W.teams) for (const p of t.players) { p.age++; p.goals = 0; p.assists = 0; p.apps = 0; }
+  seasonRollover(W);
   W.news.push(`Season ${W.season} begins!`);
   save(); show('hub');
 }
@@ -528,6 +541,7 @@ async function boot(fresh = false) {
   const raw = !fresh && localStorage.getItem(SAVE);
   W = raw ? JSON.parse(raw) : newWorld((Math.random() * 1e9) >>> 0);
   if (!W.cup) newCup(W);
+  syncPID(W);
   $('#loading').style.display = 'none';
   show(W.myTeam == null ? 'start' : 'hub');
 }

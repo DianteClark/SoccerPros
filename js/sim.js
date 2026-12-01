@@ -46,12 +46,12 @@ export function simulate(home, away, seed, { detail = true } = {}) {
   ev(0, 'kickoff', 0, { text: `Kick-off! ${home.name} vs ${away.name}` });
   for (let min = 1; min <= 90; min++) {
     if (min === 46) ev(45, 'halftime', 0, { text: `Half-time: ${side[0].goals}-${side[1].goals}` });
-    const pm = [H.mid ** 2 * 1.04, A.mid ** 2];
+    const pm = [H.mid ** 1.4 * 1.04, A.mid ** 1.4];
     const pi = r() < pm[0] / (pm[0] + pm[1]) ? 0 : 1;
     const S = side[pi], O = side[1 - pi];
     S.poss++;
     const ratio = (S.R.att / O.R.def);
-    const pChance = 0.105 * Math.pow(ratio, 2.2) * S.R.ment[0] * (O.R.ment[1] < 1 ? 0.92 : O.R.ment[1] > 1 ? 1.08 : 1);
+    const pChance = 0.076 * Math.pow(ratio, 1.35) * S.R.ment[0] * (O.R.ment[1] < 1 ? 0.92 : O.R.ment[1] > 1 ? 1.08 : 1);
     if (r() >= pChance) {
       if (detail && r() < 0.18) {
         const p = weighted(r, S.R.L.filter(x => x.role !== 'GK'), x => x.p.stats.pass).p;

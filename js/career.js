@@ -1,5 +1,5 @@
 // Career systems: player values, transfers, the knockout cup, season rollover.
-import { overall, RNG, ROLE_GROUP, autoLineup } from './data.js';
+import { overall, RNG, ROLE_GROUP, autoLineup, makePlayer, syncPID, teamStrength } from './data.js';
 import { simulate } from './sim.js';
 
 // ---------------------------------------------------------------- money
@@ -145,4 +145,32 @@ export function seasonPrizes(W, tableRows, team) {
     t.budget += Math.round((16 - i) * 6e5 + (i === 0 ? 8e6 : 0));
     if (i === 0) { t.trophies = (t.trophies || []).concat(`League S${W.season}`); W.news.push(`🏆 ${t.name} are league champions!`); }
   });
+}
+
+// ---------------------------------------------------------------- rollover: retirements and youth intake
+export function seasonRollover(W) {
+  syncPID(W);
+  const r = RNG(W.seed * 71 + W.season * 7);
+  const groups = { GK: ['GK'], DF: ['CB', 'FB'], MF: ['DM', 'CM', 'AM'], FW: ['W', 'ST'] };
+  const want = { GK: 3, DF: 7, MF: 7, FW: 5 };
+  for (const t of W.teams) {
+    const retired = t.players.filter(p => p.age >= 36 || (p.age >= 33 && r() < (p.age - 31) * 0.18));
+    t.players = t.players.filter(p => !retired.includes(p));
+    if (t.id === W.myTeam && retired.length) W.news.push(`Retired: ${retired.map(p => p.name).join(', ')}. Thank you!`);
+    autoLineup(t);
+    const lvl = Math.max(45, teamStrength(t) - 12);
+    const intake = [];
+    const need = () => Object.keys(want).sort((a, b) => (t.players.filter(p => ROLE_GROUP[p.role] === a).length - want[a]) - (t.players.filter(p => ROLE_GROUP[p.role] === b).length - want[b]))[0];
+    while (t.players.length < 22 || intake.length < (t.id === W.myTeam ? 2 : 1)) {
+      const g = need(), role = groups[g][Math.floor(r() * groups[g].length)];
+      const used = new Set(t.players.map(p => p.num));
+      let num = 2; while (used.has(num)) num++;
+      const p = makePlayer(r, role, lvl, t.kit, num);
+      p.age = 16 + Math.floor(r() * 3); p.potential = Math.min(99, overall(p) + 10 + Math.floor(r() * 22));
+      t.players.push(p); intake.push(p);
+      if (t.players.length >= 26) break;
+    }
+    if (t.id === W.myTeam) W.news.push(`Academy graduates: ${intake.map(p => `${p.name} (${p.role}, pot ${p.potential})`).join(', ')}.`);
+    autoLineup(t);
+  }
 }

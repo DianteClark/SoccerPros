@@ -136,6 +136,7 @@ const ROLE_PROFILE = {
 function clamp(v, a = 20, b = 99) { return Math.max(a, Math.min(b, Math.round(v))); }
 
 let PID = 1;
+export function syncPID(world) { PID = 1 + Math.max(0, ...world.teams.flatMap(t => t.players.map(p => p.id))); }
 export function makePlayer(r, role, level, kit, num) {
   const stats = {};
   const star = r.chance(0.08) ? r.int(6, 14) : 0;
