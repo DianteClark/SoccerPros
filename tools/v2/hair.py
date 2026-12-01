@@ -439,7 +439,10 @@ def render_hair(style, d):
             pr = prims[idx[y, x]]
             if flat_lim is not None and style.get('flat_tuft') and pts[y, x][1] > flat_lim:
                 continue
-            lam = float(n[y, x] @ LIGHT3)
+            nn = n[y, x]
+            if pr.kind in ('long', 'tail', 'dread', 'braid'):
+                nn = np.array([nn[0], 0.25, nn[2]]); nn = nn / (np.linalg.norm(nn) + 1e-9)   # hanging hair = vertical cylinders
+            lam = float(nn @ LIGHT3)
             tone = r3.tone_for(lam, 0.0)
             if pr.kind in ('braid', 'dread'):
                 # segment ridges along the length
