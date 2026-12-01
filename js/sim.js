@@ -52,7 +52,7 @@ export function simulate(home, away, seed, { detail = true } = {}) {
     const S = side[pi], O = side[1 - pi];
     S.poss++;
     const ratio = (S.R.att / O.R.def);
-    const pChance = 0.076 * Math.pow(ratio, 1.35) * S.R.ment[0] * (O.R.ment[1] < 1 ? 0.92 : O.R.ment[1] > 1 ? 1.08 : 1);
+    const pChance = 0.25 * Math.pow(ratio, 1.35) * S.R.ment[0] * (O.R.ment[1] < 1 ? 0.92 : O.R.ment[1] > 1 ? 1.08 : 1);
     if (r() >= pChance) {
       if (detail && r() < 0.18) {
         const p = weighted(r, S.R.L.filter(x => x.role !== 'GK'), x => x.p.stats.pass).p;
@@ -80,11 +80,11 @@ export function simulate(home, away, seed, { detail = true } = {}) {
     S.shots++;
     const shotMove = pickMove(r, shooter, 'shots', shooter.stats.shoot / 115);
     const q = 0.30 + (shooter.stats.shoot - O.R.gkr) * 0.011 + (shooter.stats.offense - 70) * 0.003 + r.norm(0, 0.07);
-    const onTarget = r() < 0.38 + shooter.stats.shoot * 0.004;
+    const onTarget = r() < 0.2 + shooter.stats.shoot * 0.004;
     ev(min, 'shot', pi, { player: shooter.id, move: shotMove, text: `${shooter.name} shoots${shotMove ? ' — ' + prettyMove(shotMove) + '!' : '!'}` });
     if (!onTarget) { ev(min, 'miss', pi, { player: shooter.id, text: 'Just wide!' }); continue; }
     S.onT++;
-    if (r() < Math.max(0.12, Math.min(0.78, q / 0.62))) {
+    if (r() < Math.max(0.07, Math.min(0.55, q / 1.3))) {
       S.goals++;
       shooter.goals++; creator.assists++;
       ev(min, 'goal', pi, { player: shooter.id, assist: creator.id, move: shotMove, score: [side[0].goals, side[1].goals],

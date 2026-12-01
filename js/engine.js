@@ -515,7 +515,7 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 2.2 + (gd < 10 ? 0.7 : 0) : -1;
+    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 2.45 + (gd < 10 ? 0.75 : 0) : -1;
     if (shootU > 0) {
       // bodies between the ball and the goal mouth
       let blockers = 0;
@@ -717,6 +717,30 @@ export class Engine {
       const ps = this.opps(b.owner).filter(p => !p.gk).sort((a, c) => hyp(a.x - b.x, a.y - b.y) - hyp(c.x - b.x, c.y - b.y));
       pressers.add(ps[0]); if (hyp(ps[1].x - b.x, ps[1].y - b.y) < 10 + this.ment[ps[1].side] * 4) pressers.add(ps[1]);
     }
+    // no offside in 8v8: each side keeps one defender goal-side of the opponent's deepest attacker
+    const cover = [null, null], deep = [null, null];
+    for (const side of [0, 1]) {
+      const og = this.ownGoalX(side), dd = this.dirOf(side);
+      const opps = this.players.filter(p => p.side !== side && !p.gk && p !== b.owner);
+      if (!opps.length) continue;
+      const o = opps.reduce((m, p) => ((p.x - og) * dd < (m.x - og) * dd ? p : m));
+      if ((o.x - og) * dd > LEN * 0.55) continue;                 // nobody lurking in our half
+      deep[side] = o;
+      const defs = this.players.filter(p => p.side === side && !p.gk && ROLE_GROUP[p.role] === 'DF' && !pressers.has(p));
+      cover[side] = defs.sort((a, c) => hyp(a.x - o.x, a.y - o.y) - hyp(c.x - o.x, c.y - o.y))[0] || null;
+    }
+    // sweeper keeper: a loose ball running into the box that he reaches first
+    const sweep = [false, false];
+    if (!b.owner && !b.dead && !b.shot && b.z < 1.2) {
+      for (const side of [0, 1]) {
+        const gk = this.keeper(side); if (!gk) continue;
+        const og = this.ownGoalX(side), dd = this.dirOf(side);
+        const toward = b.vx * -dd > 1.5, depth = (b.x - og) * dd;
+        if (!toward || depth > BOX_D + 5) continue;
+        const tg = hyp(gk.x - b.x, gk.y - b.y) / (gk.vmax || 6), ta = Math.min(...this.players.filter(p => p.side !== side).map(p => hyp(p.x - b.x, p.y - b.y) / (p.vmax || 7)));
+        if (tg < ta * 0.85) sweep[side] = true;
+      }
+    }
     for (const pl of this.players) {
       pl.cd -= dt; pl.stun -= dt; pl.jockey = false;
       let tx, ty, urgency = 0.75;
@@ -761,6 +785,7 @@ export class Engine {
           }
         }
         else if (!b.owner && hyp(b.x - pl.x, b.y - pl.y) < 7 && Math.abs(b.x - this.ownGoalX(pl.side)) < BOX_D) { tx = b.x; ty = b.y; urgency = 1; }
+        else if (sweep[pl.side]) { tx = b.x + b.vx * 0.25; ty = b.y + b.vy * 0.25; urgency = 1.15; }
       } else if (chasers.has(pl)) {
         const t = hyp(pl.x - b.x, pl.y - b.y) / pl.vmax;
         tx = b.x + b.vx * Math.min(1.2, t) * 0.7; ty = b.y + b.vy * Math.min(1.2, t) * 0.7; urgency = 1;
@@ -795,6 +820,11 @@ export class Engine {
             const og = this.ownGoalX(pl.side), dd = this.dirOf(pl.side);
             const ballDepth = (b.x - og) * dd, hold = clamp(ballDepth * 0.5 - 2 + this.ment[pl.side] * 3, 7, 26);
             if (ballDepth > hold + 6 && (tx - og) * dd < hold) tx = og + dd * hold;
+          }
+          // the cover defender sits goal-side of the deepest attacker (there is no offside to rely on)
+          if (cover[pl.side] === pl && deep[pl.side]) {
+            const o = deep[pl.side], og = this.ownGoalX(pl.side);
+            tx = o.x + (og - o.x) * 0.12 + (og > LEN / 2 ? 1.2 : -1.2); ty = o.y + (WID / 2 - o.y) * 0.25;
           }
         }
         urgency = 0.55;

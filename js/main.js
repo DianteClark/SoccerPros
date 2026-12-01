@@ -138,6 +138,24 @@ function screenStart(s) {
   s.append(grid);
 }
 
+// last five league results for a club, newest last: W / D / L chips
+function formOf(id) {
+  return W.results.filter(m => m.home === id || m.away === id).slice(-5).map(m => {
+    const gf = m.home === id ? m.hg : m.ag, ga = m.home === id ? m.ag : m.hg;
+    return gf > ga ? 'W' : gf < ga ? 'L' : 'D';
+  });
+}
+function formChips(id) {
+  const f = formOf(id);
+  return el('div', { class: 'form' }, ...(f.length ? f : ['–', '–', '–', '–', '–']).map(x => el('span', { class: 'fchip f' + x }, x)));
+}
+function heroTeam(t, tb) {
+  const pos = tb.findIndex(r => r.id === t.id) + 1, sfx = ['st', 'nd', 'rd'][pos - 1] || 'th';
+  return el('div', { class: 'heroteam' }, crest(t, 72), el('b', {}, t.name),
+    el('span', { class: 'dim', style: 'white-space:nowrap' }, `${W.results.length ? pos + sfx + ' · ' : ''}`, gradeEl(teamStrength(t)), ` ${teamStrength(t)}`),
+    formChips(t.id));
+}
+
 function nextFixture() {
   const ct = myCupTie(W);
   if (ct) return { home: team(ct.home), away: team(ct.away), cup: CUP_ROUNDS[W.cup.round] };
@@ -157,9 +175,9 @@ async function screenHub(s) {
     const kc = t2 => `rgb(${KIT_COLOURS[t2.kit.jersey].join(',')})`;
     left.style.setProperty('--home', kc(nf.home)); left.style.setProperty('--away', kc(nf.away));
     left.append(el('div', { class: 'heroteams' },
-      el('div', { class: 'heroteam' }, crest(nf.home, 72), el('b', {}, nf.home.name), el('span', { class: 'dim' }, `strength ${teamStrength(nf.home)}`)),
+      heroTeam(nf.home, tb),
       el('div', { class: 'vs' }, 'VS'),
-      el('div', { class: 'heroteam' }, crest(nf.away, 72), el('b', {}, nf.away.name), el('span', { class: 'dim' }, `strength ${teamStrength(nf.away)}`))),
+      heroTeam(nf.away, tb)),
       el('div', { class: 'row', style: 'justify-content:center;margin-top:10px;gap:12px' },
         el('button', { class: 'gold big', onclick: () => show('match', { watch: true }) }, icon('play', 'sm'), ' Watch match'),
         el('button', { onclick: () => show('match', { watch: false }) }, icon('skip', 'sm'), ' Quick sim')));
@@ -192,7 +210,9 @@ async function screenHub(s) {
     s.append(el('div', { class: 'panel guide' }, el('h2', {}, 'How to play'),
       el('ul', {},
         el('li', {}, el('b', {}, '▶ Watching'), ' a fixture plays it live: real ball physics, special-move cut-ins for players who unlock them, replays of every goal. Use the Touchline panel to change mentality or make up to 5 subs (they come on at the next stoppage).'),
-        el('li', {}, el('b', {}, 'Simulating'), ' gives you the result straight away.'),
+        el('li', {}, el('b', {}, '8-a-side'), ': keeper plus 7 on a compact pitch, and no offside, so forwards can hang on the last defender.'),
+        el('li', {}, el('b', {}, 'Abilities'), ': B-tier players get a useful skill; A and S tiers get the flashy ones. Spirit fills during play; when a defensive ability meets an attacking one they clash, and the winner locks it down or breaks through.'),
+        el('li', {}, el('b', {}, 'Quick sim'), ' gives you the result straight away.'),
         el('li', {}, el('b', {}, 'Tactics'), ': pick a formation, then tap a position and a player to swap your starting 8. ', el('b', {}, 'Training'), ' sets a weekly focus.'),
         el('li', {}, el('b', {}, 'Transfers'), ': buy and sell with your budget. ', el('b', {}, 'Kit & crest'), ' and the player page ✂ ', el('b', {}, 'Edit look'), ' let you style everything.'),
         el('li', {}, 'Keep the board happy (target on the Club panel), win the league and the ', el('b', {}, CUP_NAME), '.')),
