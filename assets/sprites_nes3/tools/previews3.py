@@ -99,20 +99,25 @@ def save_gif(frames, durs, name):
 
 
 def timeline(at, d, f):
-    """cumulative root motion (px) before frame f, and engine ball after contact"""
+    """cumulative root motion (px) before frame f, and the engine-owned ball after release"""
     rx = ry = 0.0
     if "root_px" in at:
         for i in range(f):
             rx += at["root_px"][d][i][0]
             ry += at["root_px"][d][i][1]
     flight = None
-    c = at.get("events", {}).get("contact")
-    if c is not None and "ball" in at and f > c and at["ball"][d][f] is None:
-        bx, by, bh, _ = at["ball"][d][c]
+    ev = at.get("events", {})
+    c = ev.get("release", ev.get("contact"))
+    if c is not None and "ball" in at and f > c and at["ball"][d][f] is None and at["ball"][d][c] is not None:
+        bx, by, bh = at["ball"][d][c][:3]
         ang = math.radians(DIRS.index(d) * 45)
+        ln = at.get("launch", {})
+        v = ln.get("speed_mps", 20) * 16 * 0.06
+        el = math.radians(ln.get("elev_deg", 5))
         k = f - c
-        dist = 16 * k + 4
-        flight = (bx + dist * math.cos(ang), by + dist * math.sin(ang) * 0.75, 2 + 3 * k, f, 14 + 4 * k, ang)
+        dist = v * math.cos(el) * k
+        h = max(0.0, bh + v * math.sin(el) * k * 1.25 - 1.2 * k * k)
+        flight = (bx + dist * math.cos(ang), by + dist * math.sin(ang) * 0.75, h, f, min(18, 6 + v * 0.5), ang)
     return rx, ry, flight
 
 
@@ -135,10 +140,10 @@ def grid_gif(anim, look=LOOK_A, k=3):
     spans = [root_span(at, d) for d in DIRS]
     rx = max(max(abs(s[0]), abs(s[1])) for s in spans)
     ry = max(max(abs(s[2]), abs(s[3])) for s in spans)
-    extra = 60 if anim == "powershot" else (34 if at.get("defender") else 0)
+    extra = 60 if at.get("launch") else (34 if at.get("defender") else 0)
     cw = int(max(fw, 24) + 2 * rx + 12 + extra)
     ch = int(fh + 2 * ry + 10 + extra * 0.6)
-    if "ball" in at and anim != "powershot":
+    if "ball" in at and not at.get("launch"):
         bs = [b for d in DIRS for b in at["ball"][d] if b]
         cw = max(cw, int(2 * max(abs(b[0]) for b in bs) + 14))
         ch = max(ch, int(fh + 2 * max(abs(b[1]) for b in bs) - 10))
@@ -154,7 +159,7 @@ def grid_gif(anim, look=LOOK_A, k=3):
             s0 = spans[i]
             gx = int(cw / 2 - (s0[0] + s0[1]) / 2)
             gy = int(5 + oy + ry - (s0[2] + s0[3]) / 2 + extra * 0.3)
-            if anim == "powershot":
+            if at.get("launch"):
                 ang = math.radians(i * 45)
                 gx = int(cw / 2 - math.cos(ang) * 26)
                 gy = int(ch * 0.62 - math.sin(ang) * 16)
@@ -268,6 +273,8 @@ def ingame(k=2):
 
 
 DEF = None
+BATCH_C = ["short_pass", "driven_pass", "through_ball", "lofted_pass", "cross", "chip", "powershot", "placed_shot",
+           "volley", "header", "throw_in"]
 BATCH_B = ["dribble", "crossover", "stepover", "drag_back", "cruyff", "nutmeg", "elastico", "burst_cut", "shield"]
 BATCH_A = ["idle", "walk", "jog", "sprint", "backpedal", "jockey_R", "jockey_L", "turn_R", "turn_L", "first_touch",
            "crossed_stumble", "stunned", "fall", "get_up", "beaten_spin"]
@@ -283,6 +290,11 @@ if __name__ == "__main__":
         for a in BATCH_B:
             grid_gif(a)
         batch_showcase("batchB_showcase.gif", BATCH_B)
+        sys.exit(0)
+    if sys.argv[1:2] == ["batchC"]:
+        for a in BATCH_C:
+            grid_gif(a)
+        batch_showcase("batchC_showcase.gif", BATCH_C)
         sys.exit(0)
     if sys.argv[1:2] == ["grid"]:
         for a in sys.argv[2:]:

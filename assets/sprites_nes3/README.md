@@ -118,3 +118,23 @@ Shared files: `slots.json` (the same slot table as NES2), `ball.png` (5x5, 2 rol
 **Known exceptions** (in the move file as `ball_hidden_allow`, which QA respects): on the **N row** only, the ball is behind the body for up to 2 frames in crossover and up to 3 frames in stepover, cruyff, nutmeg and elastico. Fixing that would need either a turn of more than 50° or an engine "x-ray" ball outline.
 
 Build: `python3 tools/author_b.py && python3 tools/build3.py <moves> && python3 tools/qa3.py && python3 tools/previews3.py batchB`
+
+## Batch C: passing and shooting (ball at true depth; the engine owns the ball after `release`)
+| move | frames | contact = release | notes |
+|---|---|---|---|
+| short_pass | 8 | 3 | inside foot, small backswing; no N/S body turn |
+| driven_pass | 9 | 4 | laces, body over the ball, low follow-through |
+| through_ball | 9 | 3 | compact backswing, inside-laces, follow-through toward the target |
+| lofted_pass | 10 | 5 | wide plant, lean back, foot under the ball, high finish |
+| cross | 10 | 5 | open hips, inside-foot wrap, leg swings across the body |
+| chip | 9 | 4 | lean back, toe stabs under the ball, almost no follow-through |
+| powershot | 10 | 6 | plant squash (2), big backswing (3-4), smear (5), hop follow-through, landing squash. **Reworked: ball at true depth** |
+| placed_shot | 9 | 4 | side-foot finesse, follow-through across the body |
+| volley | 10 | 6 | side-on lean away; the dropping incoming ball is in `ball[0..6]` |
+| header | 10 | `head_contact` 5 | crouch (1), spring, arch (4), neck snap (5), land squash (7) |
+| throw_in | 10 | `release` 6 | ball over the head with both hands, arch (4), whip, both feet stay down |
+
+* The ball rests exactly where the striking toe (or head) is on the contact frame; `author_c.py` computes it from the rig.
+* `launch` gives a hint for the engine's ball after release: `speed_mps`, `elev_deg`, and sometimes `curl` / `spin`.
+* New atlas field for every move with a ball: `ball_hidden[dir][f]` is true when the ball is fully covered by the body on that frame. The engine draws the ball's dark outline over the body ("x-ray").
+* QA checks header contact against the head centre (within 7 px).

@@ -207,7 +207,7 @@ def render(mv):
             if pose.get("ball") is not None:
                 w = L2W(pose["ball"], face)
                 front = bool(mv.get("ball_on_top")) or w[1] > sk["pel"][1]  # readability cheat: ball never hidden
-                ball = [int(round(w[0])), int(round(w[1] * 0.75)), int(round(pose["ball"][2])), bool(front)]
+                ball = [int(round(w[0])), int(round(w[1] * 0.75)), int(round(pose["ball"][2])), bool(front)]  # + hidden
             # shadow hint: centre between pelvis and feet on the ground, width from the foot spread
             gpts = [sk["pel"], sk["legR"]["ank"], sk["legL"]["ank"]]
             xs = [p[0] for p in gpts]
@@ -216,6 +216,14 @@ def render(mv):
                       int(max(9, round(max(xs) - min(xs) + 6)))]
             # toe positions for QA (ball contact)
             toes = {k: R.proj(sk[k]["toe"], GX, GY) for k in ("legR", "legL")}
+            toes["head"] = R.proj(sk["head"], GX, GY)
+            if ball is not None and not ball[3]:
+                cx, cy = GX + ball[0], GY + ball[1] - ball[2] - 2
+                cov = sum(1 for yy in range(cy - 2, cy + 3) for xx in range(cx - 2, cx + 3)
+                          if 0 <= yy < CH and 0 <= xx < CW and base[yy, xx] >= 0)
+                ball.append(bool(cov >= 24))
+            elif ball is not None:
+                ball.append(False)
             frs.append(dict(base=base, pat=pats, hair=hairs, band=bands, fx=fx, fxo=fxo, ball=ball, shadow=shadow,
                             toes=toes, face=face0))
         out[d] = frs
@@ -320,7 +328,10 @@ def build(name):
         atlas["root_note"] = ("root_local_m[f] = [forward, right] metres to move the player when frame f starts "
                               "(relative to the row's facing); root_px = the same in screen px per row")
     if data["E"][0]["ball"] is not None or any(fr["ball"] for fr in data["E"]):
-        atlas["ball"] = {d: [fr["ball"] for fr in data[d]] for d in R.DIRS}
+        atlas["ball"] = {d: [fr["ball"][:4] if fr["ball"] else None for fr in data[d]] for d in R.DIRS}
+        atlas["ball_hidden"] = {d: [bool(fr["ball"][4]) if fr["ball"] else False for fr in data[d]] for d in R.DIRS}
+        atlas["ball_hidden_note"] = ("true when the ball (drawn behind the body) is fully covered on that frame: draw its "
+                                     "dark outline over the body ('x-ray')")
         atlas["ball_note"] = ("ball[dir][f] = [dx, dy, h, front] or null: ball ground point relative to origin (px), "
                               "h = height px, front = draw after the body. Draw ../ball.png (5x5, roll frame f%2) "
                               "centred at (dx, dy - h - 2). null = engine owns the ball.")
@@ -344,7 +355,8 @@ def build(name):
         json.dump(atlas, f, indent=1)
     # QA sidecar (not for the game)
     qa = {"bbox": [int(x0), int(y0), fw, fh],
-          "toes": {d: [[list(map(int, fr["toes"]["legR"])), list(map(int, fr["toes"]["legL"]))] for fr in data[d]]
+          "toes": {d: [[list(map(int, fr["toes"]["legR"])), list(map(int, fr["toes"]["legL"])),
+                        list(map(int, fr["toes"]["head"]))] for fr in data[d]]
                    for d in R.DIRS}}
     with open(os.path.join(odir, ".qa_meta.json"), "w") as f:
         json.dump(qa, f)
