@@ -221,7 +221,10 @@ function official(id, skin, kitCol = 3) {
 export class LiveMatch {
   constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1 } = {}) {
     this.crests = crests || [];
-    this.cv = canvas; canvas.width = VW; canvas.height = VH;
+    // phones get a closer camera (fewer metres on screen, bigger players)
+    const narrow = typeof window !== 'undefined' && window.innerWidth < 700;
+    this.VW = narrow ? 560 : VW; this.VH = narrow ? 420 : VH;
+    this.cv = canvas; canvas.width = this.VW; canvas.height = this.VH;
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
@@ -594,8 +597,8 @@ export class LiveMatch {
 
   draw() {
     const g = this.g, E = this.E, b = E.ball;
-    const ox = Math.round(Math.max(0, Math.min(this.pitch.width - VW, sx(this.cam.x) - VW / 2)));
-    const oy = Math.round(Math.max(0, Math.min(this.pitch.height - VH, sy(this.cam.y) - VH / 2)));
+    const ox = Math.round(Math.max(0, Math.min(this.pitch.width - this.VW, sx(this.cam.x) - this.VW / 2)));
+    const oy = Math.round(Math.max(0, Math.min(this.pitch.height - this.VH, sy(this.cam.y) - this.VH / 2)));
     g.drawImage(this.pitch, -ox, -oy);
     const cf = this.excite > 0 ? (Math.floor(this.t * 8) & 1) : Math.floor(this.t * 1.3 + 0.5) % 7 === 0 ? 1 : 0;
     if (this.stadium) {
@@ -603,7 +606,7 @@ export class LiveMatch {
       g.drawImage(this.crowd[(this.excite > 0 ? 4 : 0) + f], -ox, -oy - 2);
       if (oy < 80) {
         const B = this.stadium.meta.files['ad_boards.png'];
-        for (let i = 0, x = sx(-4); x < sx(LEN + 4); i++, x += B.board_w) if (x - ox > -B.board_w && x - ox < VW) g.drawImage(this.stadium.boards[i % 2], 0, (i % B.count) * B.board_h, B.board_w, B.board_h, x - ox, this.boardTop - oy, B.board_w, B.board_h);
+        for (let i = 0, x = sx(-4); x < sx(LEN + 4); i++, x += B.board_w) if (x - ox > -B.board_w && x - ox < this.VW) g.drawImage(this.stadium.boards[i % 2], 0, (i % B.count) * B.board_h, B.board_w, B.board_h, x - ox, this.boardTop - oy, B.board_w, B.board_h);
       }
       const F = this.flagF, ff = Math.floor(this.t * 1000 / F.ms) % F.frames;
       for (const fx of [0, LEN]) for (const fy of [0, WID]) g.drawImage(this.stadium.flag, ff * F.frame_w, 0, F.frame_w, F.frame_h, Math.round(sx(fx) - ox - F.pole_foot[0]), Math.round(sy(fy) - oy - F.pole_foot[1]), F.frame_w, F.frame_h);
@@ -678,25 +681,25 @@ export class LiveMatch {
     if (c && !this.cut) {
       g.font = 'bold 12px ui-monospace, monospace';
       const w = g.measureText(c.p.name).width + 46;
-      g.fillStyle = '#0b0f14cc'; g.fillRect(12, VH - 36, w, 24);
-      g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[c.side].kit.jersey]); g.fillRect(12, VH - 36, 4, 24);
-      g.fillStyle = '#9fb0c4'; g.fillText(String(c.p.num).padStart(2, ' '), 22, VH - 24);
-      g.fillStyle = '#fff'; g.fillText(c.p.name, 44, VH - 24);
+      g.fillStyle = '#0b0f14cc'; g.fillRect(12, this.VH - 36, w, 24);
+      g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[c.side].kit.jersey]); g.fillRect(12, this.VH - 36, 4, 24);
+      g.fillStyle = '#9fb0c4'; g.fillText(String(c.p.num).padStart(2, ' '), 22, this.VH - 24);
+      g.fillStyle = '#fff'; g.fillText(c.p.name, 44, this.VH - 24);
     }
-    if (this.speed > 1) { g.fillStyle = '#0b0f14cc'; g.fillRect(VW - 52, 12, 40, 22); g.fillStyle = '#f2c230'; g.font = 'bold 12px ui-monospace, monospace'; g.fillText(`${this.speed}x`, VW - 44, 23); }
+    if (this.speed > 1) { g.fillStyle = '#0b0f14cc'; g.fillRect(this.VW - 52, 12, 40, 22); g.fillStyle = '#f2c230'; g.font = 'bold 12px ui-monospace, monospace'; g.fillText(`${this.speed}x`, this.VW - 44, 23); }
     if (this.banner) {
       const bn = this.banner, k = Math.min(1, bn.t / 0.18), out = Math.max(0, (bn.t - bn.dur + 0.3) / 0.3);
       g.save(); g.globalAlpha = 1 - out; g.textAlign = 'center';
       if (bn.big) {
         const s = 1 + (1 - k) * 0.8;
-        g.fillStyle = '#0b0f14b0'; g.fillRect(0, VH / 2 - 52, VW, 104);
+        g.fillStyle = '#0b0f14b0'; g.fillRect(0, this.VH / 2 - 52, this.VW, 104);
         g.font = `bold ${Math.round(72 * s)}px ui-monospace, monospace`;
-        g.fillStyle = '#000'; g.fillText(bn.text, VW / 2 + 4, VH / 2 - 6 + 4);
-        g.fillStyle = '#f2c230'; g.fillText(bn.text, VW / 2, VH / 2 - 6);
-        g.font = 'bold 15px ui-monospace, monospace'; g.fillStyle = '#fff'; g.fillText(bn.sub || '', VW / 2, VH / 2 + 36);
+        g.fillStyle = '#000'; g.fillText(bn.text, this.VW / 2 + 4, this.VH / 2 - 6 + 4);
+        g.fillStyle = '#f2c230'; g.fillText(bn.text, this.VW / 2, this.VH / 2 - 6);
+        g.font = 'bold 15px ui-monospace, monospace'; g.fillStyle = '#fff'; g.fillText(bn.sub || '', this.VW / 2, this.VH / 2 + 36);
       } else {
-        g.fillStyle = '#0b0f14d0'; g.fillRect(VW / 2 - 230, 54, 460, 30);
-        g.font = 'bold 14px ui-monospace, monospace'; g.fillStyle = '#fff'; g.fillText(bn.text, VW / 2, 70);
+        g.fillStyle = '#0b0f14d0'; g.fillRect(this.VW / 2 - 230, 54, 460, 30);
+        g.font = 'bold 14px ui-monospace, monospace'; g.fillStyle = '#fff'; g.fillText(bn.text, this.VW / 2, 70);
       }
       g.restore();
     }
@@ -709,15 +712,15 @@ export class LiveMatch {
     const kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.45) : 0;
     const vis = kin * (1 - kout);
     g.save();
-    g.fillStyle = `rgba(5,6,12,${0.55 * vis})`; g.fillRect(0, 0, VW, VH);
+    g.fillStyle = `rgba(5,6,12,${0.55 * vis})`; g.fillRect(0, 0, this.VW, this.VH);
     // diagonal band in the player's colours with speed lines
-    const bh = 236 * vis, cy = VH / 2;
-    g.beginPath(); g.moveTo(0, cy - bh / 2 + 18); g.lineTo(VW, cy - bh / 2 - 18); g.lineTo(VW, cy + bh / 2 - 18); g.lineTo(0, cy + bh / 2 + 18); g.closePath();
+    const bh = 236 * vis, cy = this.VH / 2;
+    g.beginPath(); g.moveTo(0, cy - bh / 2 + 18); g.lineTo(this.VW, cy - bh / 2 - 18); g.lineTo(this.VW, cy + bh / 2 - 18); g.lineTo(0, cy + bh / 2 + 18); g.closePath();
     g.fillStyle = '#0b0f14'; g.fill(); g.clip();
     const dirx = c.side ? 1 : -1;
     for (let i = 0; i < 26; i++) {
       const y = cy - 130 + ((i * 37) % 260), len = 80 + (i * 53) % 220;
-      const x = ((i * 131 + c.t * 1400 * dirx) % (VW + 300) + VW + 300) % (VW + 300) - 150;
+      const x = ((i * 131 + c.t * 1400 * dirx) % (this.VW + 300) + this.VW + 300) % (this.VW + 300) - 150;
       g.fillStyle = i % 3 ? rgb(c.col.map(v => v * 0.55)) : rgb(c.col2);
       g.fillRect(Math.round(x), Math.round(y), len, i % 4 ? 2 : 4);
     }
@@ -727,16 +730,17 @@ export class LiveMatch {
     if (img) {
       const S = Math.max(2, Math.min(4, Math.round(300 / a.frame_h)));
       g.imageSmoothingEnabled = false;
-      g.drawImage(img, Math.round(VW / 2 - o[0] * S + (c.side ? 60 : -60)), Math.round(cy + 96 - o[1] * S), a.frame_w * S, a.frame_h * S);
+      g.drawImage(img, Math.round(this.VW / 2 - o[0] * S + (c.side ? 60 : -60)), Math.round(cy + 96 - o[1] * S), a.frame_w * S, a.frame_h * S);
     }
     g.restore();
     // move name plate
     const slide = (1 - kin) * 400;
     g.save(); g.globalAlpha = 1 - kout;
-    g.font = 'bold 30px ui-monospace, monospace'; g.textBaseline = 'middle';
+    const fs = this.VW < 700 ? 18 : 30;
+    g.font = `bold ${fs}px ui-monospace, monospace`; g.textBaseline = 'middle';
     const label = c.name.toUpperCase() + '!';
     const w = g.measureText(label).width + 40;
-    const x = c.side ? VW - w - 30 + slide : 30 - slide;
+    const x = c.side ? this.VW - w - 14 + slide : 14 - slide;
     g.fillStyle = rgb(c.col); g.fillRect(x, cy - bh / 2 - 6, w, 44);
     g.fillStyle = '#0b0f14'; g.fillRect(x + 4, cy - bh / 2 - 2, w - 8, 36);
     g.fillStyle = '#fff'; g.fillText(label, x + 20, cy - bh / 2 + 16);
