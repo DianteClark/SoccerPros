@@ -89,6 +89,13 @@ def burst(fr, cx, cy, r, col='W', col2='Y'):
             _put(fr, k[1], k[2], ch)
         else:
             _put(fr, k[0], k[1], ch, True)
+    # shockwave ring (flattened ellipse, broken into dashes)
+    rr = R * 1.45
+    for k in range(72):
+        ang = k / 72 * 2 * math.pi
+        if (k // 3) % 3 == 2:
+            continue
+        _put(fr, cx + math.cos(ang) * rr, cy + math.sin(ang) * rr * 0.55, b[1] if math.sin(ang) < 0 else a[1])
     # sparks
     for i in range(6):
         ang = i * 1.047 + 0.5
