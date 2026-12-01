@@ -30,6 +30,11 @@ export async function initSprites() {
     SLOTINFO[v.rgb.join(',')] = { base: v.base || 'outline', tone: v.tone || 'mid', rgb: v.rgb };
   }
   HAIRMETA = await (await fetch(BASE + 'hair/hair.json')).json();
+  try {
+    const pj = await (await fetch('assets/patterns/patterns.json')).json();
+    for (const pt of pj.patterns) PATTERN_FN[pt.name] = new Function('u', 'v', 'back', 'return ' + pt.expr);
+  } catch (e) { /* built-in patterns only */ }
+  try { PORTRAITS = await (await fetch('assets/portraits/portraits.json')).json(); } catch (e) { PORTRAITS = null; }
   return { slots, hair: HAIRMETA };
 }
 export const hairCount = () => (HAIRMETA ? HAIRMETA.styles.length : 41);
@@ -73,7 +78,10 @@ export function lookPalette(player, team, opts = {}) {
 }
 const lookKey = (player, team) => `${team.id}:${player.id}:${JSON.stringify(player.look)}:${team.kit.jersey},${team.kit.trim},${team.kit.pattern}`;
 
-function patternTrim(p, u, v) {
+const PATTERN_FN = {};
+let PORTRAITS = null;
+function patternTrim(p, u, v, back = false) {
+  if (PATTERN_FN[p]) { try { return !!PATTERN_FN[p](u, v, back); } catch (e) { return false; } }
   switch (p) {
     case 'stripes': return Math.floor(u * 6) % 2 === 1;
     case 'hoops': return Math.floor(v * 5) % 2 === 1;
@@ -140,7 +148,7 @@ async function actorFrame(a, actorId, dir, frame, pal, key) {
       const info = SLOTINFO[k];
       let rgb;
       if (!info) rgb = [20, 12, 28];
-      else if (info.base === 'jersey' && uv.data[si + 2] && patternTrim(pal.pattern, uv.data[si] / 255, uv.data[si + 1] / 255)) rgb = cmap(pal, 'trim', info.tone);
+      else if (info.base === 'jersey' && uv.data[si + 2] && patternTrim(pal.pattern, uv.data[si] / 255, uv.data[si + 1] / 255, uv.data[si + 2] < 200)) rgb = cmap(pal, 'trim', info.tone);
       else rgb = cmap(pal, info.base, info.tone);
       const di = (y * fw + x) * 4;
       out.data[di] = rgb[0]; out.data[di + 1] = rgb[1]; out.data[di + 2] = rgb[2]; out.data[di + 3] = 255;
@@ -224,6 +232,51 @@ export async function crestImage(idx, bases) {
     return c;
   })();
   crestCache.set(key, p);
+  return p;
+}
+
+// ---------------------------------------------------------------- UI portraits (64x64 busts)
+// layers: hair back -> bust -> beard -> hair front -> accessory, all recoloured like the sprites
+const portraitCache = new Map();
+export function portraitAvailable() { return !!PORTRAITS; }
+export async function portraitCanvas(player, team) {
+  const key = lookKey(player, team) + ':' + player.role;
+  if (portraitCache.has(key)) return portraitCache.get(key);
+  const p = (async () => {
+    const P = PORTRAITS, L = player.look, base = 'assets/portraits/';
+    const pal = lookPalette(player, team);
+    const N = P.cell | 0 || 64;
+    const c = document.createElement('canvas'); c.width = N; c.height = N;
+    const out = new ImageData(N, N);
+    const paint = (data, row, uvd) => {
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const si = ((row * N + y) * data.width + x) * 4;
+        if (!data.data[si + 3]) continue;
+        const info = SLOTINFO[`${data.data[si]},${data.data[si + 1]},${data.data[si + 2]}`];
+        let rgb;
+        if (!info) rgb = [data.data[si], data.data[si + 1], data.data[si + 2]];
+        else if (uvd && info.base === 'jersey' && uvd.data[si + 2] && patternTrim(pal.pattern, uvd.data[si] / 255, uvd.data[si + 1] / 255, uvd.data[si + 2] < 200)) rgb = cmap(pal, 'trim', info.tone);
+        else rgb = cmap(pal, info.base, info.tone);
+        const di = (y * N + x) * 4;
+        out.data[di] = rgb[0]; out.data[di + 1] = rgb[1]; out.data[di + 2] = rgb[2]; out.data[di + 3] = 255;
+      }
+    };
+    const face = P.faces[(L.face ?? player.id * 7) % P.faces.length];
+    const hair = P.hair[L.hair % P.hair.length];
+    const hairImg = await imageData(base + hair.file);
+    paint(hairImg, 1);
+    paint(await imageData(base + face.file), 0, await imageData(base + face.uv));
+    const beardIdx = L.beard ?? (player.age >= 21 && (player.id * 13) % 5 < 2 ? (player.id * 3) % P.beards.length : -1);
+    if (beardIdx >= 0 && P.beards[beardIdx]) paint(await imageData(base + P.beards[beardIdx].file), 0);
+    paint(hairImg, 0);
+    if (L.headband >= 0) {
+      const acc = P.accessories.find(a => a.name === (L.accessory || 'headband'));
+      if (acc) paint(await imageData(base + acc.file), 0);
+    }
+    c.getContext('2d').putImageData(out, 0, 0);
+    return c;
+  })();
+  portraitCache.set(key, p);
   return p;
 }
 

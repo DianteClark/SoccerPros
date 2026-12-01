@@ -2,7 +2,7 @@
 // Players are steered by the engine; this file only decides how they look: facing (with hysteresis so
 // nobody flickers between directions), stride-synced run cycles, one-shot actions (kick, slide, fall,
 // throw-in, celebrations) and anime cut-ins for special moves.
-import { atlas, composeFrame, dirFromVec } from './sprites.js';
+import { atlas, composeFrame, dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE } from './engine.js';
 
@@ -90,8 +90,40 @@ function decorate(g, home, away) {
   }
 }
 
+// art-team stadium (assets/stadium): crowd strips, ad boards, corner flags, recoloured per club
+async function loadStadium(home, away) {
+  try {
+    const meta = await (await fetch('assets/stadium/stadium.json')).json();
+    const map = {}; for (const v of Object.values(meta.slots)) map[v.rgb.join(',')] = v;
+    const H = KIT_COLOURS[home.kit.jersey], H2 = KIT_COLOURS[home.kit.trim], A = KIT_COLOURS[away.kit.jersey], A2 = KIT_COLOURS[away.kit.trim];
+    const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/stadium/' + src; });
+    const recolour = async (file, bases) => {
+      const img = await load(file);
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height);
+      for (let i = 0; i < d.data.length; i += 4) {
+        if (!d.data[i + 3]) continue;
+        const v = map[`${d.data[i]},${d.data[i + 1]},${d.data[i + 2]}`];
+        if (!v || !bases[v.base]) continue;
+        const rgb = toneRGB(v.base, v.tone, bases);
+        d.data[i] = rgb[0]; d.data[i + 1] = rgb[1]; d.data[i + 2] = rgb[2];
+      }
+      g.putImageData(d, 0, 0);
+      return c;
+    };
+    const bases = { home: H, home2: H2, away: A, away2: A2, seat: [44, 50, 62], board: H, board2: [245, 245, 240] };
+    const crowd = {};
+    for (const k of ['home_idle', 'home_cheer', 'away_idle', 'away_cheer']) crowd[k] = await recolour(`crowd_${k}.png`, bases);
+    const boardsA = await recolour('ad_boards.png', bases);
+    const boardsB = await recolour('ad_boards.png', { ...bases, board: A, board2: [20, 22, 28] });
+    const flag = await recolour('corner_flag.png', bases);
+    return { meta, crowd, boards: [boardsA, boardsB], flag };
+  } catch (e) { return null; }
+}
+
 // art-team pitch (assets/pitch): base image + goal overlays layered with the players
-async function loadArtPitch(home, away) {
+async function loadArtPitch(home, away, deco = true) {
   try {
     const meta = await (await fetch('assets/pitch/pitch.json')).json();
     if (meta.px_per_m_x !== PX || meta.px_per_m_y !== PY || meta.margin !== M) return null;
@@ -99,7 +131,7 @@ async function loadArtPitch(home, away) {
     const base = await img(meta.base || meta.image);
     const c = document.createElement('canvas'); c.width = meta.width; c.height = meta.height;
     const g = c.getContext('2d'); g.drawImage(base, 0, 0);
-    decorate(g, home, away);
+    if (deco) decorate(g, home, away);
     const goals = [];
     for (const [k, side] of [['left', 0], ['right', 1]]) { const G = meta.goals[k]; goals.push({ side, img: await img(G.file), x: G.x, y: G.y }); }
     return { canvas: c, goals };
@@ -178,10 +210,10 @@ function ballFrames() {
 }
 
 // ---------------------------------------------------------------- officials
-function official(id, skin) {
+function official(id, skin, kitCol = 3) {
   return {
     player: { id, role: 'REF', look: { skin, hair: [0, 3, 7, 12][id.length % 4], hairCol: 0, longSleeve: false, longSock: true, boot: 0, headband: -1, armband: false } },
-    team: { id: 'ref', kit: { jersey: 3, trim: 4, pattern: 'plain', shorts: 3, sock: 3 } },
+    team: { id: 'ref' + kitCol, kit: { jersey: kitCol, trim: kitCol === 3 ? 4 : 3, pattern: 'plain', shorts: 3, sock: kitCol } },
   };
 }
 
@@ -201,23 +233,54 @@ export class LiveMatch {
     this.ready = new Map(); this.promises = new Map();
     this.cam = { x: LEN / 2, y: WID / 2, vx: 0, vy: 0 };
     this.banner = null; this.cut = null; this.excite = 0; this.ballRoll = 0;
+    // kit clash: the away side changes kit (render-only clone of the team)
+    const cd = (a, c) => Math.hypot(...KIT_COLOURS[a].map((v, i) => v - KIT_COLOURS[c][i]));
+    const hk = home.kit, ak = away.kit;
+    let awayLook = away;
+    if (cd(hk.jersey, ak.jersey) < 140) {
+      const alt = [ak.trim, 2, 3, 4, 8, 0, 1].find(j => cd(j, hk.jersey) >= 140 && cd(j, hk.trim) >= 60) ?? 2;
+      const trim = cd(ak.jersey, alt) >= 100 ? ak.jersey : (alt === 3 ? 2 : 3);
+      awayLook = { ...away, id: away.id + ':alt', kit: { ...ak, jersey: alt, trim, shorts: alt, sock: alt } };
+    }
+    this.kitTeam = [home, awayLook];
     this.look = new Map();
-    for (const pl of this.E.players) this.look.set(pl, { dir: pl.side ? 'W' : 'E', cand: null, candT: 0, phase: Math.random() * 8, act: null, seenAct: 0, cast: { main: { player: pl.p, team: pl.team }, main_keeper: { player: pl.p, team: pl.team } } });
+    for (const pl of this.E.players) { const t = this.kitTeam[pl.side]; this.look.set(pl, { dir: pl.side ? 'W' : 'E', cand: null, candT: 0, phase: Math.random() * 8, act: null, seenAct: 0, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } }); }
+    // the officials wear a colour that clashes with nobody
+    const used = [hk.jersey, this.kitTeam[1].kit.jersey];
+    const refKit = [3, 11, 14, 12, 0, 6].find(j => used.every(u => cd(j, u) >= 140)) ?? 12;   // never yellow: keepers wear it
     // officials: referee + two assistants on the diagonal system
     this.refs = [
-      { kind: 'ref', x: LEN / 2 - 6, y: WID / 2 + 8, vx: 0, vy: 0, ...official('ref', 2) },
-      { kind: 'ar', top: true, x: LEN * 0.75, y: -1.2, vx: 0, vy: 0, ...official('ar1', 4) },
-      { kind: 'ar', top: false, x: LEN * 0.25, y: WID + 1.2, vx: 0, vy: 0, ...official('ar2', 1) },
+      { kind: 'ref', x: LEN / 2 - 6, y: WID / 2 + 8, vx: 0, vy: 0, ...official('ref', 2, refKit) },
+      { kind: 'ar', top: true, x: LEN * 0.75, y: -1.2, vx: 0, vy: 0, ...official('ar1', 4, refKit) },
+      { kind: 'ar', top: false, x: LEN * 0.25, y: WID + 1.2, vx: 0, vy: 0, ...official('ar2', 1, refKit) },
     ];
     for (const o of this.refs) o.look = { dir: 'S', cand: null, candT: 0, phase: 0, act: null, cast: { main: { player: o.player, team: o.team } } };
   }
 
   async preload(progress) {
-    const art = await loadArtPitch(this.home, this.away);
+    const st = this.stadium = await loadStadium(this.home, this.away);
+    const art = await loadArtPitch(this.home, this.away, !st);
     if (art) { this.pitch = art.canvas; this.goalArt = art.goals; }
+    if (st) {
+      // crowd strips (home fans left, away fans right) baked per frame into full-width canvases; boards in front
+      const W = this.pitch.width, fw = st.meta.files['crowd_home_idle.png'].frame_w, fh = st.meta.files['crowd_home_idle.png'].frame_h;
+      this.crowd = [];
+      for (const mood of ['idle', 'cheer']) for (let f = 0; f < 4; f++) {
+        const c = document.createElement('canvas'); c.width = W; c.height = fh; const g = c.getContext('2d');
+        for (let x = 0; x < W; x += fw) g.drawImage(st.crowd[(x < W / 2 ? 'home_' : 'away_') + mood], f * fw, 0, fw, fh, x, 0, fw, fh);
+        this.crowd.push(c);
+      }
+      const B = st.meta.files['ad_boards.png'], pg = this.pitch.getContext('2d');
+      const boardRow = (y, flip) => { for (let i = 0, x = sx(-4); x < sx(LEN + 4); i++, x += B.board_w) { const k = (i + (flip ? 5 : 0)) % B.count; pg.drawImage(st.boards[(i + (flip ? 1 : 0)) % 2], 0, k * B.board_h, B.board_w, B.board_h, x, y, B.board_w, B.board_h); } };
+      this.boardTop = sy(0) - 22; this.boardRow = boardRow;
+      boardRow(sy(WID) + 22, true);
+      this.flagF = st.meta.files['corner_flag.png'];
+    }
     const A = this.A = {};
     for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle', 'keeper_dive_left_low', 'keeper_dive_right_low', 'keeper_dive_left_high', 'keeper_dive_right_high']) A[m] = await atlas('base', m);
     A.throw_in = await atlas('set_pieces', 'throw_in');
+    for (const m of ['ref_whistle', 'ref_card_yellow', 'ref_card_red', 'ref_point', 'linesman_flag_up', 'linesman_run']) A[m] = await atlas('officials', m);
+    for (const o of this.refs) o.look.runA = o.kind === 'ar' && A.linesman_run ? A.linesman_run : null;
     this.fxShadows = !!(A.run && A.run.fx);            // v3 exports carry a ground shadow in fx.png
     for (const c of CELEB) A[c] = await atlas('celebrations', c);
     // special-move atlases for everything the 22 players can do (json only; frames are dressed on demand)
@@ -286,6 +349,14 @@ export class LiveMatch {
     while (this.evSeen < ev.length) {
       const e = ev[this.evSeen++];
       this.onEvent(e);
+      const ref = this.refs[0];
+      if (e.type === 'foul') this.officialAct(ref, 'ref_whistle');
+      else if (e.type === 'yellow' || e.type === 'red') { if (ref.look.act) ref.look.act.next = this.A['ref_card_' + e.type]; else this.officialAct(ref, 'ref_card_' + e.type); }
+      else if (e.type === 'goal') this.officialAct(ref, 'ref_point', null, LEN / 2, WID / 2);
+      else if (['throw', 'corner', 'goalkick'].includes(e.type)) {
+        const b = this.E.ball, ar = this.refs.slice(1).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
+        this.officialAct(ar, 'linesman_flag_up');
+      }
       if (e.type === 'goal') { this.banner = { text: 'GOAL!', sub: e.text.replace(/^GOAL! /, ''), t: 0, dur: 2.6, big: true }; this.excite = 4; }
       else if (['halftime', 'fulltime', 'kickoff'].includes(e.type)) this.banner = { text: e.text, t: 0, dur: 2.2 };
       else if (e.type === 'save' || e.type === 'post' || e.type === 'bar') this.excite = Math.max(this.excite, 1.5);
@@ -349,6 +420,23 @@ export class LiveMatch {
     if (!E.pendingGoal) this.celebrated = null;
   }
 
+  advanceAct(L, dt) {
+    if (!L.act) return;
+    L.act.ft += dt * 1000;
+    while (L.act && L.act.ft >= L.act.a.durations[L.act.f]) {
+      L.act.ft -= L.act.a.durations[L.act.f]; L.act.f++;
+      if (L.act.f >= L.act.a.frames) L.act = L.act.next ? { a: L.act.next, f: 0, ft: 0, dir: L.act.dir, next: L.act.then || null } : null;
+    }
+  }
+  officialAct(o, name, then = null, tx = null, ty = null) {
+    const a = this.A[name]; if (!a) return;
+    const b = this.E.ball;
+    const dir = o.kind === 'ar' ? (o.top ? 'S' : 'N') : dirFromVec(((tx ?? b.x) - o.x) * PX, ((ty ?? b.y) - o.y) * PY);
+    o.look.dir = dir;
+    o.look.act = { a, f: 0, ft: 0, dir, next: then ? this.A[then] : null };
+    for (const n of [name, then]) if (n && this.A[n]) for (let f = 0; f < this.A[n].frames; f++) this.req(this.A[n], dir, f, o.look.cast);
+  }
+
   startAct(pl, L, name) {
     const A = this.A, b = this.E.ball;
     let a = null, next = null, dir = L.dir;
@@ -388,7 +476,11 @@ export class LiveMatch {
       const wx = d > 0.05 ? dx / d * want : 0, wy = d > 0.05 ? dy / d * want : 0;
       o.vx += (wx - o.vx) * Math.min(1, dt * 3); o.vy += (wy - o.vy) * Math.min(1, dt * 3);
       o.x += o.vx * dt; o.y += o.vy * dt;
-      const L = o.look, sp = Math.hypot(o.vx, o.vy);
+      const L = o.look;
+      this.advanceAct(L, dt);
+      if (L.act) { o.vx *= 0.8; o.vy *= 0.8; }
+      const sp = Math.hypot(o.vx, o.vy);
+      if (L.act) continue;
       const want2 = sp > 0.9 ? dirFromVec(o.vx * PX, o.vy * PY) : dirFromVec((b.x - o.x) * PX, (b.y - o.y) * PY);
       if (want2 !== L.dir) { if (want2 === L.cand) L.candT += dt; else { L.cand = want2; L.candT = 0; } if (L.candT > 0.25) L.dir = want2; }
       L.speed = sp; L.phase += (sp > 0.35 ? Math.max(sp, 3.2) * (8 / 3.9) : 4) * dt;
@@ -414,17 +506,17 @@ export class LiveMatch {
     const pl = h.player;
     const keeperMove = MOVE_CAT[h.move] === 'keeper';
     const dir = keeperMove ? (pl.side ? 'W' : 'E') : (pl.side ? 'W' : 'E');
-    const cast = { main: { player: pl.p, team: pl.team }, main_keeper: { player: pl.p, team: pl.team } };
+    const cast = { main: { player: pl.p, team: this.kitTeam[pl.side] }, main_keeper: { player: pl.p, team: this.kitTeam[pl.side] } };
     const opps = E.players.filter(o => o.side !== pl.side);
     const near = h.other && h.other.side !== pl.side ? h.other : opps.filter(o => !o.gk).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0];
     for (const id of a.actors) {
-      if (id.startsWith('opp')) { const o = id === 'opp1' ? near : opps.filter(x => !x.gk)[(+id.slice(3) || 1) % 10]; if (o) cast[id] = { player: o.p, team: o.team }; }
-      if (id.startsWith('keeper')) { const k = opps.find(o => o.gk); if (k) cast[id] = { player: k.p, team: k.team }; }
-      if (id.startsWith('mate')) { const m = E.players.filter(x => x.side === pl.side && x !== pl && !x.gk).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0]; if (m) cast[id] = { player: m.p, team: m.team }; }
+      if (id.startsWith('opp')) { const o = id === 'opp1' ? near : opps.filter(x => !x.gk)[(+id.slice(3) || 1) % 10]; if (o) cast[id] = { player: o.p, team: this.kitTeam[o.side] }; }
+      if (id.startsWith('keeper')) { const k = opps.find(o => o.gk); if (k) cast[id] = { player: k.p, team: this.kitTeam[k.side] }; }
+      if (id.startsWith('mate')) { const m = E.players.filter(x => x.side === pl.side && x !== pl && !x.gk).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0]; if (m) cast[id] = { player: m.p, team: this.kitTeam[m.side] }; }
     }
     const jobs = [];
     for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, dir, f, cast));
-    this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: prettyMove(h.move), side: pl.side, col: KIT_COLOURS[pl.team.kit.jersey], col2: KIT_COLOURS[pl.team.kit.trim] };
+    this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: prettyMove(h.move), side: pl.side, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
     const cut = this.cut;
     Promise.all(jobs).then(() => { if (this.cut === cut) cut.stage = 'in'; });
   }
@@ -460,7 +552,7 @@ export class LiveMatch {
       if (this.sprite(g, a, L.act.dir, f, L.cast, x, y, ox, oy)) return;
     }
     const moving = L.speed > 0.35;
-    const a = moving ? A.run : A.idle;
+    const a = moving ? (L.runA || A.run) : A.idle;
     const f = Math.floor(L.phase) % a.frames;
     if (!this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy)) this.sprite(g, A.idle, L.dir, 0, L.cast, x, y, ox, oy);
   }
@@ -476,7 +568,16 @@ export class LiveMatch {
     const oy = Math.round(Math.max(0, Math.min(this.pitch.height - VH, sy(this.cam.y) - VH / 2)));
     g.drawImage(this.pitch, -ox, -oy);
     const cf = this.excite > 0 ? (Math.floor(this.t * 8) & 1) : Math.floor(this.t * 1.3 + 0.5) % 7 === 0 ? 1 : 0;
-    g.drawImage(this.crowd[cf], -ox, -oy);
+    if (this.stadium) {
+      const f = Math.floor(this.t * (this.excite > 0 ? 8 : 5)) % 4;
+      g.drawImage(this.crowd[(this.excite > 0 ? 4 : 0) + f], -ox, -oy - 2);
+      if (oy < 80) {
+        const B = this.stadium.meta.files['ad_boards.png'];
+        for (let i = 0, x = sx(-4); x < sx(LEN + 4); i++, x += B.board_w) if (x - ox > -B.board_w && x - ox < VW) g.drawImage(this.stadium.boards[i % 2], 0, (i % B.count) * B.board_h, B.board_w, B.board_h, x - ox, this.boardTop - oy, B.board_w, B.board_h);
+      }
+      const F = this.flagF, ff = Math.floor(this.t * 1000 / F.ms) % F.frames;
+      for (const fx of [0, LEN]) for (const fy of [0, WID]) g.drawImage(this.stadium.flag, ff * F.frame_w, 0, F.frame_w, F.frame_h, Math.round(sx(fx) - ox - F.pole_foot[0]), Math.round(sy(fy) - oy - F.pole_foot[1]), F.frame_w, F.frame_h);
+    } else g.drawImage(this.crowd[cf], -ox, -oy);
     // depth-sorted scene: players, officials, ball, near goal frames
     const items = [];
     for (const pl of E.players) items.push({ y: pl.y, pl });
@@ -502,7 +603,7 @@ export class LiveMatch {
         if (it.pl === carrier && !this.cut) {
           const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) - 62;
           g.fillStyle = '#111'; g.fillRect(X - 4, Y - 1, 9, 5);
-          g.fillStyle = rgb(KIT_COLOURS[it.pl.team.kit.jersey]); g.fillRect(X - 3, Y, 7, 1); g.fillRect(X - 2, Y + 1, 5, 1); g.fillRect(X - 1, Y + 2, 3, 1);
+          g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[it.pl.side].kit.jersey]); g.fillRect(X - 3, Y, 7, 1); g.fillRect(X - 2, Y + 1, 5, 1); g.fillRect(X - 1, Y + 2, 3, 1);
         }
       } else if (it.o) {
         this.drawActor(g, it.o.look, it.o.x, it.o.y, ox, oy);
@@ -538,7 +639,7 @@ export class LiveMatch {
       g.font = 'bold 12px ui-monospace, monospace';
       const w = g.measureText(c.p.name).width + 46;
       g.fillStyle = '#0b0f14cc'; g.fillRect(12, VH - 36, w, 24);
-      g.fillStyle = rgb(KIT_COLOURS[c.team.kit.jersey]); g.fillRect(12, VH - 36, 4, 24);
+      g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[c.side].kit.jersey]); g.fillRect(12, VH - 36, 4, 24);
       g.fillStyle = '#9fb0c4'; g.fillText(String(c.p.num).padStart(2, ' '), 22, VH - 24);
       g.fillStyle = '#fff'; g.fillText(c.p.name, 44, VH - 24);
     }

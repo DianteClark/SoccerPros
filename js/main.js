@@ -1,7 +1,7 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
   FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength } from './data.js';
-import { initSprites, atlas, composeFrame, crestImage } from './sprites.js';
+import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
 
@@ -38,6 +38,13 @@ const kitSwatch = t => el('span', { class: 'kit', style: `background:linear-grad
 
 // ---------------------------------------------------------------- portraits
 async function portrait(p, t, px = 3, dir = 'S', crop = true) {
+  if (crop && portraitAvailable()) {
+    const img = await portraitCanvas(p, t);
+    const S = Math.max(1, Math.round(px * 36 / 64));
+    const c = el('canvas', { class: 'portrait', style: `width:${64 * S}px;height:${64 * S}px;image-rendering:pixelated` });
+    c.width = 64; c.height = 64; c.getContext('2d').drawImage(img, 0, 0);
+    return c;
+  }
   const a = await atlas('base', 'idle');
   const fr = await composeFrame(a, dir, 0, { main: { player: p, team: t } }, { fx: false });
   const c = el('canvas');

@@ -99,7 +99,7 @@ const CITY = ['Harbor', 'Ironvale', 'Northgate', 'Redcliff', 'Stonebridge', 'Wes
 const SUFFIX = ['FC', 'United', 'City', 'Athletic', 'Rovers', 'Wanderers', 'Albion', 'Town', 'SC', 'Rangers', 'Dynamo', 'Sporting', 'Olympic', 'Star'];
 export const KIT_COLOURS = [[220, 30, 40], [30, 90, 200], [250, 250, 250], [20, 20, 24], [250, 200, 20], [20, 140, 60], [120, 30, 140],
   [250, 120, 20], [110, 190, 240], [130, 20, 40], [0, 80, 70], [240, 120, 170], [90, 90, 100], [200, 170, 110], [0, 170, 170], [60, 40, 120]];
-export const PATTERNS = ['plain', 'stripes', 'hoops', 'halves', 'sash', 'pinstripes', 'center_stripe', 'chevron', 'quarters', 'shoulders'];
+export const PATTERNS = ['plain', 'stripes', 'hoops', 'halves', 'sash', 'pinstripes', 'center_stripe', 'chevron', 'quarters', 'shoulders', 'wide_stripes', 'thin_hoops', 'chest_band', 'tri_band', 'twin_stripes', 'side_panels', 'yoke_v', 'arrow', 'diagonal_stripes', 'checkers', 'harlequin', 'cross', 'sash_reverse', 'fade', 'pinstripe_hoops', 'half_hoops', 'left_stripe', 'collar_band', 'waist_band', 'diamond', 'back_panel'];
 export const SKIN = [[255, 214, 170], [241, 194, 150], [224, 172, 128], [198, 140, 96], [171, 112, 72], [141, 85, 50], [112, 64, 38], [86, 48, 28]];
 export const HAIR_COL = [[20, 16, 18], [58, 36, 22], [96, 60, 34], [140, 96, 56], [214, 176, 98], [240, 226, 170], [176, 64, 26], [122, 40, 30],
   [200, 200, 200], [60, 90, 200], [220, 80, 160], [40, 160, 90]];
