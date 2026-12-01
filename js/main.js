@@ -86,11 +86,28 @@ function hexagon(p, size = 240) {
 }
 
 // ---------------------------------------------------------------- navigation
-const SCREENS = { hub: 'Club', kit: 'Kit & crest', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers', moves: 'Moves' };
+const SCREENS = { hub: 'Club', kit: 'Kit', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers', moves: 'Moves' };
+const ICONS = ['club', 'squad', 'tactics', 'league', 'cup', 'fixtures', 'training', 'transfers', 'kit', 'moves', 'play', 'settings', 'back', 'sound_on', 'sound_off', 'speed', 'drawer', 'fullscreen', 'skip'];
+const SCREEN_ICON = { hub: 'club', kit: 'kit', squad: 'squad', tactics: 'tactics', league: 'league', cup: 'cup', fixtures: 'fixtures', training: 'training', transfers: 'transfers', moves: 'moves' };
+const icon = (name, cls = '') => el('i', { class: 'ico ' + cls, style: `--ix:${ICONS.indexOf(name)}` });
+// tiny UI blip (created on first tap)
+let uiCtx = null;
+function blip(f = 660, d = 0.05) {
+  try {
+    if (localStorage.getItem('soccerpros-muted') === '1') return;
+    uiCtx = uiCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = uiCtx.createOscillator(), g = uiCtx.createGain(), t = uiCtx.currentTime;
+    o.type = 'square'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + d);
+    g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.03);
+    o.connect(g); g.connect(uiCtx.destination); o.start(t); o.stop(t + d + 0.05);
+  } catch (e) { /* no audio */ }
+}
+document.addEventListener('pointerdown', e => { if (e.target.closest('button')) blip(e.target.closest('button.primary, button.gold') ? 880 : 620); }, { passive: true });
 function nav(active) {
   const n = $('#nav'); n.innerHTML = '';
-  if (!W || W.myTeam == null) return;
-  for (const [k, label] of Object.entries(SCREENS)) n.append(el('button', { class: k === active ? 'active' : '', onclick: () => show(k) }, label));
+  document.body.classList.toggle('no-rail', !W || W.myTeam == null);
+  if (!W || W.myTeam == null) { $('#clubchip').innerHTML = ''; return; }
+  for (const [k, label] of Object.entries(SCREENS)) n.append(el('button', { class: 'railbtn' + (k === active ? ' active' : ''), onclick: () => show(k) }, icon(SCREEN_ICON[k] || 'club'), el('span', {}, label)));
   const t = me();
   const chip = $('#clubchip'); chip.innerHTML = '';
   chip.append(crest(t, 22), el('span', {}, t.name), el('span', { class: 'pill' }, W.week >= W.fixtures.length ? `Season ${W.season} · complete` : `Season ${W.season} · Week ${W.week + 1}/${W.fixtures.length}`));
@@ -100,6 +117,7 @@ function show(screen, arg) {
   if (view) { view.stop(); view = null; }
   nav(screen);
   const s = $('#screen'); s.innerHTML = '';
+  s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter');
   ({ start: screenStart, hub: screenHub, squad: screenSquad, player: screenPlayer, tactics: screenTactics, league: screenLeague,
      fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook, moves: screenMoves })[screen](s, arg);
   window.scrollTo(0, 0);
@@ -107,6 +125,8 @@ function show(screen, arg) {
 
 // ---------------------------------------------------------------- screens
 function screenStart(s) {
+  s.append(el('div', { class: 'hero splash' }, el('img', { class: 'splashimg', src: 'assets/ui/splash_2x.png', alt: '' }),
+    el('div', { class: 'herotext' }, el('img', { class: 'logo big', src: 'assets/ui/logo_2x.png', alt: 'SOCCERPROS' }), el('div', {}, 'Pixel football. Real physics. Anime flair.'))));
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'New career — choose your club'),
     el('p', { class: 'dim' }, 'Pick a club, set your tactics, buy and sell players, and chase the league and the Pixel Cup. Watch matches live: every pass, tackle and shot is simulated with real ball physics, and the better your players, the more of their special moves you will see.')));
   const grid = el('div', { class: 'grid3' });
@@ -133,12 +153,16 @@ async function screenHub(s) {
   const top = el('div', { class: 'grid2' });
   const left = el('div', { class: 'panel' }, el('h2', {}, !nf ? 'Season over' : nf.cup ? `Next match · ${CUP_NAME} ${nf.cup}` : 'Next match'));
   if (nf) {
-    left.append(el('div', { class: 'row', style: 'justify-content:center;gap:24px' },
-      el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)), el('div', { class: 'score' }, 'VS'),
-      el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
-      el('div', { class: 'row', style: 'justify-content:center;margin-top:12px' },
-        el('button', { class: 'primary', onclick: () => show('match', { watch: true }) }, '▶ Watch match'),
-        el('button', { onclick: () => show('match', { watch: false }) }, 'Quick sim')));
+    left.classList.add('matchhero');
+    const kc = t2 => `rgb(${KIT_COLOURS[t2.kit.jersey].join(',')})`;
+    left.style.setProperty('--home', kc(nf.home)); left.style.setProperty('--away', kc(nf.away));
+    left.append(el('div', { class: 'heroteams' },
+      el('div', { class: 'heroteam' }, crest(nf.home, 72), el('b', {}, nf.home.name), el('span', { class: 'dim' }, `strength ${teamStrength(nf.home)}`)),
+      el('div', { class: 'vs' }, 'VS'),
+      el('div', { class: 'heroteam' }, crest(nf.away, 72), el('b', {}, nf.away.name), el('span', { class: 'dim' }, `strength ${teamStrength(nf.away)}`))),
+      el('div', { class: 'row', style: 'justify-content:center;margin-top:10px;gap:12px' },
+        el('button', { class: 'gold big', onclick: () => show('match', { watch: true }) }, icon('play', 'sm'), ' Watch match'),
+        el('button', { onclick: () => show('match', { watch: false }) }, icon('skip', 'sm'), ' Quick sim')));
   } else {
     // end-of-season review
     const tb2 = table(W), champ = team(tb2[0].id);
@@ -163,6 +187,7 @@ async function screenHub(s) {
       (t.trophies || []).length ? el('div', {}, '🏆 ', t.trophies.join(', ')) : '')),
     el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { onclick: () => { if (confirm('Start a brand new career? Your current save will be replaced.')) { localStorage.removeItem(SAVE); boot(true); } } }, 'New career')));
   top.append(left, right);
+  s.append(top);
   if (!W.seenGuide) {
     s.append(el('div', { class: 'panel guide' }, el('h2', {}, 'How to play'),
       el('ul', {},
@@ -173,7 +198,6 @@ async function screenHub(s) {
         el('li', {}, 'Keep the board happy (target on the Club panel), win the league and the ', el('b', {}, CUP_NAME), '.')),
       el('button', { class: 'small', onclick: e => { W.seenGuide = true; save(); e.target.closest('.panel').remove(); } }, 'Got it')));
   }
-  s.append(top);
   if ((W.history || []).length || (t.trophies || []).length) {
     s.append(el('div', { class: 'panel' }, el('h2', {}, 'Club history'),
       (t.trophies || []).length ? el('div', {}, '🏆 ', t.trophies.join(' · ')) : el('div', { class: 'dim' }, 'No trophies yet.'),

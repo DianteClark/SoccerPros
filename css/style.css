@@ -183,3 +183,66 @@ a { color: var(--text); text-decoration: none; } a:hover { color: var(--accent);
 .abdot { display: inline-block; width: 16px; text-align: center; font-size: 10px; font-weight: bold; border-radius: 3px; margin-right: 2px; color: #0b0f14; opacity: 0.35; }
 .abdot.t-B { background: #39d06e; } .abdot.t-A { background: #f2c230; } .abdot.t-S { background: #ff4fd8; }
 .abdot.ready { opacity: 1; box-shadow: 0 0 6px currentColor; }
+
+/* ================================================================ menu overhaul: pixel UI kit */
+body { background: #10151c url(../assets/ui/menu_bg.png) repeat; background-size: 128px 128px; image-rendering: auto; }
+#app { padding-left: 76px; }
+body.no-rail #app { padding-left: 0; }
+#rail { position: fixed; left: 0; top: 0; bottom: 0; width: 76px; z-index: 10; background: rgba(8,11,16,0.92); border-right: 2px solid var(--line);
+  overflow-y: auto; scrollbar-width: none; padding: calc(6px + env(safe-area-inset-top)) 4px 8px calc(4px + env(safe-area-inset-left)); }
+#rail::-webkit-scrollbar { display: none; }
+body.no-rail #rail { display: none; }
+#nav { display: flex; flex-direction: column; gap: 4px; flex-wrap: nowrap; }
+.railbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 6px 2px; border: 0 !important; background: transparent !important;
+  border-radius: 8px; color: var(--dim); font-size: 10px; transition: background 0.15s, color 0.15s, transform 0.1s; }
+.railbtn:hover { color: #fff; background: rgba(255,255,255,0.05) !important; }
+.railbtn.active { color: var(--accent2); background: rgba(242,194,48,0.1) !important; }
+.railbtn.active .ico { filter: drop-shadow(0 0 6px rgba(242,194,48,0.6)); }
+.railbtn:active { transform: scale(0.94); }
+.ico { display: inline-block; width: 32px; height: 32px; background: url(../assets/ui/icons_48.png) no-repeat; background-size: calc(19 * 50px * 32 / 48) calc(50px * 32 / 48);
+  background-position: calc(var(--ix) * -50px * 32 / 48 - 1px * 32 / 48) calc(-1px * 32 / 48); image-rendering: pixelated; flex: 0 0 auto; }
+.ico.sm { width: 20px; height: 20px; background-size: calc(19 * 50px * 20 / 48) calc(50px * 20 / 48); background-position: calc(var(--ix) * -50px * 20 / 48 - 20px / 48) calc(-20px / 48); vertical-align: -4px; }
+#topbar { background: rgba(8,11,16,0.85); backdrop-filter: blur(4px); position: sticky; top: 0; z-index: 9; gap: 10px; }
+#topbar .logo { height: 22px; image-rendering: pixelated; }
+.brand { display: none; }
+/* 9-slice pixel frames */
+.panel { border: 10px solid transparent; border-image: url(../assets/ui/panel.png) 10 fill stretch; background: none; border-radius: 0; image-rendering: pixelated; padding: 6px 8px; }
+.panel .panel { border-image-source: url(../assets/ui/panel_dark.png); border-image-slice: 8 fill; border-width: 8px; }
+button { border: 6px solid transparent; border-image: url(../assets/ui/button.png) 6 fill stretch; background: none; border-radius: 0; padding: 2px 10px; image-rendering: pixelated;
+  transition: transform 0.08s, filter 0.15s; }
+button:hover { border-image-source: url(../assets/ui/button_hover.png); border-color: transparent; }
+button:active { border-image-source: url(../assets/ui/button_pressed.png); transform: translateY(1px); }
+button.primary { border-image-source: url(../assets/ui/button_primary.png); background: none; color: #08110b; }
+button.primary:hover { border-image-source: url(../assets/ui/button_primary_hover.png); }
+button.primary:active { border-image-source: url(../assets/ui/button_primary_pressed.png); }
+button.gold { border-image-source: url(../assets/ui/button_gold.png); color: #1a1205; font-weight: 900; }
+button.big { font-size: 16px; padding: 6px 18px; letter-spacing: 1px; animation: pulse 1.8s ease-in-out infinite; }
+button.on { filter: brightness(1.25); }
+button.small { padding: 0 6px; font-size: 12px; border-width: 5px; }
+@keyframes pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18) drop-shadow(0 0 8px rgba(242,194,48,0.5)); } }
+/* screen transitions */
+#screen.enter > * { animation: enter 0.24s cubic-bezier(.2,.8,.2,1) both; }
+#screen.enter > *:nth-child(2) { animation-delay: 0.04s; } #screen.enter > *:nth-child(3) { animation-delay: 0.08s; } #screen.enter > *:nth-child(4) { animation-delay: 0.12s; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* hero cards */
+.hero.splash { position: relative; margin-bottom: 10px; border: 2px solid var(--line); overflow: hidden; }
+.splashimg { display: block; width: 100%; max-height: 300px; object-fit: cover; image-rendering: pixelated; }
+.herotext { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px; text-align: center; background: linear-gradient(transparent, rgba(5,7,12,0.9)); font-size: 13px; }
+.logo.big { height: 44px; image-rendering: pixelated; display: block; margin: 0 auto 6px; }
+.matchhero { background: linear-gradient(100deg, color-mix(in srgb, var(--home) 22%, transparent), transparent 45%, transparent 55%, color-mix(in srgb, var(--away) 22%, transparent)); }
+.heroteams { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.heroteam { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 110px; text-align: center; }
+.heroteam .crest { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.5)); }
+.vs { font-size: 26px; font-weight: 900; color: var(--accent2); text-shadow: 2px 2px 0 #000; letter-spacing: 2px; }
+/* match mode: no rail */
+body.match-mode #rail { display: none; }
+body.match-mode #app { padding-left: 0; }
+@media (orientation: landscape) and (max-height: 520px) {
+  #app { padding-left: 64px; } #rail { width: 64px; }
+  .ico { width: 28px; height: 28px; background-size: calc(19 * 50px * 28 / 48) calc(50px * 28 / 48); background-position: calc(var(--ix) * -50px * 28 / 48 - 28px / 48) calc(-28px / 48); }
+  .railbtn { padding: 4px 1px; font-size: 9px; }
+  #topbar { padding: 3px 8px; } #topbar .logo { height: 18px; }
+  .splashimg { max-height: 170px; } .logo.big { height: 30px; }
+  .panel { border-width: 8px; border-image-width: 8px; }
+}
+@media (max-width: 600px) and (orientation: portrait) { #app { padding-left: 0; } #rail { display: none; } }
