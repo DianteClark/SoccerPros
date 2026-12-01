@@ -190,3 +190,38 @@ export function aiTransfers(W) {
     autoLineup(buyer);
   }
 }
+
+// ---------------------------------------------------------------- the board
+export function boardTarget(W) {
+  const rank = W.teams.slice().sort((a, b) => teamStrength(b) - teamStrength(a)).findIndex(t => t.id === W.myTeam) + 1;
+  const target = rank <= 2 ? 1 : rank <= 4 ? 4 : rank <= 8 ? 8 : rank <= 12 ? 12 : 14;
+  const text = { 1: 'Win the league', 4: 'Finish in the top 4', 8: 'Finish in the top half', 12: 'Finish 12th or better', 14: 'Avoid the bottom two' }[target];
+  return { target, text, rank };
+}
+export function newBoard(W) {
+  const b = boardTarget(W);
+  W.board = { season: W.season, target: b.target, text: b.text, confidence: Math.max(55, W.board ? W.board.confidence : 60), sacked: false };
+}
+// after each league result of the user's team
+export function boardReact(W, res, home, away, pos) {
+  const B = W.board; if (!B) return;
+  const mine = home.id === W.myTeam ? 0 : 1;
+  const [f, a] = mine ? [res.ag, res.hg] : [res.hg, res.ag];
+  const opp = mine ? home : away, me = mine ? away : home;
+  const diff = (teamStrength(opp) - teamStrength(me)) / 4;           // credit for beating stronger sides
+  let d = f > a ? 3 + Math.max(0, diff) : f === a ? 0.5 + diff * 0.4 : -4 + Math.max(0, diff) * 0.5;
+  d += (B.target - pos) * 0.25;                                       // where we sit vs the target
+  B.confidence = Math.max(0, Math.min(100, Math.round(B.confidence + d)));
+  if (B.confidence <= 8 && W.week > 6) B.sacked = true;
+}
+export function boardSeasonEnd(W, pos) {
+  const B = W.board; if (!B) return;
+  const d = (B.target - pos) * 6 + (pos <= B.target ? 12 : -8);
+  B.confidence = Math.max(0, Math.min(100, B.confidence + d));
+  W.news.push(pos <= B.target ? `The board is delighted: target (${B.text.toLowerCase()}) achieved.` : `The board is disappointed: target was to ${B.text.toLowerCase()}.`);
+  if (B.confidence <= 15) B.sacked = true;
+}
+export function jobOffers(W) {
+  const mine = W.teams.find(t => t.id === W.myTeam);
+  return W.teams.filter(t => t.id !== W.myTeam && teamStrength(t) < teamStrength(mine)).sort((a, b) => teamStrength(a) - teamStrength(b)).slice(0, 3);
+}

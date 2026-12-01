@@ -4,7 +4,7 @@ import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STAT
 import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
-import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover, aiTransfers } from './career.js';
+import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover, aiTransfers, newBoard, boardReact, boardSeasonEnd, jobOffers } from './career.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -109,7 +109,7 @@ function screenStart(s) {
   for (const t of W.teams.slice().sort((a, b) => teamStrength(b) - teamStrength(a))) {
     grid.append(el('div', { class: 'panel' }, el('div', { class: 'row' }, crest(t, 34), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, `${t.formation} · strength `, gradeEl(teamStrength(t)), ` ${teamStrength(t)}`)),
       el('div', { class: 'spacer' }), kitSwatch(t)),
-      el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { class: 'primary', onclick: () => { W.myTeam = t.id; save(); show('hub'); } }, 'Manage'))));
+      el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { class: 'primary', onclick: () => { W.myTeam = t.id; newBoard(W); save(); show('hub'); } }, 'Manage'))));
   }
   s.append(grid);
 }
@@ -124,6 +124,7 @@ function nextFixture() {
 }
 
 async function screenHub(s) {
+  if (W.board && W.board.sacked) return screenSacked(s);
   const t = me(), nf = nextFixture(), tb = table(W), pos = tb.findIndex(r => r.id === t.id) + 1;
   const top = el('div', { class: 'grid2' });
   const left = el('div', { class: 'panel' }, el('h2', {}, !nf ? 'Season over' : nf.cup ? `Next match · ${CUP_NAME} ${nf.cup}` : 'Next match'));
@@ -152,6 +153,9 @@ async function screenHub(s) {
     el('div', { class: 'row' }, crest(t, 48), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, `League position: ${pos} / ${W.teams.length}`),
       el('div', {}, 'Squad strength ', gradeEl(teamStrength(t)), ' ', teamStrength(t)),
       el('div', {}, 'Budget ', el('b', {}, money(t.budget))),
+      W.board ? el('div', { style: 'margin-top:6px' }, el('div', { class: 'dim' }, `Board target: ${W.board.text}`),
+        el('div', { class: 'row' }, el('span', { class: 'dim' }, 'Confidence'), el('div', { class: 'stam', style: 'width:120px' }, el('div', { style: `width:${W.board.confidence}%;background:${W.board.confidence > 60 ? '#3ecf6e' : W.board.confidence > 30 ? '#f2c230' : '#e5484d'}` })),
+          el('span', { class: 'dim' }, W.board.confidence > 75 ? 'delighted' : W.board.confidence > 55 ? 'content' : W.board.confidence > 30 ? 'concerned' : 'furious'))) : '',
       (t.trophies || []).length ? el('div', {}, '🏆 ', t.trophies.join(', ')) : '')),
     el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { onclick: () => { if (confirm('Start a brand new career? Your current save will be replaced.')) { localStorage.removeItem(SAVE); boot(true); } } }, 'New career')));
   top.append(left, right);
@@ -167,6 +171,18 @@ async function screenHub(s) {
     card.append(await portrait(p, t, 3), el('div', {}, el('b', {}, p.name)), el('div', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), ' ', gradeEl(overall(p)), ` ${overall(p)}`));
     row.append(card);
   }
+}
+
+function screenSacked(s) {
+  const t = me(), offers = jobOffers(W);
+  nav('hub');
+  s.append(el('div', { class: 'panel', style: 'text-align:center' }, el('h2', {}, 'Sacked'),
+    el('div', { class: 'row', style: 'justify-content:center' }, crest(t, 48)),
+    el('p', {}, `The ${t.name} board has lost confidence in you. Thanks for your efforts.`),
+    el('p', { class: 'dim' }, 'Other clubs have been in touch:'),
+    ...offers.map(o => el('div', { class: 'row', style: 'justify-content:center;margin:6px 0' }, crest(o, 28), el('b', {}, o.name), el('span', { class: 'dim' }, ` strength ${teamStrength(o)}`),
+      el('button', { class: 'primary small', onclick: () => { W.myTeam = o.id; W.news.push(`You are the new manager of ${o.name}.`); W.board = null; newBoard(W); W.board.confidence = 60; save(); show('hub'); } }, 'Accept'))),
+    el('button', { onclick: () => { localStorage.removeItem(SAVE); boot(true); } }, 'Start a new career')));
 }
 
 function screenSquad(s) {
@@ -313,6 +329,7 @@ function playCup(myResult) {
   save();
 }
 function playWeek(myResult) {
+  let myRes = null;
   if (W.cup && CUP_WEEKS.indexOf(W.week) === W.cup.round && W.cup.winner == null && W.cup.season === W.season) playCupRound(W, team);
   const rd = W.fixtures[W.week];
   for (const [h, a] of rd) {
@@ -328,8 +345,10 @@ function playWeek(myResult) {
       }
     }
     W.results.push({ week: W.week, home: h, away: a, hg: res.hg, ag: res.ag });
+    if (isMine) myRes = { res, h, a };
     if (isMine) W.news.push(`Week ${W.week + 1}: ${team(h).name} ${res.hg}-${res.ag} ${team(a).name}`);
   }
+  if (myRes) boardReact(W, myRes.res, team(myRes.h), team(myRes.a), table(W).findIndex(r => r.id === W.myTeam) + 1);
   aiTransfers(W);
   weeklyUpdate(W, RNG(W.seed + W.week * 101), W.training || {});
   W.week++;
@@ -337,12 +356,14 @@ function playWeek(myResult) {
 }
 
 function newSeason() {
+  boardSeasonEnd(W, table(W).findIndex(r => r.id === W.myTeam) + 1);
   seasonPrizes(W, table(W), team);
   W.history = (W.history || []).concat({ season: W.season, champion: table(W)[0].id, myPos: table(W).findIndex(r => r.id === W.myTeam) + 1, cup: W.cup && W.cup.winner });
   W.season++; W.week = 0; W.results = [];
   newCup(W);
   for (const t of W.teams) for (const p of t.players) { p.age++; p.goals = 0; p.assists = 0; p.apps = 0; }
   seasonRollover(W);
+  newBoard(W);
   W.news.push(`Season ${W.season} begins!`);
   save(); show('hub');
 }
@@ -565,6 +586,7 @@ async function boot(fresh = false) {
   const raw = !fresh && localStorage.getItem(SAVE);
   W = raw ? JSON.parse(raw) : newWorld((Math.random() * 1e9) >>> 0);
   if (!W.cup) newCup(W);
+  if (!W.board && W.myTeam != null) newBoard(W);
   syncPID(W);
   $('#loading').style.display = 'none';
   show(W.myTeam == null ? 'start' : 'hub');
