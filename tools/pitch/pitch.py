@@ -32,40 +32,79 @@ def sy(y):
     return M + y * PY
 
 
-def grass():
+VARIANTS = {
+    # name: (pattern, grass A, grass B, outer A, outer B, line colour, wear strength, extra)
+    'stripes': ('stripes', GRASS_A, GRASS_B, OUTER_A, OUTER_B, LINE, 10, None),
+    'checker': ('checker', GRASS_A, GRASS_B, OUTER_A, OUTER_B, LINE, 10, None),
+    'diagonal': ('diagonal', GRASS_A, GRASS_B, OUTER_A, OUTER_B, LINE, 10, None),
+    'rings': ('rings', GRASS_A, GRASS_B, OUTER_A, OUTER_B, LINE, 10, None),
+    'worn': ('stripes', np.array([118, 150, 64]), np.array([104, 138, 58]), np.array([96, 128, 54]), np.array([88, 120, 50]), np.array([236, 236, 220]), 34, 'worn'),
+    'wet': ('stripes', np.array([58, 122, 52]), np.array([48, 108, 46]), np.array([44, 98, 40]), np.array([40, 90, 38]), np.array([228, 236, 236]), 6, 'wet'),
+    'snow': ('stripes', np.array([236, 240, 246]), np.array([222, 228, 238]), np.array([208, 216, 230]), np.array([200, 208, 224]), np.array([214, 52, 52]), 0, 'snow'),
+}
+
+
+def grass(variant='stripes'):
+    pat, GA, GB, OA, OB, _, wear_k, extra = VARIANTS[variant]
     rng = np.random.default_rng(7)
     img = np.zeros((GH, GW, 3), float)
-    xs = (np.arange(GW) - M) / PX
-    stripe = (np.floor(xs / 5.25).astype(int) % 2 == 0)
-    inside_x = (xs >= -1.0) & (xs <= L + 1.0)
-    ys = (np.arange(GH) - M) / PY
-    inside_y = (ys >= -1.0) & (ys <= Wd + 1.0)
-    for y in range(GH):
-        for_row = np.where(stripe, 0, 1)
-        a = np.where(inside_x & inside_y[y], 1, 0)
-        colA = np.where(a[:, None] == 1, GRASS_A, OUTER_A)
-        colB = np.where(a[:, None] == 1, GRASS_B, OUTER_B)
-        img[y] = np.where(for_row[:, None] == 0, colA, colB)
-    # subtle mowing sheen: a lighter band along the top of each stripe pair (sun from upper left)
-    # grass blades: short vertical 1x2 ticks, lighter or darker, sparse and evenly spread
+    yy, xx = np.mgrid[0:GH, 0:GW]
+    X = (xx - M) / PX
+    Y = (yy - M) / PY
+    if pat == 'stripes':
+        alt = np.floor(X / 5.25).astype(int) % 2 == 0
+    elif pat == 'checker':
+        alt = (np.floor(X / 5.25).astype(int) + np.floor(Y / 5.25).astype(int)) % 2 == 0
+    elif pat == 'diagonal':
+        alt = np.floor((X + Y) / 5.0).astype(int) % 2 == 0
+    else:   # rings around the centre spot + stripes outside
+        r = np.hypot(X - L / 2, (Y - Wd / 2))
+        alt = np.where(r < 27, np.floor(r / 4.5).astype(int) % 2 == 0, np.floor(X / 5.25).astype(int) % 2 == 0)
+    inside = (X >= -1.0) & (X <= L + 1.0) & (Y >= -1.0) & (Y <= Wd + 1.0)
+    colA = np.where(inside[..., None], GA, OA)
+    colB = np.where(inside[..., None], GB, OB)
+    img[:] = np.where(alt[..., None], colA, colB)
+    # grass blades / snow sparkle: short vertical ticks
     n = GW * GH // 26
     bx = rng.integers(0, GW, n); by = rng.integers(0, GH - 1, n)
     kind = rng.random(n)
+    amp = 9 if extra != 'snow' else 5
     for x, y, k in zip(bx, by, kind):
-        d = 9 if k < 0.55 else -8
+        d = amp if k < 0.55 else -amp + 1
         img[y, x] += d
         if k < 0.3:
             img[y + 1, x] += d * 0.6
-    # very soft large-scale variation (wear in the goalmouths and centre)
-    yy, xx = np.mgrid[0:GH, 0:GW]
+    # wear in the goalmouths and centre
     for cx, cy, r in ((sx(0) + 40, sy(Wd / 2), 90), (sx(L) - 40, sy(Wd / 2), 90), (sx(L / 2), sy(Wd / 2), 70)):
         d = np.sqrt(((xx - cx) / r) ** 2 + ((yy - cy) / (r * 0.75)) ** 2)
-        wear = np.clip(1 - d, 0, 1) ** 2 * 10
+        wear = np.clip(1 - d, 0, 1) ** 2 * wear_k
         img -= wear[..., None] * np.array([0.2, 0.9, 0.5])
+        if extra == 'worn':
+            # bare dirt patches with crisp edges
+            patch = (d < 0.55) & (((xx * 7 + yy * 13) % 17) > 3)
+            noise = rng.random((GH, GW)) < 0.5
+            mud = patch & (np.hypot((xx - cx) / r, (yy - cy) / (r * 0.6)) < 0.45 + 0.1 * noise)
+            img[mud] = np.array([128, 102, 66]) + (noise[mud][:, None] * 10)
+    if extra == 'wet':
+        # sky reflections: soft diagonal light streaks
+        streak = (np.sin((xx * 0.45 + yy) / 61.0) > 0.975) & ((xx + yy) % 3 != 0)
+        img[streak] += np.array([8, 12, 14])
+        puddle = np.zeros_like(streak)
+        for cx, cy in ((sx(20), sy(10)), (sx(70), sy(52)), (sx(45), sy(30))):
+            puddle |= ((xx - cx) / 26) ** 2 + ((yy - cy) / 9) ** 2 < 1
+        img[puddle] = img[puddle] * 0.7 + np.array([120, 150, 170]) * 0.3
+    if extra == 'snow':
+        # trodden tracks: bluish-grey footprints scattered, denser in the middle third
+        n2 = GW * GH // 90
+        fx = rng.integers(0, GW, n2); fy = rng.integers(0, GH - 1, n2)
+        for x, y in zip(fx, fy):
+            if abs(x - GW / 2) < GW * 0.32 or rng.random() < 0.3:
+                img[y, x] = np.array([176, 188, 206]); img[y + 1, x] = np.array([196, 206, 222])
     return img
 
 
-def draw_lines(img):
+def draw_lines(img, line=None):
+    line = LINE if line is None else line
     """2px crisp lines. Every shape is drawn from its true metric geometry."""
     mask = np.zeros(img.shape[:2], bool)
     yy, xx = np.mgrid[0:GH, 0:GW]
@@ -116,10 +155,10 @@ def draw_lines(img):
     cx, cy = int(sx(L / 2)), int(sy(Wd / 2))
     mask[cy - 1:cy + 2, cx - 1:cx + 2] = True
     # lines: bright with a faint darker lower edge so they sit in the grass
-    img[mask] = img[mask] * 0.12 + LINE * 0.88
+    img[mask] = img[mask] * 0.12 + line * 0.88
     below = np.zeros_like(mask); below[1:] = mask[:-1]
     below &= ~mask
-    img[below] = img[below] * 0.82 + LINE_SH * 0.18 * 0.0 + img[below] * 0.0
+    img[below] = img[below] * 0.93
     return img, mask
 
 
@@ -243,6 +282,16 @@ def goal_shadow(img, side):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    variants = {}
+    for vn, spec in VARIANTS.items():
+        if vn == 'stripes':
+            continue
+        im = grass(vn)
+        im, _ = draw_lines(im, spec[5])
+        for side in ('left', 'right'):
+            im = goal_shadow(im, side)
+        Image.fromarray(np.clip(im, 0, 255).astype(np.uint8), 'RGB').save(os.path.join(OUT, f'pitch_base_{vn}.png'))
+        variants[vn] = f'pitch_base_{vn}.png'
     img = grass()
     img, _ = draw_lines(img)
     for side in ('left', 'right'):
@@ -261,7 +310,7 @@ def main():
         goals[side] = dict(file=f'goal_{side}.png', team_file=f'goal_{side}_team.png', x=x0, y=y0, w=gi.width, h=gi.height,
                            post_y_px=[sy(Wd / 2 - 3.66), sy(Wd / 2 + 3.66)], line_x_px=sx(0 if side == 'left' else L))
     full.convert('RGB').save(os.path.join(OUT, 'pitch.png'))
-    meta = dict(image='pitch.png', base='pitch_base.png', width=GW, height=GH,
+    meta = dict(image='pitch.png', base='pitch_base.png', base_variants=variants, width=GW, height=GH,
                 margin=M, px_per_m_x=PX, px_per_m_y=PY, px_per_m_height=PZ,
                 pitch_m=[L, Wd], field_px=[int(L * PX), int(Wd * PY)],
                 to_px='screen_x = margin + x_m * px_per_m_x ; screen_y = margin + y_m * px_per_m_y - height_m * px_per_m_height',
