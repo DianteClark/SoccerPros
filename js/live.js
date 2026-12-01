@@ -373,7 +373,12 @@ export class LiveMatch {
     const want = new Set();
     for (const pl of this.E.players) for (const cat of ['shots', 'dribbles', 'defense', 'passes', 'keeper']) for (const m of this.E.unlocked(pl, cat)) want.add(m);
     want.add('set_piece_kick');
-    for (const pl of this.E.players) for (const a of pl.ab || []) if (a.move) want.add(a.move);
+    for (const pl of this.E.players) for (const a of pl.ab || []) {
+      if (a.move) want.add(a.move);
+      const typ = a.type === 'tech' ? 'technique' : a.type;
+      for (const L_ of ['back', 'front']) { this.fxImg(`aura_${a.tier.toLowerCase()}_${L_}_${typ}.png`); this.fxImg(`aura_b_${L_}_${typ}.png`); }
+      for (const e_ of ['clash', 'breakthrough', 'locked_down']) this.fxImg(`${e_}_${typ}.png`);
+    }
     for (const m of Object.values(FALLBACK_MOVE)) want.add(m);
     await Promise.all([...want].map(async m => { const cat = MOVE_CAT[m]; if (cat) this.moves[m] = await atlas(cat, m); }));
     // dress run + idle for everyone up front (so nobody pops in)
@@ -926,6 +931,31 @@ export class LiveMatch {
     }
     this.drawScene();
   }
+  // art FX (assets/fx): tier auras per ability type, clash / locked-down / breakthrough bursts
+  fxImg(file) {
+    this.fxCache = this.fxCache || {};
+    if (!(file in this.fxCache)) {
+      this.fxCache[file] = null;
+      const i = new Image(); i.onload = () => { this.fxCache[file] = i; }; i.src = 'assets/fx/' + file;
+    }
+    return this.fxCache[file];
+  }
+  auraFor(pl) {
+    const p = this.popups && this.popups.find(q => q.pl === pl);
+    if (p) return { tier: p.ab.tier, type: p.ab.type, t: p.t, alpha: Math.max(0, 1 - Math.max(0, p.t - 1.2) / 0.4) };
+    const s = pl.ab && pl.ab.find(a => a.tier === 'S');
+    if (s && pl.spirit >= TIERS.S.cost && !this.replay) return { tier: 'B', type: s.type, t: this.t, alpha: 0.55 };
+    return null;
+  }
+  drawAura(g, pl, layer, ox, oy) {
+    const au = this.auraFor(pl); if (!au) return;
+    const typ = au.type === 'tech' ? 'technique' : au.type;
+    const img = this.fxImg(`aura_${au.tier.toLowerCase()}_${layer}_${typ}.png`); if (!img) return;
+    const f = Math.floor(this.t * 1000 / 90) % 8;
+    g.save(); g.globalAlpha = au.alpha;
+    g.drawImage(img, f * 72, 0, 72, 88, Math.round(sx(pl.x) - ox - 36), Math.round(sy(pl.y) - oy - 76), 72, 88);
+    g.restore();
+  }
   // ability popups (rising name + tier badge) and auras (ring at the feet, sparks for S tier)
   drawAbilityFX(g, ox, oy) {
     const dt = Math.min(0.05, this.t - (this.fxT ?? this.t)); this.fxT = this.t;
@@ -934,8 +964,8 @@ export class LiveMatch {
       for (const p of this.popups) {
         const ab = p.ab, col = TYPES[ab.type].col, X = Math.round(sx(p.pl.x) - ox), Y = Math.round(sy(p.pl.y) - oy);
         const k = Math.min(1, p.t / 0.2), fade = Math.max(0, 1 - Math.max(0, p.t - 1.2) / 0.4);
-        // aura ring
-        g.save(); g.globalAlpha = 0.85 * fade;
+        // aura ring (fallback when the aura art isn't loaded)
+        g.save(); g.globalAlpha = (this.fxCache && this.fxCache[`aura_${ab.tier.toLowerCase()}_back_${ab.type === 'tech' ? 'technique' : ab.type}.png`] ? 0 : 0.85) * fade;
         g.strokeStyle = rgb(col); g.lineWidth = ab.tier === 'S' ? 3 : 2;
         g.beginPath(); g.ellipse(X, Y, 10 + 8 * k + (ab.tier === 'S' ? Math.sin(this.t * 20) * 2 : 0), 4 + 3 * k, 0, 0, Math.PI * 2); g.stroke();
         if (ab.tier !== 'B') { g.globalAlpha = 0.35 * fade; g.fillStyle = rgb(col); g.fillRect(X - 9, Y - 52, 18, 50); }
@@ -952,8 +982,8 @@ export class LiveMatch {
         g.restore();
       }
     }
-    // S-tier players glow faintly while their signature is charged
-    if (!this.replay) for (const pl of this.E.players) {
+    // S-tier players glow faintly while their signature is charged (fallback when no aura art)
+    if (!this.replay && !(this.fxCache && Object.values(this.fxCache).some(Boolean))) for (const pl of this.E.players) {
       const s = pl.ab && pl.ab.find(a => a.tier === 'S');
       if (!s || pl.spirit < TIERS.S.cost) continue;
       const X = Math.round(sx(pl.x) - ox), Y = Math.round(sy(pl.y) - oy), col = TYPES[s.type].col;
@@ -1147,7 +1177,9 @@ export class LiveMatch {
       if (it.goals) { for (const G of this.goalArt) g.drawImage(G.img, G.x - ox, G.y - oy); continue; }
       if (it.pl) {
         const L = this.lookOf(it.pl);
+        this.drawAura(g, it.pl, 'back', ox, oy);
         this.drawActor(g, L, it.pl.x, it.pl.y, ox, oy);
+        this.drawAura(g, it.pl, 'front', ox, oy);
         if (this.showNames && !this.replay) {
           const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) + 6;
           const nm = `${it.pl.p.num} ${it.pl.p.name.split(' ').slice(-1)[0]}`;
@@ -1352,6 +1384,16 @@ export class LiveMatch {
     plate(c.A, true); plate(c.D, false);
     // VS, then the verdict
     g.textAlign = 'center'; g.textBaseline = 'middle';
+    const typ = t => t === 'tech' ? 'technique' : t;
+    if (c.stage === 'play') {
+      const ci = this.fxImg(`clash_${typ(c.A.ab.type)}.png`);
+      if (ci) { const f = Math.min(7, Math.floor((c.tPlay || 0) * 1000 / 75) % 8), sc = W < 700 ? 2 : 3; g.drawImage(ci, f * 96, 0, 96, 72, Math.round(W / 2 - 48 * sc), Math.round(cy - 36 * sc), 96 * sc, 72 * sc); }
+    }
+    if (c.stage === 'result' || c.stage === 'out') {
+      const brk = c.result === 'break', S = brk ? c.A : c.D;
+      const fi = this.fxImg(`${brk ? 'breakthrough' : 'locked_down'}_${typ(S.ab.type)}.png`);
+      if (fi) { const f = Math.min(9, Math.floor((c.tRes ?? 1.3) * 1000 / 80)), sc = W < 700 ? 2 : 3; const X = brk ? W * 0.75 : W * 0.25; g.drawImage(fi, f * 96, 0, 96, 96, Math.round(X - 48 * sc), Math.round(cy - 48 * sc), 96 * sc, 96 * sc); }
+    }
     if (c.stage === 'play' || c.stage === 'in' || c.stage === 'load') {
       g.font = `bold ${W < 700 ? 26 : 34}px ui-monospace, monospace`; g.fillStyle = '#000'; g.fillText('VS', W / 2 + 2, cy + 2); g.fillStyle = '#f2c230'; g.fillText('VS', W / 2, cy);
     }
