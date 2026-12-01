@@ -1,6 +1,6 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
-  FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, HAIR_COL, BOOTS, SKIN } from './data.js';
+  FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS } from './data.js';
 import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable, hairCount } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
@@ -83,7 +83,7 @@ function hexagon(p, size = 240) {
 }
 
 // ---------------------------------------------------------------- navigation
-const SCREENS = { hub: 'Club', kit: 'Kit & crest', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers' };
+const SCREENS = { hub: 'Club', kit: 'Kit & crest', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers', moves: 'Moves' };
 function nav(active) {
   const n = $('#nav'); n.innerHTML = '';
   if (!W || W.myTeam == null) return;
@@ -97,7 +97,7 @@ function show(screen, arg) {
   nav(screen);
   const s = $('#screen'); s.innerHTML = '';
   ({ start: screenStart, hub: screenHub, squad: screenSquad, player: screenPlayer, tactics: screenTactics, league: screenLeague,
-     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook })[screen](s, arg);
+     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook, moves: screenMoves })[screen](s, arg);
   window.scrollTo(0, 0);
 }
 
@@ -492,6 +492,48 @@ async function screenMatch(s, { watch }) {
   await lm.preload(f => { load.textContent = `Dressing the players… ${Math.round(f * 100)}%`; });
   load.textContent = 'Teams are out. Ready when you are.';
   kick.removeAttribute('disabled');
+}
+
+// ---------------------------------------------------------------- moves gallery
+async function screenMoves(s, arg = {}) {
+  const t = me();
+  const cats = [...new Set(MOVE_UNLOCKS.map(r => r[1]))];
+  const cat = arg.cat || cats[0];
+  const perf = t.players.find(p => p.id === arg.pid) || t.players.slice().sort((a, b) => overall(b) - overall(a)).find(p => cat === 'keeper' ? p.role === 'GK' : p.role !== 'GK');
+  const dir = arg.dir || 'SE';
+  s.append(el('div', { class: 'panel' }, el('h2', {}, 'Special moves'),
+    el('p', { class: 'dim' }, 'Every special move in the game. Players unlock them by reaching the stat shown; unlocked moves can trigger anime cut-ins during live matches.'),
+    el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...cats.map(c => el('button', { class: 'small' + (c === cat ? ' on' : ''), onclick: () => show('moves', { ...arg, cat: c, pid: null }) }, c))),
+    el('div', { class: 'row', style: 'margin-top:6px;gap:6px;flex-wrap:wrap' }, el('span', { class: 'dim' }, 'Performed by'),
+      (() => el('select', { onchange: e => show('moves', { ...arg, cat, pid: +e.target.value }) }, ...t.players.filter(p => cat === 'keeper' ? p.role === 'GK' : p.role !== 'GK').map(p => el('option', { value: p.id, selected: p === perf ? '' : null }, `${p.name} (${p.role})`))))(),
+      el('span', { class: 'dim' }, 'View'), ...['SE', 'E', 'S', 'NE', 'N'].map(d => el('button', { class: 'small' + (d === dir ? ' on' : ''), onclick: () => show('moves', { ...arg, cat, pid: perf.id, dir: d }) }, d)))));
+  const grid = el('div', { class: 'movegrid' });
+  s.append(grid);
+  const opp = W.teams.find(x => x.id !== t.id);
+  for (const [mv, c, stat, min] of MOVE_UNLOCKS.filter(r => r[1] === cat)) {
+    const a = await atlas(c, mv);
+    if (!a) continue;
+    // crop a window around the performer so the action fills the card
+    const o = a.origin[dir] || [a.frame_w / 2, a.frame_h - 10];
+    const vw = Math.min(a.frame_w, 112), vh = Math.min(a.frame_h, 92);
+    const cx = Math.max(0, Math.min(a.frame_w - vw, Math.round(o[0] - vw / 2))), cy = Math.max(0, Math.min(a.frame_h - vh, Math.round(o[1] - vh + 14)));
+    const zoom = 2;
+    const cv = el('canvas', { width: vw * zoom, height: vh * zoom, style: 'background:#2f7d34;border-radius:4px;max-width:100%' });
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+    const cast = { main: { player: perf, team: t }, main_keeper: { player: perf, team: t } };
+    for (const id of a.actors) if (!cast[id]) cast[id] = { player: id.startsWith('keeper') ? (opp.players.find(p => p.role === 'GK')) : opp.players[(id.charCodeAt(id.length - 1) * 7) % opp.players.length], team: opp };
+    const have = perf.stats[stat] !== undefined && perf.stats[stat] >= min;
+    grid.append(el('div', { class: 'movecard' + (have ? ' have' : '') }, cv, el('div', {}, el('b', {}, prettyMove(mv))),
+      el('div', { class: 'dim' }, `${stat} ${min}+ `, have ? el('span', { style: 'color:#3ecf6e' }, '✓ unlocked') : el('span', {}, `(has ${Math.round(perf.stats[stat] ?? 0)})`))));
+    let f = 0;
+    const tick = async () => {
+      if (!cv.isConnected) return;
+      const fr = await composeFrame(a, dir, f, cast);
+      g.clearRect(0, 0, cv.width, cv.height); g.drawImage(fr, cx, cy, vw, vh, 0, 0, cv.width, cv.height);
+      const d = a.durations[f]; f = (f + 1) % a.frames; setTimeout(tick, f === 0 ? d + 500 : d);
+    };
+    tick();
+  }
 }
 
 // ---------------------------------------------------------------- kit & crest editor

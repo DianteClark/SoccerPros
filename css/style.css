@@ -105,3 +105,7 @@ tr.top td:first-child { color: var(--accent2); } tr.bottom td:first-child { colo
 .crestgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin-top: 8px; }
 .cpick { padding: 3px; border-radius: 4px; cursor: pointer; text-align: center; border: 2px solid transparent; }
 .cpick.on { border-color: var(--accent); background: #24324a; }
+
+.movegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.movecard { background: var(--panel, #1b222c); border: 1px solid var(--line); border-radius: 6px; padding: 8px; text-align: center; font-size: 12px; opacity: 0.75; }
+.movecard.have { opacity: 1; border-color: #2f6f45; }
