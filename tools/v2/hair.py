@@ -535,14 +535,13 @@ def _band(d, c_mid, width, vol, slot='X', tilt_front=0.12, knot=False):
         for y, x in zip(*np.nonzero(idx >= 0)):
             if t[y, x] > ht[y, x] + 0.05 and lay.c[y, x] == '.':
                 lay.c[y, x] = tch(slot, r3.tone_for(float(n[y, x] @ LIGHT3)))
-    _outline(lay, None, slot)
-    # inner edge over the face: deep tone instead of black
+    _outline(lay, hmask, slot)          # edges over the head: deep tone instead of black
     return lay
 
 
 def render_headband(d):
     """Sports headband around the forehead (slot X)."""
-    return _band(d, 0.38, 0.13, 1.12)
+    return _band(d, 0.42, 0.095, 1.1)
 
 
 def render_hairband(d):
@@ -560,7 +559,7 @@ def render_hairband(d):
                 if abs(a - 0.28) < 0.12 and c > -0.15 and t[y, x] > ht[y, x] + 0.05:
                     lay.c[y, x] = tch('X', r3.tone_for(float(n[y, x] @ LIGHT3), 0.1))
                     break
-    return _outline(lay, None, 'X')
+    return _outline(lay, hmask, 'X')
 
 
 def render_cap(d):
