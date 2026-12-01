@@ -1,0 +1,984 @@
+{
+ "name": "clear_header",
+ "category": "nes3",
+ "frame_w": 28,
+ "frame_h": 40,
+ "frames": 10,
+ "durations": [
+  80,
+  100,
+  70,
+  70,
+  90,
+  60,
+  80,
+  90,
+  100,
+  120
+ ],
+ "dirs": [
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE"
+ ],
+ "origin": {
+  "E": [
+   14,
+   34
+  ],
+  "SE": [
+   14,
+   34
+  ],
+  "S": [
+   14,
+   34
+  ],
+  "SW": [
+   14,
+   34
+  ],
+  "W": [
+   14,
+   34
+  ],
+  "NW": [
+   14,
+   34
+  ],
+  "N": [
+   14,
+   34
+  ],
+  "NE": [
+   14,
+   34
+  ]
+ },
+ "scale": 1,
+ "draw_scale": 2,
+ "loop": false,
+ "layout": "rows = dirs (E,SE,S,SW,W,NW,N,NE), cols = frames",
+ "sheets": {
+  "body": "body.png",
+  "pattern_stripes_short": "patterns/stripes_short.png",
+  "pattern_stripes_long": "patterns/stripes_long.png",
+  "pattern_stripes_afro": "patterns/stripes_afro.png",
+  "pattern_stripes_spiky": "patterns/stripes_spiky.png",
+  "pattern_stripes_bald": "patterns/stripes_bald.png",
+  "pattern_hoops_short": "patterns/hoops_short.png",
+  "pattern_hoops_long": "patterns/hoops_long.png",
+  "pattern_hoops_afro": "patterns/hoops_afro.png",
+  "pattern_hoops_spiky": "patterns/hoops_spiky.png",
+  "pattern_hoops_bald": "patterns/hoops_bald.png",
+  "pattern_halves_short": "patterns/halves_short.png",
+  "pattern_halves_long": "patterns/halves_long.png",
+  "pattern_halves_afro": "patterns/halves_afro.png",
+  "pattern_halves_spiky": "patterns/halves_spiky.png",
+  "pattern_halves_bald": "patterns/halves_bald.png",
+  "pattern_sash_short": "patterns/sash_short.png",
+  "pattern_sash_long": "patterns/sash_long.png",
+  "pattern_sash_afro": "patterns/sash_afro.png",
+  "pattern_sash_spiky": "patterns/sash_spiky.png",
+  "pattern_sash_bald": "patterns/sash_bald.png",
+  "hair_short": "hair_short.png",
+  "hair_long": "hair_long.png",
+  "hair_afro": "hair_afro.png",
+  "hair_spiky": "hair_spiky.png",
+  "headband_short": "headband_short.png",
+  "headband_long": "headband_long.png",
+  "headband_afro": "headband_afro.png",
+  "headband_spiky": "headband_spiky.png",
+  "headband_bald": "headband_bald.png"
+ },
+ "ball_in_sheet": false,
+ "footedness": "right (mirror horizontally + swap E<->W, SE<->SW, NE<->NW for left)",
+ "events": {
+  "crouch": 1,
+  "takeoff": 2,
+  "head_contact": 5,
+  "release": 5,
+  "land": 7
+ },
+ "compose": "fx (under) -> body -> hair_<h> -> headband_<h> -> patterns/<p>_<h> (same hair shape; only over jersey/jersey_s) -> recolour",
+ "shadow": {
+  "E": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ]
+  ],
+  "SE": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ]
+  ],
+  "S": [
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    -1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    1,
+    10
+   ],
+   [
+    0,
+    1,
+    10
+   ],
+   [
+    0,
+    0,
+    9
+   ]
+  ],
+  "SW": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ]
+  ],
+  "W": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ]
+  ],
+  "NW": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ]
+  ],
+  "N": [
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    1,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    -1,
+    10
+   ],
+   [
+    0,
+    -1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ]
+  ],
+  "NE": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ]
+  ]
+ },
+ "shadow_note": "shadow[dir][f] = [dx, dy, width_px] relative to origin; draw ../shadow.png scaled to width",
+ "body_facing_deg": {
+  "E": 0.0,
+  "SE": 45.0,
+  "S": 55.0,
+  "SW": 135.0,
+  "W": 180.0,
+  "NW": 225.0,
+  "N": 305.0,
+  "NE": 315.0
+ },
+ "ball": {
+  "E": [
+   [
+    17,
+    0,
+    33,
+    false
+   ],
+   [
+    14,
+    0,
+    32,
+    false
+   ],
+   [
+    11,
+    0,
+    30,
+    false
+   ],
+   [
+    8,
+    0,
+    28,
+    false
+   ],
+   [
+    5,
+    0,
+    26,
+    false
+   ],
+   [
+    3,
+    0,
+    24,
+    false
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "SE": [
+   [
+    12,
+    9,
+    33,
+    true
+   ],
+   [
+    10,
+    7,
+    32,
+    true
+   ],
+   [
+    8,
+    6,
+    30,
+    true
+   ],
+   [
+    6,
+    4,
+    28,
+    true
+   ],
+   [
+    4,
+    3,
+    26,
+    true
+   ],
+   [
+    2,
+    1,
+    24,
+    true
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "S": [
+   [
+    10,
+    10,
+    33,
+    true
+   ],
+   [
+    8,
+    8,
+    32,
+    true
+   ],
+   [
+    6,
+    7,
+    30,
+    true
+   ],
+   [
+    5,
+    5,
+    28,
+    true
+   ],
+   [
+    3,
+    3,
+    26,
+    true
+   ],
+   [
+    1,
+    2,
+    24,
+    true
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "SW": [
+   [
+    -12,
+    9,
+    33,
+    true
+   ],
+   [
+    -10,
+    7,
+    32,
+    true
+   ],
+   [
+    -8,
+    6,
+    30,
+    true
+   ],
+   [
+    -6,
+    4,
+    28,
+    true
+   ],
+   [
+    -4,
+    3,
+    26,
+    true
+   ],
+   [
+    -2,
+    1,
+    24,
+    true
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "W": [
+   [
+    -17,
+    0,
+    33,
+    true
+   ],
+   [
+    -14,
+    0,
+    32,
+    true
+   ],
+   [
+    -11,
+    0,
+    30,
+    true
+   ],
+   [
+    -8,
+    0,
+    28,
+    true
+   ],
+   [
+    -5,
+    0,
+    26,
+    true
+   ],
+   [
+    -3,
+    0,
+    24,
+    true
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "NW": [
+   [
+    -12,
+    -9,
+    33,
+    false
+   ],
+   [
+    -10,
+    -7,
+    32,
+    false
+   ],
+   [
+    -8,
+    -6,
+    30,
+    false
+   ],
+   [
+    -6,
+    -4,
+    28,
+    false
+   ],
+   [
+    -4,
+    -3,
+    26,
+    false
+   ],
+   [
+    -2,
+    -1,
+    24,
+    false
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "N": [
+   [
+    10,
+    -10,
+    33,
+    false
+   ],
+   [
+    8,
+    -8,
+    32,
+    false
+   ],
+   [
+    6,
+    -7,
+    30,
+    false
+   ],
+   [
+    5,
+    -5,
+    28,
+    false
+   ],
+   [
+    3,
+    -3,
+    26,
+    false
+   ],
+   [
+    1,
+    -2,
+    24,
+    false
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "NE": [
+   [
+    12,
+    -9,
+    33,
+    false
+   ],
+   [
+    10,
+    -7,
+    32,
+    false
+   ],
+   [
+    8,
+    -6,
+    30,
+    false
+   ],
+   [
+    6,
+    -4,
+    28,
+    false
+   ],
+   [
+    4,
+    -3,
+    26,
+    false
+   ],
+   [
+    2,
+    -1,
+    24,
+    false
+   ],
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "ball_hidden": {
+  "E": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "SE": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "S": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "SW": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "W": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "NW": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "N": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "NE": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "ball_hidden_note": "true when the ball (drawn behind the body) is fully covered on that frame: draw its dark outline over the body ('x-ray')",
+ "ball_note": "ball[dir][f] = [dx, dy, h, front] or null: ball ground point relative to origin (px), h = height px, front = draw after the body. Draw ../ball.png (5x5, roll frame f%2) centred at (dx, dy - h - 2). null = engine owns the ball.",
+ "launch": {
+  "speed_mps": 17,
+  "elev_deg": 50
+ },
+ "mirrored_rows": [],
+ "solver_note": "ball choreography solver: per row, the body facing was turned by the smallest offset (and/or the move mirrored to the left foot) that keeps the ball visible",
+ "note": "defensive header: deep crouch, big leap, arch (f4), meet the dropping ball with the forehead and send it high and long (f5), land squash (f7).",
+ "ball_owner": "anim until release"
+}

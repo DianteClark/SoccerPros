@@ -140,7 +140,7 @@ def grid_gif(anim, look=LOOK_A, k=3):
     spans = [root_span(at, d) for d in DIRS]
     rx = max(max(abs(s[0]), abs(s[1])) for s in spans)
     ry = max(max(abs(s[2]), abs(s[3])) for s in spans)
-    extra = 60 if at.get("launch") else (34 if at.get("defender") else 0)
+    extra = 60 if at.get("launch") else (34 if (at.get("defender") or at.get("partner")) else 0)
     cw = int(max(fw, 24) + 2 * rx + 12 + extra)
     ch = int(fh + 2 * ry + 10 + extra * 0.6)
     if "ball" in at and not at.get("launch"):
@@ -166,14 +166,21 @@ def grid_gif(anim, look=LOOK_A, k=3):
             rx_, ry_, fl = timeline(at, d, f)
             if fl:
                 fl = (gx + int(rx_) + fl[0], gy + int(ry_) + fl[1]) + fl[2:]
-            dfd = at.get("defender")
-            if dfd:  # second actor (suggested reaction) - drawn in depth order with the attacker
+            dfd = at.get("defender") or at.get("partner")
+            if dfd:  # second actor (suggested reaction) - drawn in depth order with the main actor
                 ang = math.radians(i * 45)
-                off = dfd["offset_local_m"][0] * 16
-                dx_, dy_ = int(round(gx + off * math.cos(ang))), int(round(gy + off * math.sin(ang) * 0.75))
-                dd = DIRS[(i + 4) % 8]
+                ox_, oy_ = dfd["offset_local_m"][0] * 16, dfd["offset_local_m"][1] * 16
+                wx_ = ox_ * math.cos(ang) - oy_ * math.sin(ang)
+                wy_ = ox_ * math.sin(ang) + oy_ * math.cos(ang)
+                dx_, dy_ = int(round(gx + wx_)), int(round(gy + wy_ * 0.75))
+                dd = DIRS[i] if str(dfd.get("facing", "")).startswith("same") else DIRS[(i + 4) % 8]
                 dat = DEF.get(dfd["anim"])[0]
-                df = max(0, min(dat["frames"] - 1, f - dfd["start_on_attacker_frame"]))
+                st = dfd.get("start_on_attacker_frame", dfd.get("start_on_frame", 0))
+                df = max(0, min(dat["frames"] - 1, f - st))
+                prx, pry, _ = timeline(dat, dd, df) if df > 0 else (0, 0, None)
+                if str(dfd.get("facing", "")).startswith("same"):
+                    prx, pry = prx + rx_, pry + ry_  # running alongside
+                dx_, dy_ = dx_ + int(round(prx)), dy_ + int(round(pry))
                 if dy_ < gy:
                     DEF.draw(cell, dfd["anim"], dd, df, dx_, dy_)
                 p.draw(cell, anim, d, f, gx + int(round(rx_)), gy + int(round(ry_)), flight=fl)
@@ -273,6 +280,7 @@ def ingame(k=2):
 
 
 DEF = None
+BATCH_D = ["poke_steal", "tackle", "intercept", "block", "shoulder_charge", "clear_header", "tackled"]
 BATCH_C = ["short_pass", "driven_pass", "through_ball", "lofted_pass", "cross", "chip", "powershot", "placed_shot",
            "volley", "header", "throw_in"]
 BATCH_B = ["dribble", "crossover", "stepover", "drag_back", "cruyff", "nutmeg", "elastico", "burst_cut", "shield"]
@@ -295,6 +303,11 @@ if __name__ == "__main__":
         for a in BATCH_C:
             grid_gif(a)
         batch_showcase("batchC_showcase.gif", BATCH_C)
+        sys.exit(0)
+    if sys.argv[1:2] == ["batchD"]:
+        for a in BATCH_D:
+            grid_gif(a)
+        batch_showcase("batchD_showcase.gif", BATCH_D)
         sys.exit(0)
     if sys.argv[1:2] == ["grid"]:
         for a in sys.argv[2:]:

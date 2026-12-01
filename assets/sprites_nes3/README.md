@@ -138,3 +138,17 @@ Build: `python3 tools/author_b.py && python3 tools/build3.py <moves> && python3 
 * `launch` gives a hint for the engine's ball after release: `speed_mps`, `elev_deg`, and sometimes `curl` / `spin`.
 * New atlas field for every move with a ball: `ball_hidden[dir][f]` is true when the ball is fully covered by the body on that frame. The engine draws the ball's dark outline over the body ("x-ray").
 * QA checks header contact against the head centre (within 7 px).
+
+## Batch D: defending
+| move | frames | events | notes |
+|---|---|---|---|
+| poke_steal | 10 | lunge 2, contact 4, steal_window [2,5], control 8 | jockey, load, lunge, toe-poke; the ball squirts back and **ends at the defender's feet**. Partner: `tackled` 1.0 m ahead, facing opposite, starts on f4 |
+| tackle (slide, **updated**) | 10 | launch 2, smear 3, contact 4, release 5, steal_window [3,6], recover 8 | ball is fixed to the ground until the studs meet it (f4), knocked out to the side; dust; get up. `root_m` per frame. Partner: `tackled` at 2.5 m |
+| intercept | 10 | read 1, spring 2, contact 5, control 7, steal_window [3,6] | springs sideways-forward into the passing lane (ball comes from the right), right boot stops it, lands and gathers; ball **ends at the defender's feet** |
+| block | 9 | set 1, block_contact 4, release 5 | side-on, arms behind the back; the shot hits the thigh/hip and deflects up and wide |
+| shoulder_charge | 10 | load 3, contact 4 | jog-planted feet (0.19 m per frame); right shoulder into the attacker alongside. Partner: `tackled` at [0.2, 0.9] m, same facing |
+| clear_header | 10 | takeoff 2, head_contact 5, release 5, land 7 | deep crouch, big leap, sends the ball high and long (`launch` elev 50°) |
+| tackled | 10 | impact 1, stun_until 8 | the attacker who loses the ball: jolt, stagger to the right, windmill, recover. `root_local_m` |
+
+* For two-actor moves, `atlas.partner = {anim, offset_local_m [forward, right], facing (same | opposite), start_on_frame}`. Nutmeg still uses its older `defender` key, which has the same shape.
+* `block_contact` is not a toe or head contact, so QA does not check it.
