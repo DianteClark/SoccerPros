@@ -1,0 +1,346 @@
+"""Export v2 scenes: per-actor slot sheets + UV sheets + FX sheet + atlas JSON + preview GIF.
+
+usage: python3 export2.py <category> <move> [<move> ...]   (move names from any registry)
+"""
+import sys, os, json, random, math
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from v2 import SLOTS, FXPAL, DIRS, DIRNAMES, BODYCH, FILLCH, Layer, shade, SKIN_TONES, HAIR_COLOURS
+import scene
+from scene import render_move, CW, CH
+import hair as HAIR
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+OUT = os.path.join(ROOT, 'assets', 'sprites')
+HC = 28   # hair cell centre (cells are 56x56)
+
+
+# ---------------------------------------------------------------- registry
+def registry():
+    import base_anims as BA
+    import turnmoves, moves8, moves9, moves10, moves11
+    from convert import base_scene, side_scene, SIDE_MOVES
+    reg = {}
+    for n in BA.ANIMS:
+        reg[n] = base_scene(n)
+    for n, (w, h) in SIDE_MOVES.items():
+        reg[n] = ('side', w, h)
+    for n, v in turnmoves.MOVES3.items():
+        reg[n] = v
+    try:
+        import moves12
+        for n, v in moves12.MOVES.items():
+            reg[n] = v
+    except ModuleNotFoundError:
+        pass
+    return reg
+
+
+def resolve(reg, name):
+    v = reg[name]
+    if v[0] == 'side':
+        from convert import side_scene
+        return side_scene(name, v[1], v[2])
+    return v
+
+
+# ---------------------------------------------------------------- cleanup
+def clean_actor(lay):
+    c = lay.c
+    for _ in range(2):
+        m = c != '.'
+        # stray pixels
+        nb = np.zeros(c.shape, int)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx or dy:
+                    nb += np.roll(np.roll(m, dy, 0), dx, 1)
+        c[m & (nb == 0)] = '.'
+        # outline gaps: fill pixel touching transparency
+        fill = np.isin(c, list(FILLCH))
+        empty = c == '.'
+        gap = np.zeros(c.shape, bool)
+        gap[1:, :] |= fill[:-1, :] & empty[1:, :]
+        gap[:-1, :] |= fill[1:, :] & empty[:-1, :]
+        gap[:, 1:] |= fill[:, :-1] & empty[:, 1:]
+        gap[:, :-1] |= fill[:, 1:] & empty[:, :-1]
+        c[gap] = 'K'
+    return lay
+
+
+# ---------------------------------------------------------------- appearance + patterns (previews)
+PATTERNS = ['plain', 'stripes', 'hoops', 'halves', 'sash', 'pinstripes', 'center_stripe', 'chevron', 'quarters', 'shoulders']
+
+
+def pattern_is_trim(p, u, v):
+    """u in 0..1 across the torso, v in 0..1 waist->collar."""
+    if p == 'stripes':
+        return int(u * 6) % 2 == 1
+    if p == 'hoops':
+        return int(v * 5) % 2 == 1
+    if p == 'halves':
+        return u > 0.5
+    if p == 'sash':
+        return abs((u - v) * 1.0) < 0.17
+    if p == 'pinstripes':
+        return int(u * 10) % 3 == 0
+    if p == 'center_stripe':
+        return abs(u - 0.5) < 0.12
+    if p == 'chevron':
+        return abs(v - 0.62 + abs(u - 0.5) * 0.6) < 0.09
+    if p == 'quarters':
+        return (u > 0.5) != (v > 0.5)
+    if p == 'shoulders':
+        return v > 0.78
+    return False
+
+
+KIT_COLOURS = [(220, 30, 40), (30, 90, 200), (250, 250, 250), (20, 20, 24), (250, 200, 20), (20, 140, 60),
+               (120, 30, 140), (250, 120, 20), (110, 190, 240), (130, 20, 40), (0, 80, 70), (240, 120, 170)]
+
+
+def random_look(rng, team=None):
+    j = team or (rng.choice(KIT_COLOURS), rng.choice(KIT_COLOURS), rng.choice(PATTERNS))
+    return dict(skin=rng.choice(SKIN_TONES), hair=rng.randrange(len(HAIR.STYLES)), hair_col=rng.choice(HAIR_COLOURS),
+                jersey=j[0], trim=j[1], pattern=j[2], shorts=rng.choice([j[0], j[1], (250, 250, 250), (20, 20, 24)]),
+                sock=rng.choice([j[0], j[1], (250, 250, 250)]), boot=rng.choice([(20, 20, 20), (250, 250, 250), (240, 60, 40), (40, 200, 240), (250, 210, 40)]),
+                long_sleeve=rng.random() < 0.3, long_sock=rng.random() < 0.75, armband=(250, 200, 20) if rng.random() < 0.12 else None,
+                headband=rng.choice([(250, 250, 250), (20, 20, 20), (220, 30, 40)]) if rng.random() < 0.15 else None,
+                gloves=None)
+
+
+def look_palette(lk):
+    s, j, t = lk['skin'], lk['jersey'], lk['trim']
+    pal = {'K': (20, 12, 28), 'E': (24, 16, 20), 'S': s, 'J': j, 'T': t, 'U': j, 'A': lk['armband'] or j,
+           'L': j if lk['long_sleeve'] else s, 'N': lk['gloves'] or s, 'H': lk['shorts'],
+           'Q': lk['sock'] if lk['long_sock'] else s, 'O': lk['sock'], 'F': lk['boot'],
+           'C': lk['hair_col'], 'X': lk['headband'] or (250, 250, 250)}
+    for k in list(pal):
+        if k.isupper() and k not in 'KE':
+            pal[k.lower()] = shade(pal[k])
+    return pal
+
+
+def paint_actor(img_px, lay_c, uv, isuv, lk, ox, oy, W, H):
+    pal = look_palette(lk)
+    jt, tt = pal['T'], pal['t']
+    h, w = lay_c.shape
+    ys, xs = np.nonzero(lay_c != '.')
+    for y, x in zip(ys, xs):
+        ch = lay_c[y, x]
+        col = pal.get(ch, (255, 0, 255))
+        if isuv[y, x] and ch in 'Jj' and pattern_is_trim(lk['pattern'], uv[y, x, 0] / 255, uv[y, x, 1] / 255):
+            col = jt if ch == 'J' else tt
+        X, Y = x + ox, y + oy
+        if 0 <= X < W and 0 <= Y < H:
+            img_px[X, Y] = col + (255,)
+
+
+_hair_cache = {}
+
+
+def hair_sprites(style_i, d):
+    key = (style_i, d)
+    if key not in _hair_cache:
+        fr, bk = HAIR.render_hair(HAIR.STYLES[style_i], d)
+        _hair_cache[key] = (fr.c, bk.c)
+    return _hair_cache[key]
+
+
+_hb_cache = {}
+
+
+def paint_overlay(img_px, arr, lk, ax, ay, rot, W, H):
+    pal = look_palette(lk)
+    a = np.rot90(arr, -rot) if rot else arr
+    h, w = a.shape
+    # hair sprites are 40x48 with head centre at (20,20); after rotation keep centre aligned
+    cy0, cx0 = 20, 20
+    if rot == 1:
+        cx0, cy0 = arr.shape[0] - 1 - 20, 20
+    elif rot == 2:
+        cx0, cy0 = arr.shape[1] - 1 - 20, arr.shape[0] - 1 - 20
+    elif rot == 3:
+        cx0, cy0 = 20, arr.shape[1] - 1 - 20
+    ys, xs = np.nonzero(a != '.')
+    for y, x in zip(ys, xs):
+        X, Y = int(round(ax - cx0 + x)), int(round(ay - cy0 + y))
+        if 0 <= X < W and 0 <= Y < H:
+            img_px[X, Y] = pal.get(a[y, x], (255, 0, 255)) + (255,)
+
+
+# ---------------------------------------------------------------- export one move
+def export_move(cat, name, fn, fw1, fh1, seed=1):
+    fw, fh = int(fw1 * 2), int(fh1 * 2)
+    out_dir = os.path.join(OUT, cat, name)
+    os.makedirs(out_dir, exist_ok=True)
+    per_dir = {}
+    actor_ids = []
+    issues = []
+    for d in DIRS:
+        frames = render_move(fn, d)
+        ub = np.zeros((CH, CW), bool)
+        ua = np.zeros((CH, CW), bool)
+        for fr, _ in frames:
+            for a in fr.actors:
+                clean_actor(a['layer'])
+                ub |= a['layer'].c != '.'
+                if a['id'] not in actor_ids:
+                    actor_ids.append(a['id'])
+            if fr.ballpos is not None:
+                X, Y = fr.ballpos
+                ua[max(0, int(Y) - 6):int(Y) + 7, max(0, int(X) - 6):int(X) + 7] = True
+        ua |= ub
+        bys, bxs = np.nonzero(ub)
+        ays, axs = np.nonzero(ua)
+        if len(bys) == 0:
+            bys, bxs, ays, axs = np.array([CH // 2]), np.array([CW // 2]), np.array([CH // 2]), np.array([CW // 2])
+        x0 = ((axs.min() + axs.max() + 1) // 2 - fw // 2) if axs.max() - axs.min() + 6 <= fw else ((bxs.min() + bxs.max() + 1) // 2 - fw // 2)
+        y0 = (ays.max() + 4 - fh) if ays.max() - ays.min() + 8 <= fh else min(ays.max() + 4, max(bys.max() + 4, bys.min() - 3 + fh)) - fh
+        per_dir[d] = (frames, x0, y0)
+        if bys.max() - y0 >= fh - 1 or bys.min() - y0 <= 0:
+            issues.append(f'{d}: player touches top/bottom')
+    n = len(per_dir['E'][0])
+    durs = [ms for _, ms in per_dir['E'][0]]
+    sheets = {aid: Image.new('RGBA', (fw * n, fh * 8), (0, 0, 0, 0)) for aid in actor_ids}
+    uvs = {aid: Image.new('RGBA', (fw * n, fh * 8), (0, 0, 0, 0)) for aid in actor_ids}
+    fx = Image.new('RGBA', (fw * n, fh * 8), (0, 0, 0, 0))
+    cells = {}
+    for r, d in enumerate(DIRS):
+        frames, x0, y0 = per_dir[d]
+        cells[d] = []
+        for k, (fr, _) in enumerate(frames):
+            cell = []
+            for order, a in enumerate(fr.actors):
+                lay = a['layer']
+                sp, up = sheets[a['id']].load(), uvs[a['id']].load()
+                sub = lay.c[y0:y0 + fh, x0:x0 + fw]
+                ys, xs = np.nonzero(sub != '.')
+                for y, x in zip(ys, xs):
+                    ch = sub[y, x]
+                    sp[k * fw + x, r * fh + y] = SLOTS[ch][1] + (255,)
+                    if lay.isuv[y0 + y, x0 + x]:
+                        u, v = lay.uv[y0 + y, x0 + x]
+                        up[k * fw + x, r * fh + y] = (int(u), int(v), 255, 255)
+                an = a['anchor']
+                cell.append(dict(id=a['id'], order=order, head=dict(x=round(float(an['x']) - x0, 1), y=round(float(an['y']) - y0, 1),
+                                                                     dir=an['dir'], rot=int(an['rot']))))
+            cells[d].append(cell)
+            fp = fx.load()
+            sub = fr.fx.c[y0:y0 + fh, x0:x0 + fw]
+            ys, xs = np.nonzero(sub != '.')
+            for y, x in zip(ys, xs):
+                ch = sub[y, x]
+                col = FXPAL.get(ch, (255, 0, 255))
+                fp[k * fw + x, r * fh + y] = col + ((150,) if ch == 'k' else (255,))
+    for aid in actor_ids:
+        sheets[aid].save(os.path.join(out_dir, f'actor_{aid}.png'))
+        uvs[aid].save(os.path.join(out_dir, f'actor_{aid}_uv.png'))
+    fx.save(os.path.join(out_dir, 'fx.png'))
+    atlas = dict(name=name, category=cat, frame_w=fw, frame_h=fh, frames=n, durations=durs, dirs=DIRS,
+                 actors=actor_ids, sheets={aid: f'actor_{aid}.png' for aid in actor_ids},
+                 uv={aid: f'actor_{aid}_uv.png' for aid in actor_ids}, fx='fx.png', cells=cells)
+    with open(os.path.join(out_dir, 'atlas.json'), 'w') as f:
+        json.dump(atlas, f, separators=(',', ':'))
+    preview(out_dir, name, per_dir, actor_ids, fw, fh, n, durs, seed)
+    return issues
+
+
+def preview(out_dir, name, per_dir, actor_ids, fw, fh, n, durs, seed):
+    rng = random.Random(hash(name) % 10000 + seed)
+    teamA = (rng.choice(KIT_COLOURS), rng.choice(KIT_COLOURS), rng.choice(PATTERNS))
+    teamB = (rng.choice(KIT_COLOURS), rng.choice(KIT_COLOURS), rng.choice(PATTERNS))
+    looks = {}
+    for aid in actor_ids:
+        team = teamB if aid.startswith('opp') or aid.startswith('keeper') else teamA
+        lk = random_look(rng, team)
+        if 'keeper' in aid:
+            lk.update(jersey=(250, 210, 30) if team is teamA else (60, 200, 90), pattern='plain', gloves=(240, 240, 240), long_sleeve=True)
+        looks[aid] = lk
+    layout = {'NW': (0, 0), 'N': (1, 0), 'NE': (2, 0), 'W': (0, 1), 'E': (2, 1), 'SW': (0, 2), 'S': (1, 2), 'SE': (2, 2)}
+    gw, gh = (fw + 4) * 3, (fh + 4) * 3
+    imgs = []
+    for k in range(n):
+        g = Image.new('RGBA', (gw, gh), (34, 100, 40, 255))
+        for d, (cx, cy) in layout.items():
+            frames, x0, y0 = per_dir[d]
+            fr = frames[k][0]
+            tile = Image.new('RGBA', (fw, fh), (78, 160, 60, 255))
+            px = tile.load()
+            for a in fr.actors:
+                lk = looks[a['id']]
+                an = a['anchor']
+                ax, ay = an['x'] - x0, an['y'] - y0
+                frn, bkn = hair_sprites(lk['hair'], an['dir'])
+                paint_overlay(px, bkn, lk, ax, ay, an['rot'], fw, fh)
+                lay = a['layer']
+                paint_actor(px, lay.c[y0:y0 + fh, x0:x0 + fw], lay.uv[y0:y0 + fh, x0:x0 + fw], lay.isuv[y0:y0 + fh, x0:x0 + fw], lk, 0, 0, fw, fh)
+                paint_overlay(px, frn, lk, ax, ay, an['rot'], fw, fh)
+                if lk['headband']:
+                    if an['dir'] not in _hb_cache:
+                        _hb_cache[an['dir']] = HAIR.render_headband(an['dir']).c
+                    paint_overlay(px, _hb_cache[an['dir']], lk, ax, ay, an['rot'], fw, fh)
+            sub = fr.fx.c[y0:y0 + fh, x0:x0 + fw]
+            ys, xs = np.nonzero(sub != '.')
+            for y, x in zip(ys, xs):
+                ch = sub[y, x]
+                if ch == 'k':
+                    c = px[x, y]; px[x, y] = (c[0] // 2, c[1] // 2, c[2] // 2, 255)
+                else:
+                    px[x, y] = FXPAL.get(ch, (255, 0, 255)) + (255,)
+            g.alpha_composite(tile, (cx * (fw + 4) + 2, cy * (fh + 4) + 2))
+        sc = 3 if fw <= 96 else 2
+        imgs.append(g.convert('RGB').resize((gw * sc, gh * sc), Image.NEAREST))
+    pal = imgs[0].quantize(colors=255, method=Image.Quantize.MEDIANCUT)
+    q = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in imgs]
+    q[0].save(os.path.join(out_dir, 'preview.gif'), save_all=True, append_images=q[1:], duration=durs, loop=0, disposal=1)
+
+
+def export_hair():
+    d0 = os.path.join(OUT, 'hair')
+    os.makedirs(d0, exist_ok=True)
+    meta = []
+    for i, st in enumerate(HAIR.STYLES):
+        img = Image.new('RGBA', (56 * 8, 56 * 2), (0, 0, 0, 0))
+        px = img.load()
+        for c, d in enumerate(DIRS):
+            fr, bk = HAIR.render_hair(st, d)
+            for r, lay in enumerate((fr, bk)):
+                ys, xs = np.nonzero(lay.c != '.')
+                for y, x in zip(ys, xs):
+                    px[c * 56 + x + 8, r * 56 + y + 8] = SLOTS[lay.c[y, x]][1] + (255,)
+        img.save(os.path.join(d0, f'hair_{i:02d}_{st["name"]}.png'))
+        meta.append(dict(id=i, name=st['name'], file=f'hair_{i:02d}_{st["name"]}.png'))
+    hb = Image.new('RGBA', (56 * 8, 56), (0, 0, 0, 0)); px = hb.load()
+    for c, d in enumerate(DIRS):
+        lay = HAIR.render_headband(d)
+        ys, xs = np.nonzero(lay.c != '.')
+        for y, x in zip(ys, xs):
+            px[c * 56 + x + 8, y + 8] = SLOTS[lay.c[y, x]][1] + (255,)
+    hb.save(os.path.join(d0, 'headband.png'))
+    with open(os.path.join(d0, 'hair.json'), 'w') as f:
+        json.dump(dict(cell=56, head_centre=[28, 28], rows=['front', 'back'], dirs=DIRS, styles=meta,
+                       headband='headband.png', note='front drawn after the body, back before it; rotate by head.rot*90deg clockwise about the head centre'), f, indent=1)
+
+
+def write_slots():
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, 'slots.json'), 'w') as f:
+        json.dump(dict(slots={k: dict(name=v[0], rgb=v[1]) for k, v in SLOTS.items()}, fx=FXPAL,
+                       patterns=PATTERNS, skin_tones=SKIN_TONES, hair_colours=HAIR_COLOURS,
+                       note='Body sheets use slot colours; lower-case slots are the shade of the upper-case one. '
+                            'UV sheets: R=u across torso, G=v waist->collar, B=255 where the jersey pattern applies.'), f, indent=1)
+
+
+if __name__ == '__main__':
+    cat = sys.argv[1]
+    names = sys.argv[2:]
+    reg = registry()
+    write_slots()
+    if cat == 'hair':
+        export_hair(); print('hair done'); sys.exit()
+    for nm in names:
+        fn, w, h = resolve(reg, nm)
+        iss = export_move(cat, nm, fn, w, h)
+        print(nm, 'OK' if not iss else iss, flush=True)
