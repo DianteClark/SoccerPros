@@ -10,6 +10,7 @@ L_UARM, L_FARM = 2.6, 2.5
 L_THIGH, L_SHIN, L_FOOT = 2.9, 2.8, 2.2
 SHOULDER_W, HIP_W = 3.4, 1.5
 HEAD_R = (2.15, 2.5, 2.3)         # lateral, up, forward (world units) -> 8.6 x 10 px head
+RIM = False
 TILT = 0.38   # head/hair sprite tilt (body + scene tilt live in v2.py)
 S = 2.0
 
@@ -266,6 +267,15 @@ def finish(c, t, grp, back_mask=None):
         line |= filled & (gn != grp) & (gn > 0) & (tn > t + 0.85)
     for y, x in zip(*np.nonzero(line)):
         c[y, x] = deep_of(c[y, x])
+    # rim light: shaded pixels on the right-hand silhouette edge catch a little back light
+    if RIM:
+        empty = c == '.'
+        rgt = np.zeros((H, W), bool); rgt[:, :-1] = empty[:, 1:]
+        cand = filled & rgt & ~line
+        for y, x in zip(*np.nonzero(cand)):
+            bt = TONE_OF.get(c[y, x])
+            if bt and bt[1] == 'shade' and bt[0] not in ('B',):
+                c[y, x] = tch(bt[0], 'mid')
     # outline (outside the silhouette)
     out = np.zeros((H, W), bool)
     out[1:, :] |= filled[:-1, :]; out[:-1, :] |= filled[1:, :]; out[:, 1:] |= filled[:, :-1]; out[:, :-1] |= filled[:, 1:]

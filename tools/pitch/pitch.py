@@ -164,9 +164,9 @@ def goal_layer(side):
     xb = x_line + s * depth
     # back plane (x = xb, z from 0 to back_top)
     for y in np.arange(yA, yB + 1e-6, step):
-        line3((xb, y, 0), (xb, y, back_top), NET, na)
+        line3((xb, y, 0), (xb, y, back_top), NET * 0.86, 120)
     for z in np.arange(0, back_top + 1e-6, step):
-        line3((xb, yA, z), (xb, yB, z), NET, na)
+        line3((xb, yA, z), (xb, yB, z), NET * 0.86, 120)
     # roof (from crossbar to back top)
     for y in np.arange(yA, yB + 1e-6, step):
         line3((x_line, y, gh), (xb, y, back_top), NET, 110)
@@ -215,13 +215,22 @@ def goal_layer(side):
 
 
 def goal_shadow(img, side):
+    """soft shadow of the goal frame + a faint grid shadow of the net on the grass (light from the upper left)"""
     gw, depth = 7.32, 2.0
     s = -1 if side == 'left' else 1
     x_line = 0 if side == 'left' else L
     yA, yB = Wd / 2 - gw / 2, Wd / 2 + gw / 2
     xa, xb = sorted((sx(x_line), sx(x_line + s * depth)))
     ya, yb = sy(yA), sy(yB)
-    img[int(ya):int(yb) + 1, int(xa):int(xb) + 1] *= 0.86
+    off = 10                                   # shadow is cast down-right
+    sub = img[int(ya) + off:int(yb) + off + 1, int(xa) + 3:int(xb) + 4]
+    sub *= 0.88
+    yy, xx = np.mgrid[0:sub.shape[0], 0:sub.shape[1]]
+    grid = ((yy % 6) == 0) | ((xx % 8) == 0)
+    sub[grid] *= 0.9
+    # crossbar shadow: a 2px dark band, offset down-right
+    xl = int(sx(x_line))
+    img[int(ya) + off:int(yb) + off, xl + 3:xl + 5] *= 0.75
     return img
 
 
