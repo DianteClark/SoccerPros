@@ -522,6 +522,18 @@ export class LiveMatch {
       const e = ev[this.evSeen++];
       this.onEvent(e);
       const ref = this.refs[0], au = this.audio;
+      // anime playmaking cues
+      if (e.type === 'link' || e.type === 'vision') {
+        const pl = this.E.players.find(p => p.p.id === e.player);
+        if (pl && e.zone) (this.zonesFX = this.zonesFX || []).push({ fx: pl.x, fy: pl.y, x: e.zone[0], y: e.zone[1], t: 0, kind: e.type, col: e.type === 'vision' ? TYPES.read.col : TYPES.speed.col });
+      }
+      if (['beaten', 'solo', 'dash'].includes(e.type) && this.speed <= 2) {
+        const pl = this.E.players.find(p => p.p.id === e.player), vic = e.victim && this.E.players.find(p => p.p.id === e.victim);
+        const pops = this.textPops = this.textPops || [];
+        if (e.type === 'beaten' && vic) { pops.push({ pl: vic, text: e.count >= 2 ? `x${e.count}!` : 'CROSSED!', col: [255, 120, 80], t: 0 }); if (!(this.lastSlow > this.t - 5)) { this.slowmo = 0.32; this.lastSlow = this.t; } }
+        if (e.type === 'solo' && pl) pops.push({ pl, text: 'SOLO RUN!', col: [248, 184, 0], t: 0 });
+        if (e.type === 'dash' && pl) pops.push({ pl, text: 'DASH!', col: TYPES.speed.col, t: 0 });
+      }
       if (e.type === 'ability') {
         const pl = this.E.players.find(p => p.p.id === e.player), ab = ABILITY_BY_ID[e.ability] && evolved(ABILITY_BY_ID[e.ability], e.evo || 0);
         if (pl && ab && (ab.cat === 'shot' || ab.cat === 'pass')) this.trailCol = rgb(TYPES[ab.type].col);
@@ -785,6 +797,50 @@ export class LiveMatch {
     if (this.shake > 0) this.shake -= dt;
   }
   drawFX(g, ox, oy) {
+    const E = this.E;
+    // speed streaks behind dashing players
+    for (const pl of E.players) {
+      const sp = Math.hypot(pl.vx, pl.vy);
+      if (!(pl.dash || (pl.boost && sp > 5.5))) continue;
+      const col = TYPES.speed.col, X = sx(pl.x) - ox, Y = sy(pl.y) - oy, ux = -pl.vx / (sp || 1), uy = -pl.vy / (sp || 1);
+      g.save(); g.globalAlpha = 0.75;
+      for (let i = 0; i < 4; i++) {
+        const off = (i - 1.5) * 5, len = 10 + sp * 2.2 + ((this.t * 40 + i * 7) % 8);
+        const x0 = Math.round(X - uy * off * 0.6), y0 = Math.round(Y - 12 + ux * off * 0.6);
+        g.fillStyle = i % 2 ? rgb(col) : '#ffffff';
+        for (let k = 0; k < len; k += 3) g.fillRect(Math.round(x0 + ux * (8 + k) * PX / 16), Math.round(y0 + uy * (8 + k) * PY / 16 * 1.6), 2, 1);
+      }
+      g.restore();
+    }
+    // vision / link: the pass line and the zone it was played into
+    if (this.zonesFX) {
+      for (const z of this.zonesFX) {
+        z.t += 1 / 60; const a = Math.max(0, 1 - z.t / 1.4), X1 = sx(z.fx) - ox, Y1 = sy(z.fy) - oy, X2 = sx(z.x) - ox, Y2 = sy(z.y) - oy;
+        g.save(); g.globalAlpha = a; g.fillStyle = rgb(z.col);
+        const L = Math.hypot(X2 - X1, Y2 - Y1), n = Math.floor(L / 6);
+        for (let i = 0; i < n; i++) if ((i + Math.floor(z.t * 12)) % 2) g.fillRect(Math.round(X1 + (X2 - X1) * i / n), Math.round(Y1 + (Y2 - Y1) * i / n), 2, 2);
+        g.strokeStyle = rgb(z.col); g.lineWidth = 2; const rr = 10 + Math.sin(z.t * 10) * 2;
+        g.beginPath(); g.ellipse(Math.round(X2), Math.round(Y2), rr * 1.3, rr * 0.8, 0, 0, Math.PI * 2); g.stroke();
+        g.font = '16px BoldPixels, ui-monospace, monospace'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(z.kind === 'vision' ? 'VISION' : 'LINK-UP', Math.round(X2) + 1, Math.round(Y2) - 15); g.fillStyle = rgb(z.col); g.fillText(z.kind === 'vision' ? 'VISION' : 'LINK-UP', Math.round(X2), Math.round(Y2) - 16); g.textAlign = 'left';
+        g.restore();
+      }
+      this.zonesFX = this.zonesFX.filter(z => z.t < 1.4);
+    }
+    // dizzy stars over a defender whose ankles just went
+    for (const pl of E.players) {
+      if (!(pl.crossed > E.clock && pl.stun > 0)) continue;
+      const X = sx(pl.x) - ox, Y = sy(pl.y) - oy - 34;
+      for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.09, x = Math.round(X + Math.cos(a) * 7), y = Math.round(Y + Math.sin(a) * 2.5); g.fillStyle = i ? '#f8b800' : '#fcfcfc'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); }
+    }
+    // rising text pops
+    if (this.textPops) {
+      for (const p of this.textPops) {
+        p.t += 1 / 60; const a = Math.max(0, 1 - p.t / 1.1), X = Math.round(sx(p.pl.x) - ox), Y = Math.round(sy(p.pl.y) - oy - 44 - p.t * 14);
+        g.save(); g.globalAlpha = a; g.font = '16px BoldPixels, ui-monospace, monospace'; g.textAlign = 'center';
+        g.fillStyle = '#000'; g.fillText(p.text, X + 1, Y + 1); g.fillStyle = rgb(p.col); g.fillText(p.text, X, Y); g.restore();
+      }
+      this.textPops = this.textPops.filter(p => p.t < 1.1);
+    }
     if (this.clashPops) {
       for (const p of this.clashPops) {
         p.t += 1 / 60; const k = p.t / 0.9, X = Math.round(sx(p.x) - ox), Y = Math.round(sy(p.y) - oy) - 22, col = TYPES[p.win.type].col;
@@ -949,6 +1005,12 @@ export class LiveMatch {
     const E = this.E;
     if (h.kind === 'celebrate') { E.clearHighlight(); return; }
     if (h.kind === 'clash') return this.beginClash(h);
+    if (h.kind === 'gauntlet') {
+      if (this.speed > 2) { E.clearHighlight(); return; }
+      const pl = h.player;
+      this.cut = { shout: true, pl, text: `1 VS ${h.n}!`, sub: `${pl.p.name} · ${h.ability.name}`, t: 0, dur: 1.35, col: TYPES[h.ability.type].col };
+      return;
+    }
     if (h.kind === 'zone') {
       if (this.speed > 2) { E.clearHighlight(); return; }
       const pl = h.player, col = this.typeCol(pl);

@@ -7,7 +7,8 @@ Checks every frame of every direction, for the bare body and for every hair / he
   stray    a colour pixel with no 4-neighbour of the same colour family (hands, boot tips
            and hair-spike tips are allowed)                                                 HARD if > 0
   sliver   1-px colour runs squeezed between two outline pixels (muddy cluster metric)      reported
-  static   two consecutive frames with identical silhouettes (dead frame)                   HARD
+  static   two consecutive frames with identical silhouette AND ball (dead frame), except
+           frames listed in the move's 'holds' (intentional pauses)                         HARD
   contact  ball centre within 3.6 px of the touching toe on contact/touch frames                     HARD
   slide    planted toe drift vs body travel on distance cycles (rows E, S, SE)             HARD if > 1.5 px (rounding + heel-toe roll)
   ball_hidden  ball fully covered by the body (when drawn behind it) 2+ frames in a row   HARD
@@ -74,6 +75,7 @@ def qa_move(name, lines):
     body = load("body")
     layers = {k: load(k) for k in at["sheets"] if k != "body"}
     hard = 0
+    holds = set(json.load(open(os.path.join(ROOT, "moves", name + ".json"))).get("holds", []))
     tot = dict(gap=0, border=0, stray=0, sliver=0, static=0, contact=0, slide=0, ball_hidden=0)
     combos = [("bald", None, None)] + [(h, None, None) for h in R.HAIRS] + [(h, "band", None) for h in R.HAIRS + ["bald"]] \
         + [(h, None, p) for p in R.PATTERNS for h in R.HAIRS + ["bald"]]
@@ -101,7 +103,9 @@ def qa_move(name, lines):
                 if g or bo or st:
                     lines.append(f"  {name} {d} f{c} hair={h} band={bool(band)} pat={pat}: gap={g} border={bo} stray={st}")
             sil = b >= 0
-            if prev is not None and np.array_equal(sil, prev):
+            bl = at.get("ball", {}).get(d, [None] * n)[c] if "ball" in at else None
+            sil = (sil.tobytes(), tuple(bl) if bl else None)
+            if prev is not None and sil == prev and c not in holds:
                 tot["static"] += 1
                 lines.append(f"  {name} {d} f{c}: identical silhouette to f{c - 1}")
             prev = sil
@@ -109,7 +113,7 @@ def qa_move(name, lines):
     ev = at.get("events", {})
     checks = []
     if "contact" in ev:
-        checks.append((ev["contact"], 0))
+        checks.append((ev["contact"], None))  # either foot (mirrored rows use the left)
     for k, leg in (("touch_R", 0), ("receive_R", 0), ("touch_L", 1), ("receive_L", 1)):
         for f in ev.get(k, []):
             checks.append((f, leg))
@@ -121,9 +125,11 @@ def qa_move(name, lines):
                 bl = at["ball"][d][f]
                 if bl is None:
                     continue
-                toe = meta["toes"][d][f][leg]
-                tx, ty = toe[0] - x0 - ox, toe[1] - y0 - oy
-                dist = ((bl[0] - tx) ** 2 + (bl[1] - bl[2] - 2 - ty) ** 2) ** 0.5  # ball centre vs toe
+                dist = 1e9
+                for lg in ((0, 1) if leg is None else (leg,)):
+                    toe = meta["toes"][d][f][lg]
+                    tx, ty = toe[0] - x0 - ox, toe[1] - y0 - oy
+                    dist = min(dist, ((bl[0] - tx) ** 2 + (bl[1] - bl[2] - 2 - ty) ** 2) ** 0.5)  # ball centre vs toe
                 if dist > 3.6:
                     tot["contact"] += 1
                     lines.append(f"  {name} {d} f{f}: ball {dist:.1f}px from the toe")

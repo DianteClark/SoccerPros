@@ -730,7 +730,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   const ticker = el('div', { class: 'ticker' });
   mgrid.prepend(el('button', { class: 'small drawerclose', onclick: () => setDrawer(false) }, '✕ Close'));
   s.append(cv, bar, mgrid, ticker, pauseBadge);
-  const SHOW = new Set(['zone', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
+  const SHOW = new Set(['vision', 'link', 'solo', 'gauntlet', 'beaten', 'zone', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     weatherSeed: fixtureSeed,
     crests: [crest(nf.home, 32), crest(nf.away, 32)],

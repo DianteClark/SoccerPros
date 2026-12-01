@@ -24,7 +24,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import rig3 as R  # noqa: E402
 
-CW, CH, GX, GY = 80, 64, 40, 46
+CW, CH, GX, GY = 84, 84, 42, 48
 DUST = (238, 230, 206)
 DUST_S = (200, 186, 150)
 DUST_RIM = (150, 136, 104)
@@ -116,7 +116,11 @@ def render(mv):
         face = R.body_facing(move_deg, mv.get("cheat", False))
         frs = []
         face0 = face
-        for f, pose in enumerate(mv["frames"]):
+        frames_d = mv["frames"]
+        if d in mv.get("mirror_rows", ()):  # choreography: use the mirrored (left-side) version on this row
+            from keys import mirror
+            frames_d = [mirror(p) for p in frames_d]
+        for f, pose in enumerate(frames_d):
             face = face0 + pose.get("yaw", 0)
             base, sk = R.draw(pose, face, CW, CH, GX, GY)
             pats = {}
@@ -169,6 +173,8 @@ def build(name):
             if fr["fxo"] is not None:
                 acc |= fr["fxo"][:, :, 3] > 0
     ys, xs = np.nonzero(acc)
+    if ys.min() == 0 or xs.min() == 0 or ys.max() == CH - 1 or xs.max() == CW - 1:
+        raise SystemExit(f"{name}: content touches the work canvas edge - enlarge CW/CH")
     half = max(GX - xs.min(), xs.max() + 1 - GX) + 1
     x0, x1 = GX - half, GX + half
     y0, y1 = ys.min() - 1, ys.max() + 2

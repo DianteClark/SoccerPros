@@ -44,7 +44,7 @@ def cycles():
         p["speed"] = 3
     write("sprint", sp, [55] * n, loop=True, cycle="distance", body_travel_px_per_frame=5.6, events={},
           atlas={"note": "speed-burst / dash run: extra lean, speed lines in fx.png"})
-    bp = gait(n, -1.8, 5, 1.7, 7.6, -6, 14, 50, bob=0.4, arm_abd=30, contact_pitch=5, push_pitch=-10)
+    bp = gait(n, -1.8, 5, 1.9, 7.6, -6, 28, 55, bob=0.6, arm_abd=30, twist=12, contact_pitch=5, push_pitch=-10)
     write("backpedal", bp, [90] * n, loop=True, cycle="distance", body_travel_px_per_frame=-1.8, events={},
           atlas={"note": "travels BACKWARDS (opposite to the row's facing); frames advance by |distance|"})
     jr = gait(8, 1.5, 4, 1.4, 6.9, 12, 10, 40, axis="y", hip_y=2.4, bob=0.5, arm_abd=50, twist=2,
@@ -103,11 +103,11 @@ def turns():
 
 # ------------------------------------------------------------------ first touch
 def first_touch():
-    ball = [(26, 3.2), (21.5, 3.3), (17.2, 3.4), (13.2, 3.5), (9.8, 3.6), (7.0, 3.6), (6.0, 3.7), (5.6, 3.8),
-            (5.7, 3.9), (6.0, 4.0)]
+    ball = [(26, 6.0), (21.5, 5.8), (17.2, 5.6), (13.2, 5.4), (9.8, 5.0), (7.0, 4.4), (6.0, 4.3), (5.6, 4.3),
+            (5.9, 4.4), (6.6, 4.6)]
     feet_R = [(0.6, 2.2, ANKLE, 0, 0), (0.6, 2.2, ANKLE, 0, 0), (0.8, 2.3, ANKLE + 0.6, 0, -10),
-              (1.6, 2.6, ANKLE + 1.4, -10, -25), (3.0, 2.8, ANKLE + 1.6, -10, -40), (4.0, 2.9, ANKLE + 1.3, -5, -45),
-              (2.8, 2.7, ANKLE + 1.0, 0, -35), (1.6, 2.4, ANKLE + 0.4, 5, -15), (1.0, 2.2, ANKLE, 0, 0),
+              (1.6, 2.8, ANKLE + 1.4, -10, -25), (3.0, 3.3, ANKLE + 1.6, -10, -40), (4.0, 3.5, ANKLE + 1.3, -5, -45),
+              (2.8, 3.1, ANKLE + 1.0, 0, -35), (1.6, 2.4, ANKLE + 0.4, 5, -15), (1.0, 2.2, ANKLE, 0, 0),
               (1.0, 2.2, ANKLE, 0, 0)]
     frames = []
     for f in range(10):
@@ -120,7 +120,7 @@ def first_touch():
         if 3 <= f <= 6:
             p["front"] = ["legR"]
         frames.append(p)
-    write("first_touch", frames, [70, 70, 70, 70, 70, 90, 80, 80, 90, 120], loop=False,
+    write("first_touch", frames, [70, 70, 70, 70, 70, 90, 80, 80, 90, 120], loop=False, mirror_rows=["NW"],
           events={"contact": 5, "control": 7},
           atlas={"note": "ball arrives from ahead (align the engine's incoming ball to ball[0..5]); inside-foot "
                          "cushion on f5; ball settles on the strong-foot side; engine owns the ball after f7",
@@ -203,7 +203,7 @@ def fall():
     fr[4]["dust"] = [[7.0, 0.0, 2.4], [2.0, 2.6, 1.6], [2.0, -2.6, 1.6]]
     fr[5]["dust"] = [[8.4, 0.4, 2.8], [1.0, 3.2, 1.8], [1.0, -3.2, 1.8]]
     fr[6]["dust"] = [[9.6, 0.6, 2.0]]
-    write("fall", fr, [70, 70, 60, 60, 50, 80, 100, 140, 160, 220], loop=False,
+    write("fall", fr, [70, 70, 60, 60, 50, 80, 100, 140, 160, 220], loop=False, holds=[7, 8, 9], cheat=True,
           events={"impact": 4, "down": 6},
           root_m=[0.05, 0.12, 0.18, 0.18, 0.12, 0.05, 0.02, 0, 0, 0],
           atlas={"note": "forward trip: face-down on the ground at the end; chain to get_up"})
@@ -226,7 +226,7 @@ def get_up(down):
     ]
     fr = interpolate(K, 10)
     fr[1]["dust"] = [[9.0, 0.6, 1.6]]
-    write("get_up", fr, [120, 90, 90, 80, 80, 80, 80, 90, 100, 120], loop=False, events={"standing": 8},
+    write("get_up", fr, [120, 90, 90, 80, 80, 80, 80, 90, 100, 120], loop=False, events={"standing": 8}, cheat=True,
           atlas={"note": "from fall's last frame (face-down) back to standing"})
 
 
@@ -247,7 +247,7 @@ def beaten_spin():
         if 2 <= f <= 7:
             p["dust"] = [[0.0, 3.4, 1.2 + 0.2 * (f % 3)]]
         frames.append(p)
-    write("beaten_spin", frames, [70, 60, 50, 50, 50, 50, 60, 70, 90, 100, 110, 140], loop=False,
+    write("beaten_spin", frames, [70, 60, 50, 50, 50, 50, 60, 70, 90, 100, 110, 140], loop=False, holds=[11],
           events={"stun_until": 9},
           root_local_px=[[0, 0]] + [[-0.4, 0.2]] * 6 + [[0, 0]] * 5,
           atlas={"end_turn": 4, "note": "defender spun round (beaten the other way): ends facing dirs[(i+4)%8]"})

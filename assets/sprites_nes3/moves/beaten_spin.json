@@ -15,6 +15,9 @@
   140
  ],
  "loop": false,
+ "holds": [
+  11
+ ],
  "events": {
   "stun_until": 9
  },

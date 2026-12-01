@@ -52,11 +52,12 @@ class Player:
             at = RC.atlas(anim)
             body = RC.make(anim, self.look)
             fx = Image.open(os.path.join(ROOT, anim, at["fx"])) if "fx" in at else None
-            self.cache[anim] = (at, body, fx)
+            fxo = Image.open(os.path.join(ROOT, anim, at["fx_over"])) if "fx_over" in at else None
+            self.cache[anim] = (at, body, fx, fxo)
         return self.cache[anim]
 
     def draw(self, canvas, anim, d, f, gx, gy, ball=True, flight=None):
-        at, body, fx = self.get(anim)
+        at, body, fx, fxo = self.get(anim)
         fw, fh = at["frame_w"], at["frame_h"]
         r = at["dirs"].index(d)
         ox, oy = at["origin"][d]
@@ -71,6 +72,8 @@ class Player:
         canvas.alpha_composite(body.crop(box), (gx - ox, gy - oy))
         if b and b[3]:
             draw_ball(canvas, gx + b[0], gy + b[1], b[2], f)
+        if fxo is not None:
+            canvas.alpha_composite(fxo.crop(box), (gx - ox, gy - oy))
         if flight:  # engine-owned ball after contact
             draw_ball(canvas, *flight)
 
@@ -104,7 +107,7 @@ def timeline(at, d, f):
             ry += at["root_px"][d][i][1]
     flight = None
     c = at.get("events", {}).get("contact")
-    if c is not None and "ball" in at and f > c:
+    if c is not None and "ball" in at and f > c and at["ball"][d][f] is None:
         bx, by, bh, _ = at["ball"][d][c]
         ang = math.radians(DIRS.index(d) * 45)
         k = f - c
@@ -113,13 +116,32 @@ def timeline(at, d, f):
     return rx, ry, flight
 
 
-CELLS = {"run": (40, 44), "crossover": (44, 44), "tackle": (100, 72), "powershot": (100, 76)}
+def root_span(at, d):
+    xs, ys, x, y = [0], [0], 0.0, 0.0
+    for f in range(at["frames"]):
+        if "root_px" in at:
+            x += at["root_px"][d][f][0]
+            y += at["root_px"][d][f][1]
+        xs.append(x)
+        ys.append(y)
+    return min(xs), max(xs), min(ys), max(ys)
 
 
 def grid_gif(anim, look=LOOK_A, k=3):
     p = Player(look)
     at = p.get(anim)[0]
-    cw, ch = CELLS[anim]
+    fw, fh = at["frame_w"], at["frame_h"]
+    ox, oy = at["origin"]["E"]
+    spans = [root_span(at, d) for d in DIRS]
+    rx = max(max(abs(s[0]), abs(s[1])) for s in spans)
+    ry = max(max(abs(s[2]), abs(s[3])) for s in spans)
+    extra = 60 if anim == "powershot" else 0
+    cw = int(max(fw, 24) + 2 * rx + 12 + extra)
+    ch = int(fh + 2 * ry + 10 + extra * 0.6)
+    if "ball" in at and anim != "powershot":
+        bs = [b for d in DIRS for b in at["ball"][d] if b]
+        cw = max(cw, int(2 * max(abs(b[0]) for b in bs) + 14))
+        ch = max(ch, int(fh + 2 * max(abs(b[1]) for b in bs) - 10))
     loops = 2 if at.get("loop") else 1
     seq = [(f, at["durations"][f]) for _ in range(loops) for f in range(at["frames"])]
     if not at.get("loop"):
@@ -129,21 +151,47 @@ def grid_gif(anim, look=LOOK_A, k=3):
         im = grass(cw * 4, ch * 2)
         for i, d in enumerate(DIRS):
             cell = Image.new("RGBA", (cw, ch))
-            ang = math.radians(i * 45)
-            tot = sum(m for m in at.get("root_m", [0])) * 16
-            gx = int(cw / 2 - math.cos(ang) * tot * 0.45)
-            gy = int(ch * 0.62 - math.sin(ang) * tot * 0.75 * 0.45)
+            s0 = spans[i]
+            gx = int(cw / 2 - (s0[0] + s0[1]) / 2)
+            gy = int(5 + oy + ry - (s0[2] + s0[3]) / 2 + extra * 0.3)
             if anim == "powershot":
+                ang = math.radians(i * 45)
                 gx = int(cw / 2 - math.cos(ang) * 26)
-                gy = int(ch * 0.58 - math.sin(ang) * 16)
-            rx, ry, fl = timeline(at, d, f)
+                gy = int(ch * 0.62 - math.sin(ang) * 16)
+            rx_, ry_, fl = timeline(at, d, f)
             if fl:
-                fl = (gx + int(rx) + fl[0], gy + int(ry) + fl[1]) + fl[2:]
-            p.draw(cell, anim, d, f, gx + int(round(rx)), gy + int(round(ry)), flight=fl)
+                fl = (gx + int(rx_) + fl[0], gy + int(ry_) + fl[1]) + fl[2:]
+            p.draw(cell, anim, d, f, gx + int(round(rx_)), gy + int(round(ry_)), flight=fl)
             im.alpha_composite(cell, ((i % 4) * cw, (i // 4) * ch))
         frames.append(up(im, k))
         durs.append(ms)
     save_gif(frames, durs, f"{anim}_8dir.gif")
+
+
+def batch_showcase(name, moves, k=4, d="SE"):
+    ps = [Player(LOOK_A), Player(LOOK_B)]
+    cw, ch = 72, 64
+    frames, durs = [], []
+    for anim in moves:
+        at = ps[0].get(anim)[0]
+        reps = 2 if at.get("loop") else 1
+        seq = [(f, at["durations"][f]) for _ in range(reps) for f in range(at["frames"])]
+        if not at.get("loop"):
+            seq.append((at["frames"] - 1, 350))
+        for f, ms in seq:
+            im = grass(cw * 2, ch)
+            for i, p in enumerate(ps):
+                cell = Image.new("RGBA", (cw, ch))
+                rx_, ry_, fl = timeline(at, d, f)
+                gx, gy = 30, 40
+                if fl:
+                    fl = (gx + int(rx_) + fl[0], gy + int(ry_) + fl[1]) + fl[2:]
+                p.draw(cell, anim, d, f, gx + int(round(rx_ * 0.6)), gy + int(round(ry_ * 0.6)), flight=fl)
+                im.alpha_composite(cell, (i * cw, 0))
+            ImageDraw.Draw(im).text((3, 2), anim, fill=(255, 255, 255))
+            frames.append(up(im, k))
+            durs.append(ms)
+    save_gif(frames, durs, name)
 
 
 def showcase_gif(k=4):
@@ -205,7 +253,19 @@ def ingame(k=2):
     print("preview_ingame.png", (W * k, H * k))
 
 
+BATCH_A = ["idle", "walk", "jog", "sprint", "backpedal", "jockey_R", "jockey_L", "turn_R", "turn_L", "first_touch",
+           "crossed_stumble", "stunned", "fall", "get_up", "beaten_spin"]
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["batchA"]:
+        for a in BATCH_A:
+            grid_gif(a)
+        batch_showcase("batchA_showcase.gif", BATCH_A)
+        sys.exit(0)
+    if sys.argv[1:2] == ["grid"]:
+        for a in sys.argv[2:]:
+            grid_gif(a)
+        sys.exit(0)
     which = sys.argv[1:] or ["grids", "showcase", "ingame"]
     if "grids" in which:
         for a in ("run", "tackle", "crossover", "powershot"):

@@ -736,7 +736,7 @@
    ]
   ]
  },
- "root_note": "per-frame engine displacement (metres along the move direction / screen px per dir)",
+ "root_note": "root_m[f] = metres to move the player along the row's direction when frame f starts; root_px per row",
  "ball": {
   "E": [
    [
