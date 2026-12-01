@@ -293,7 +293,7 @@ def preview(out_dir, name, per_dir, actor_ids, fw, fh, n, durs, seed):
                 else:
                     px[x, y] = FXPAL.get(ch, (255, 0, 255)) + (255,)
             g.alpha_composite(tile, (cx * (fw + 4) + 2, cy * (fh + 4) + 2))
-        sc = 3 if fw <= 96 else 2
+        sc = 2
         imgs.append(g.convert('RGB').resize((gw * sc, gh * sc), Image.NEAREST))
     pal = imgs[0].quantize(colors=255, method=Image.Quantize.MEDIANCUT)
     q = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in imgs]
