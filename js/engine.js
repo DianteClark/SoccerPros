@@ -186,11 +186,17 @@ export class Engine {
       const fx = sp > 0.3 ? o.vx / sp : this.dirOf(o.side), fy = sp > 0.3 ? o.vy / sp : 0;
       const lead = 0.55 + sp * 0.06;
       b.x += (o.x + fx * lead - b.x) * Math.min(1, dt * 14); b.y += (o.y + fy * lead - b.y) * Math.min(1, dt * 14);
-      b.z = 0; b.vx = o.vx; b.vy = o.vy; b.vz = 0;
+      b.z = 0; b.vx = o.vx; b.vy = o.vy; b.vz = 0; b.spin = 0;
       if (!this.restart && (b.y < -0.1 || b.y > WID + 0.1 || b.x < -0.1 || b.x > LEN + 0.1)) { b.owner = null; this.checkBounds(); }
       return;
     }
     b.vz -= G * dt * (b.z > 0 || b.vz > 0 ? 1 : 0);
+    if (b.spin) {                                       // sidespin: Magnus curl perpendicular to the flight
+      const sp = hyp(b.vx, b.vy);
+      if (sp > 3) { b.vx += -b.vy / sp * b.spin * dt; b.vy += b.vx / sp * b.spin * dt; }
+      b.spin *= Math.max(0, 1 - dt * (b.z > 0.05 ? 0.35 : 3));
+      if (Math.abs(b.spin) < 0.05) b.spin = 0;
+    }
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     if (b.z <= 0) {
       b.z = 0;
@@ -320,7 +326,9 @@ export class Engine {
     const pass = (st.pass || st.coaching || 60) / 100;
     const dx = tx - b.x, dy = ty - b.y, d = Math.max(0.5, hyp(dx, dy));
     const err = (1 - pass) * (kind === 'long' || kind === 'cross' ? 0.13 : 0.07) * this.r.norm(0, 1);
-    const ang = Math.atan2(dy, dx) + err;
+    let spin = 0;
+    if ((kind === 'cross' || kind === 'long') && d > 14) spin = (this.r() < 0.5 ? -1 : 1) * (1.2 + pass * 2.2);
+    let ang = Math.atan2(dy, dx) + err;
     let speed, vz = 0;
     if (kind === 'ground' || kind === 'throw') {
       speed = Math.sqrt(2 * this.roll * d) + 2.2 + (kind === 'throw' ? 0 : pass * 1.5);
@@ -329,7 +337,8 @@ export class Engine {
       const T = 0.7 + d / 26;
       speed = d / T * 0.92; vz = G * T / 2;
     }
-    b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.05;
+    if (spin) { const T = d / speed; ang -= Math.atan2(0.5 * spin * T * T * 0.8, d); }
+    b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.05; b.spin = spin;
     b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock, offside: this.offsideSet(pl, kind) };
     pl.cd = 0.5;
     if (kind !== 'throw') this.anim(pl, 'kick');
@@ -345,10 +354,13 @@ export class Engine {
     const tz = 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = 19 + s * 13 + this.r() * 3;
     const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * ((1 - s) * 0.21 + 0.04) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
-    const ang = Math.atan2(ty - b.y, gx - b.x) + err;
+    // sidespin: curl from outside the target line back in (finesse), stronger for curl specialists
+    const curl = setPiece === 'penalty' ? 0 : (this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * this.dirOf(pl.side) * (1.5 + s * 3);
+    let ang = Math.atan2(ty - b.y, gx - b.x) + err;
     const T = d / speed;
+    if (curl) ang -= Math.atan2(0.5 * curl * T * T * 0.8, d);
     const vz = (tz + 0.5 * G * T * T) / T + this.r.norm(0, 0.6) * (1 - s);
-    b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.1;
+    b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.1; b.spin = curl;
     b.last = pl; b.shot = { by: pl, assist: b.pass && b.pass.by !== pl && this.clock - b.pass.t < 9 ? b.pass.by : null, t: this.clock, saved: false };
     b.pass = null;
     if (setPiece === 'penalty') b.shot.pen = true;
@@ -384,7 +396,7 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    const shootU = gd < 32 ? (st.shoot / 100) * (1 - gd / 34) * Math.cos(ang) * 2.15 + (gd < 14 ? 0.7 : 0) : -1;
+    const shootU = gd < 36 ? (st.shoot / 100) * (1 - gd / 39) * Math.cos(ang) * 2.6 + (gd < 14 ? 0.8 : 0) : -1;
     // passing
     let bestU = -1, best = null, bestKind = 'ground', bestPt = null;
     const laneRisk = (tx, ty) => {
@@ -451,7 +463,7 @@ export class Engine {
     const space = clamp((od - 2) / 8, 0, 1);
     const dribU = (st.dribble / 100) * 0.8 + space * 0.7 - pressure * 0.3 + (this.r() - 0.5) * 0.3;
     const passU = bestU + 0.25 + (this.r() - 0.5) * 0.35;
-    if (shootU > Math.max(passU, dribU) * 0.85 && shootU > 0.2) return this.shoot(pl);
+    if (shootU > Math.max(passU, dribU) * 0.75 && shootU > 0.2) return this.shoot(pl);
     if (best && passU > dribU) {
       // lead the receiver a little
       if (bestPt) {
@@ -544,7 +556,7 @@ export class Engine {
       pressers.add(ps[0]); if (hyp(ps[1].x - b.x, ps[1].y - b.y) < 12 + this.ment[ps[1].side] * 5) pressers.add(ps[1]);
     }
     for (const pl of this.players) {
-      pl.cd -= dt; pl.stun -= dt;
+      pl.cd -= dt; pl.stun -= dt; pl.jockey = false;
       let tx, ty, urgency = 0.75;
       const R = this.restart;
       if (R && R.kind === 'kickoff') { [tx, ty] = this.kickoffSpot(pl, R.side); urgency = 0.62; }
@@ -579,6 +591,7 @@ export class Engine {
         const gx = this.ownGoalX(pl.side);
         const first = [...pressers][0] === pl;
         tx = first ? b.x : b.x + (gx - b.x) * 0.18; ty = first ? b.y : b.y + (WID / 2 - b.y) * 0.18; urgency = first ? 0.95 : 0.8;
+        pl.jockey = true;
       } else {
         const att = pl.side === attSide;
         [tx, ty] = this.shape(pl, b.x, b.y, att);
@@ -895,7 +908,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.86 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.8 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1);
     const save = this.r() < p;
     const hold = save && this.r() < (st.catch || 60) / 130 && zAt < 2;

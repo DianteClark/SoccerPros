@@ -546,7 +546,9 @@ export class LiveMatch {
       const sp = Math.hypot(pl.vx, pl.vy);
       // facing: velocity when moving, ball when standing; a new facing must persist before we switch
       let want;
-      if (sp > 0.9) want = dirFromVec(pl.vx * PX, pl.vy * PY);
+      // defenders jockeying near the ball face it while they shuffle; everyone else faces where they run
+      const jockey = pl.jockey && sp < 4.5 && Math.hypot(b.x - pl.x, b.y - pl.y) < 7;
+      if (sp > 0.9 && !jockey) want = dirFromVec(pl.vx * PX, pl.vy * PY);
       else want = dirFromVec((b.x - pl.x) * PX, (b.y - pl.y) * PY);
       if (want !== L.dir) {
         if (want === L.cand) L.candT += dt; else { L.cand = want; L.candT = 0; }
