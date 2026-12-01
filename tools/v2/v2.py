@@ -307,6 +307,8 @@ def render_actor(pose, d, W, H, ox, oy, turn=0):
         held = (hands[1] + hands[-1]) / 2
     elif b == 'fhand':
         held = hands[1]
+    elif P.get('prop'):
+        held = ('prop', P['prop'], J['hands'][1], J['elbows'][1])
     elif b == 'chest':
         held = shoulder_c - tv * 1.5 + _sag(P['torso'] + 90) * 2.4
     return out, anchor, held, cam

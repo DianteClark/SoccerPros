@@ -262,6 +262,50 @@ def ghost(fr, lay, col='L'):
             _put(fr, x, y, rm[1])
 
 
+def draw_prop(fr, kind, X, Y, dx, dy, occl=None):
+    """small hand props in FX colours: card_y / card_r (raised card), flag (linesman), whistle"""
+    def put(x, y, ch):
+        x, y = int(round(x)), int(round(y))
+        if 0 <= x < CW and 0 <= y < CH and not (occl is not None and occl.c[y, x] != '.'):
+            fr.fx.c[y, x] = ch
+    L = math.hypot(dx, dy) or 1
+    ux, uy = dx / L, dy / L
+    if kind in ('card_y', 'card_r'):
+        rm = ramp('Y' if kind == 'card_y' else 'R')
+        cx, cy = X + ux * 2.5, Y + uy * 2.5
+        for j in range(-3, 3):
+            for i in range(-2, 2):
+                ch = rm[1]
+                if i == -2 or j == -3:
+                    ch = rm[0]
+                if i == 1 or j == 2:
+                    ch = rm[2]
+                put(cx + i, cy + j, ch)
+        for j in range(-4, 4):
+            for i in (-3, 2):
+                put(cx + i, cy + j, 'k' if False else ramp('W')[3])
+        for i in range(-3, 3):
+            put(cx + i, cy - 4, ramp('W')[3]); put(cx + i, cy + 3, ramp('W')[3])
+    elif kind == 'flag':
+        st = ramp('G')
+        tipx, tipy = X + ux * 14, Y + uy * 14
+        for k in range(15):
+            put(X + ux * k, Y + uy * k, st[1] if k % 4 else st[2])
+        # flag cloth: 6x5 quartered red/yellow, hanging off the tip on the far side of the stick
+        side = 1 if ux <= 0 else -1
+        for j in range(5):
+            for i in range(6):
+                q = (i < 3) != (j < 2)
+                ch = ramp('R')[1] if q else ramp('Y')[1]
+                if j == 4:
+                    ch = ramp('R')[2] if q else ramp('Y')[2]
+                put(tipx + side * i - (0 if side > 0 else 0), tipy + j - ux * 0, ch)
+        for i in range(-1, 7):
+            put(tipx + side * i, tipy - 1, ramp('W')[3])
+    elif kind == 'whistle':
+        put(X, Y - 1, ramp('W')[1]); put(X + 1, Y - 1, ramp('W')[2])
+
+
 def draw_ball(fr, d, x, h, z, spin, occluders):
     X, Y, D = P(cam0(d), x, h + BR, z)
     if h > 2.5:
@@ -359,6 +403,14 @@ def render_parts(parts, d):
         bx, bh, bz, sp = parts['ball']
         ballpos = draw_ball(fr, d, bx, bh, bz, sp, occl)
     for a in drawn:   # balls held in hands (base anims)
+        if a['held'] is not None and a['held'][0] == 'prop':
+            _, kind, hand, elbow = a['held']
+            Xa, Ya, Da = P(c0, a['x'], 0, a['z'])
+            cb = Cam(DIRS[(DIRS.index(d) + a['turn']) % 8])
+            (Xh, Yh), Dh = cb.proj(hand, Xa, Ya)
+            (Xe, Ye), _ = cb.proj(elbow, Xa, Ya)
+            draw_prop(fr, kind, Xh, Yh, Xh - Xe, Yh - Ye, a['layer'] if Dh < -0.6 else None)
+            continue
         if a['held'] is not None:
             hx, hh, hz = a['held']
             Xa, Ya, Da = P(c0, a['x'], 0, a['z'])

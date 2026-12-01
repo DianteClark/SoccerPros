@@ -166,6 +166,7 @@ def build(P, cam, ox, oy):
     prims.extend(chain(C(neck - tv * 0.4), C(neck + hdir * 1.3), 0.78, 0.72, 'S', G_NECK))
 
     hands = {}
+    elbows = {}
     # ---- arms
     for side, (ka, ke) in ((1, ('fa', 'fe')), (-1, ('ba', 'be'))):
         base = shoulder_c + lat * SHOULDER_W * side
@@ -174,6 +175,7 @@ def build(P, cam, ox, oy):
         v2 = _sag(P[ke], P['aspread'] * 0.5, side)
         hand = elbow + v2 * L_FARM
         hands[side] = hand
+        elbows[side] = elbow
         b, e, hnd = C(base), C(elbow), C(hand)
         prims.extend(chain(b, e, 0.78, 0.66, 'L', G_UARM[side]))
         prims.extend(chain(b, e, 1.02, 0.95, 'U', G_UARM[side], t0=0.0, t1=0.42))
@@ -200,7 +202,7 @@ def build(P, cam, ox, oy):
         Fa = np.array([C(lat) - C(np.zeros(3)), C(up) - C(np.zeros(3)), C(fv) - C(np.zeros(3))])
         E(ank + fv * 0.75 - v2 * 0.25, (0.76, 0.64, 1.5), 'F', G_BOOT[side], 'boot', axes=Fa)
         E(ank - v2 * 0.1 - fv * 0.15, (0.7, 0.7, 0.75), 'F', G_BOOT[side], 'boot', axes=Fa)
-    J = dict(pelvis=pelvis, tv=tv, fwd=fwd, neck=neck, head_c=head_c, hands=hands, shoulder_c=shoulder_c, C=C)
+    J = dict(elbows=elbows, pelvis=pelvis, tv=tv, fwd=fwd, neck=neck, head_c=head_c, hands=hands, shoulder_c=shoulder_c, C=C)
     return prims, J
 
 
