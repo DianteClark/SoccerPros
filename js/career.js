@@ -1,0 +1,148 @@
+// Career systems: player values, transfers, the knockout cup, season rollover.
+import { overall, RNG, ROLE_GROUP, autoLineup } from './data.js';
+import { simulate } from './sim.js';
+
+// ---------------------------------------------------------------- money
+export function value(p) {
+  const o = overall(p);
+  const base = Math.pow(Math.max(0, o - 40) / 45, 3) * 18e6;
+  const age = p.age < 21 ? 1.45 : p.age < 24 ? 1.25 : p.age < 29 ? 1 : p.age < 32 ? 0.7 : 0.4;
+  const pot = Math.max(0, p.potential - o) * (p.age < 24 ? 0.018 : 0.006);
+  return Math.max(50e3, Math.round(base * age * (1 + pot) / 1e4) * 1e4);
+}
+export const money = v => v >= 1e6 ? `£${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : `£${Math.round(v / 1e3)}K`;
+
+// players other clubs are willing to sell: not in their best XI unless the fee is big, squad above 18
+export function market(W, myId, filter = {}) {
+  const list = [];
+  for (const t of W.teams) {
+    if (t.id === myId || t.players.length <= 18) continue;
+    for (const p of t.players) {
+      const starter = t.lineup.includes(p.id);
+      const fee = Math.round(value(p) * (starter ? 1.6 : 1.15) / 1e4) * 1e4;
+      list.push({ p, t, fee, starter });
+    }
+  }
+  return list.filter(x => (!filter.group || ROLE_GROUP[x.p.role] === filter.group) && (!filter.max || x.fee <= filter.max))
+    .sort((a, b) => overall(b.p) - overall(a.p));
+}
+
+export function buy(W, myId, item) {
+  const me = W.teams.find(t => t.id === myId), { p, t, fee } = item;
+  if (me.budget < fee) return 'Not enough budget.';
+  if (me.players.length >= 30) return 'Squad is full (30).';
+  if (t.players.length <= 18) return `${t.name} won't sell: squad too small.`;
+  me.budget -= fee; t.budget += fee;
+  t.players = t.players.filter(x => x !== p); me.players.push(p);
+  p.num = freeNumber(me, p.num);
+  autoLineup(t);
+  W.news.push(`Transfer: ${p.name} joins ${me.name} from ${t.name} for ${money(fee)}.`);
+  return null;
+}
+
+// selling: the richest club that needs the position pays up to 90% of value
+export function sellOffer(W, myId, p) {
+  const v = value(p);
+  const buyers = W.teams.filter(t => t.id !== myId && t.players.length < 28 && t.budget >= v * 0.7)
+    .sort((a, b) => b.budget - a.budget);
+  if (!buyers.length) return null;
+  const t = buyers[(p.id * 7) % Math.min(3, buyers.length)];
+  return { t, fee: Math.min(t.budget, Math.round(v * (0.75 + ((p.id * 13) % 16) / 100) / 1e4) * 1e4) };
+}
+export function sell(W, myId, p, offer) {
+  const me = W.teams.find(t => t.id === myId);
+  if (me.players.length <= 16) return 'Keep at least 16 players.';
+  me.players = me.players.filter(x => x !== p); offer.t.players.push(p);
+  me.budget += offer.fee; offer.t.budget -= offer.fee;
+  p.num = freeNumber(offer.t, p.num);
+  autoLineup(me); autoLineup(offer.t);
+  W.news.push(`Transfer: ${p.name} sold to ${offer.t.name} for ${money(offer.fee)}.`);
+  return null;
+}
+function freeNumber(t, want) {
+  const used = new Set(t.players.map(p => p.num));
+  if (!used.has(want)) return want;
+  for (let n = 2; n < 99; n++) if (!used.has(n)) return n;
+  return want;
+}
+
+// ---------------------------------------------------------------- the cup (16 teams, knockout, one leg, penalties on a draw)
+export const CUP_WEEKS = [4, 11, 18, 25];                  // after league weeks 5, 12, 19, 26
+export const CUP_ROUNDS = ['Round of 16', 'Quarter-final', 'Semi-final', 'Final'];
+export const CUP_NAME = 'Pixel Cup';
+
+export function newCup(W) {
+  const r = RNG(W.seed * 31 + W.season);
+  const ids = W.teams.map(t => t.id);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const ties = [];
+  for (let i = 0; i < ids.length; i += 2) ties.push({ home: ids[i], away: ids[i + 1] });
+  W.cup = { season: W.season, round: 0, rounds: [ties], winner: null };
+}
+
+function shootout(r, home, away) {
+  let h = 0, a = 0;
+  const kp = t => { const k = t.players.find(p => p.id === t.lineup[0]); return k && k.stats.save ? k.stats.save : 65; };
+  const shooters = t => t.lineup.slice(1).map(id => t.players.find(p => p.id === id)).sort((x, y) => (y.stats.shoot || 0) - (x.stats.shoot || 0));
+  const hs = shooters(home), as = shooters(away);
+  for (let k = 0; k < 20; k++) {
+    const pH = 0.78 + ((hs[k % hs.length].stats.shoot || 60) - kp(away)) / 250, pA = 0.78 + ((as[k % as.length].stats.shoot || 60) - kp(home)) / 250;
+    if (r() < pH) h++; if (r() < pA) a++;
+    if (k === 4 && h !== a) break;
+    if (k > 4 && h !== a) break;
+    if (k < 4 && (h > a + (5 - k - 1) || a > h + (5 - k - 1))) break;
+  }
+  return [h, a];
+}
+
+// play this week's cup round if there is one; myResult (optional) is the user's own tie already played
+export function playCupRound(W, team, myResult = null) {
+  const C = W.cup;
+  if (!C || C.winner != null || C.season !== W.season) return null;
+  const ri = CUP_WEEKS.indexOf(W.week);
+  if (ri < 0 || ri !== C.round) return null;
+  const ties = C.rounds[ri];
+  const r = RNG(W.seed * 97 + W.season * 13 + ri);
+  const winners = [];
+  for (const tie of ties) {
+    const H = team(tie.home), A = team(tie.away);
+    autoLineupIfAI(W, H); autoLineupIfAI(W, A);
+    const mine = tie.home === W.myTeam || tie.away === W.myTeam;
+    const res = mine && myResult ? myResult : simulate(H, A, (W.seed * 7 + W.season * 101 + ri * 17 + tie.home * 3 + tie.away) >>> 0, { detail: false });
+    tie.hg = res.hg; tie.ag = res.ag;
+    if (res.hg === res.ag) { const [ph, pa] = shootout(r, H, A); tie.pens = [ph, pa]; tie.win = ph > pa ? tie.home : tie.away; }
+    else tie.win = res.hg > res.ag ? tie.home : tie.away;
+    winners.push(tie.win);
+    if (mine) W.news.push(`${CUP_NAME} ${CUP_ROUNDS[ri]}: ${H.name} ${tie.hg}-${tie.ag} ${A.name}${tie.pens ? ` (${tie.pens[0]}-${tie.pens[1]} pens)` : ''} — ${tie.win === W.myTeam ? 'through!' : 'knocked out.'}`);
+  }
+  if (winners.length === 1) {
+    C.winner = winners[0];
+    const t = team(C.winner); t.budget += 5e6; t.trophies = (t.trophies || []).concat(`${CUP_NAME} S${W.season}`);
+    W.news.push(`🏆 ${t.name} win the ${CUP_NAME}!`);
+  } else {
+    const next = [];
+    for (let i = 0; i < winners.length; i += 2) next.push({ home: winners[i], away: winners[i + 1] });
+    C.rounds.push(next); C.round++;
+    for (const id of winners) team(id).budget += [4e5, 8e5, 1.5e6][ri] || 0;
+  }
+  return ties;
+}
+function autoLineupIfAI(W, t) { if (t.id !== W.myTeam) autoLineup(t); }
+
+// the user's next cup tie (if this week has one and they're still in)
+export function myCupTie(W) {
+  const C = W.cup;
+  if (!C || C.winner != null || C.season !== W.season) return null;
+  const ri = CUP_WEEKS.indexOf(W.week);
+  if (ri < 0 || ri !== C.round) return null;
+  return C.rounds[ri].find(t => t.home === W.myTeam || t.away === W.myTeam) || null;
+}
+
+// ---------------------------------------------------------------- season end: prize money, retirements, youth intake
+export function seasonPrizes(W, tableRows, team) {
+  tableRows.forEach((row, i) => {
+    const t = team(row.id);
+    t.budget += Math.round((16 - i) * 6e5 + (i === 0 ? 8e6 : 0));
+    if (i === 0) { t.trophies = (t.trophies || []).concat(`League S${W.season}`); W.news.push(`🏆 ${t.name} are league champions!`); }
+  });
+}

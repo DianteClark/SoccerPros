@@ -175,7 +175,7 @@ export function makeTeam(r, idx, level) {
     return makePlayer(r, ro, level, kit, n);
   });
   const t = { id: idx, name, short: name.split(' ')[0].slice(0, 3).toUpperCase(), kit, formation, mentality: 'balanced',
-    players, lineup: [], crest: { shape: r.int(0, 4), c1, c2, initial: name[0] }, budget: r.int(5, 60) * 1e5 };
+    players, lineup: [], crest: { shape: r.int(0, 4), c1, c2, initial: name[0] }, budget: r.int(20, 120) * 1e5 };
   autoLineup(t);
   t.players.find(p => t.lineup[5] === p.id || true).look.armband = false;
   const cap = t.players.find(p => p.id === t.lineup[3]); if (cap) cap.look.armband = true;

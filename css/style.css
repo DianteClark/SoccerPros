@@ -73,3 +73,10 @@ button.on { outline: 2px solid var(--accent); }
 .rcard { display: inline-block; width: 7px; height: 10px; background: #e5484d; margin-left: 6px; border-radius: 1px; vertical-align: middle; }
 td.rating { font-weight: bold; text-align: right; }
 td.r8, td.r9, td.r10 { color: #3ecf6e; } td.r7 { color: #9be37a; } td.r6 { color: #e6e6e6; } td.r5 { color: #f2a030; } td.r3, td.r4 { color: #e5484d; }
+
+.bracket { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: center; }
+.bround h3 { font-size: 13px; color: var(--accent2); margin: 0 0 6px; }
+.btie { background: #0b0f14; border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; margin-bottom: 8px; }
+.brow { display: flex; gap: 6px; align-items: center; font-size: 12px; padding: 1px 0; }
+.brow span { flex: 1; } .brow.win { font-weight: bold; } .brow.mine span { color: var(--accent); }
+@media (max-width: 800px) { .bracket { grid-template-columns: 1fr 1fr; } }
