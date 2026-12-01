@@ -387,6 +387,7 @@ async function screenMatch(s, { watch }) {
     if (!view) return; view.speed = k; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }, `${k}x`));
   const bar = el('div', { class: 'row', style: 'margin:8px 0' },
     el('span', { class: 'dim' }, 'Speed'), ...speedBtns,
+    el('button', { class: 'small', id: 'mutebtn', onclick: e => { if (!view) return; const mt = !view.audio.muted; view.audio.setMuted(mt); e.target.textContent = mt ? '🔇 Sound off' : '🔊 Sound on'; } }, (() => { try { return localStorage.getItem('soccerpros-muted') === '1' ? '🔇 Sound off' : '🔊 Sound on'; } catch (e) { return '🔊 Sound on'; } })()),
     el('div', { class: 'spacer' }), el('button', { class: 'small', onclick: () => { if (view) { clearInterval(mgrTimer); const res = view.skip(); view = null; finish(res); } } }, 'Skip to result'));
   const load = el('div', { class: 'dim' }, 'Dressing the players… 0%');
   const mySide = nf.home.id === W.myTeam ? 0 : 1;

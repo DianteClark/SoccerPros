@@ -5,6 +5,7 @@
 import { atlas, composeFrame, dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE } from './engine.js';
+import { MatchAudio } from './audio.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
 const VW = 960, VH = 540;
@@ -245,6 +246,7 @@ function official(id, skin, kitCol = 3) {
 export class LiveMatch {
   constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1, knockout = false } = {}) {
     this.crests = crests || [];
+    this.audio = new MatchAudio();
     // phones get a closer camera (fewer metres on screen, bigger players)
     const narrow = typeof window !== 'undefined' && window.innerWidth < 700;
     this.VW = narrow ? 560 : VW; this.VH = narrow ? 420 : VH;
@@ -387,8 +389,8 @@ export class LiveMatch {
     return null;
   }
 
-  start() { this.running = true; this.last = performance.now(); requestAnimationFrame(ts => this.loop(ts)); }
-  stop() { this.running = false; }
+  start() { this.running = true; this.last = performance.now(); try { this.audio.start(); this.audio.whistle(); } catch (e) { /* no audio */ } requestAnimationFrame(ts => this.loop(ts)); }
+  stop() { this.running = false; this.audio.stop(); }
 
   skip() {
     this.stop();
@@ -416,7 +418,14 @@ export class LiveMatch {
     while (this.evSeen < ev.length) {
       const e = ev[this.evSeen++];
       this.onEvent(e);
-      const ref = this.refs[0];
+      const ref = this.refs[0], au = this.audio;
+      if (['foul', 'penalty', 'freekick', 'kickoff'].includes(e.type) && this.speed <= 2) au.whistle();
+      else if (e.type === 'halftime') au.whistle('double');
+      else if (e.type === 'fulltime') au.whistle('long');
+      if (e.type === 'goal') au.roar();
+      else if (['save', 'post', 'bar'].includes(e.type) && this.speed <= 2) au.ooh();
+      else if (e.type === 'pen') e.scored ? au.cheer(0.45) : au.ooh();
+      else if (e.type === 'shot' && e.move && this.speed <= 2) au.cheer(0.18);
       if (e.type === 'foul') this.officialAct(ref, 'ref_whistle');
       else if (e.type === 'yellow' || e.type === 'red') { if (ref.look.act) ref.look.act.next = this.A['ref_card_' + e.type]; else this.officialAct(ref, 'ref_card_' + e.type); }
       else if (e.type === 'pen') { this.banner = { text: e.scored ? 'SCORED!' : 'MISSED!', sub: e.text, t: 0, dur: 1.4, big: true }; if (e.scored) this.excite = 2; }
@@ -466,6 +475,7 @@ export class LiveMatch {
       if (E.highlight) { this.acc = 0; break; }
     }
     this.flushEvents();
+    { const b = E.ball, dg = Math.min(b.x, LEN - b.x); this.audio.tension(Math.min(1, Math.max(0, (28 - dg) / 22) * 0.8 + this.excite * 0.2)); }
     this.updateOfficials(dt * this.speed);
     this.updateCamera(dt);
   }
@@ -560,6 +570,7 @@ export class LiveMatch {
   startAct(pl, L, name) {
     const A = this.A, b = this.E.ball;
     let a = null, next = null, dir = L.dir;
+    if (name === 'kick' && this.speed <= 2) this.audio.kick(Math.min(1, 0.35 + Math.hypot(b.vx, b.vy) / 30));
     if (name === 'kick') { a = A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
     else if (name === 'throw') { a = A.throw_in && A.throw_in.actors.length === 1 ? A.throw_in : A.kick; dir = pl.y < WID / 2 ? 'S' : 'N'; }
     else if (name === 'slide_tackle') { a = A.slide_tackle; const s = Math.hypot(pl.vx, pl.vy); if (s > 0.5) dir = dirFromVec(pl.vx * PX, pl.vy * PY); }
