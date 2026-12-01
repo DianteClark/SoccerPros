@@ -74,11 +74,24 @@ export function lookPalette(player, team, opts = {}) {
     boot_trim: lum(boot) < 110 ? [240, 240, 240] : [30, 30, 36], hair, brow: lum(hair) > 150 ? TONE.shade(hair).map(Math.round) : hair,
     headband: L.headband >= 0 ? KIT_COLOURS[L.headband] : [250, 250, 250],
   };
-  return { bases, pattern: keeper ? 'plain' : kit.pattern };
+  const jl = lum(jersey), tl = lum(trim);
+  // shirt number colour: the trim if it contrasts with the shirt, else white/black
+  const numCol = Math.abs(jl - tl) > 70 ? trim : jl > 140 ? [24, 24, 30] : [245, 245, 240];
+  return { bases: { ...bases, number: numCol }, pattern: keeper ? 'plain' : kit.pattern, num: player.num };
 }
 const lookKey = (player, team) => `${team.id}:${player.id}:${JSON.stringify(player.look)}:${team.kit.jersey},${team.kit.trim},${team.kit.pattern}`;
 
 const PATTERN_FN = {};
+// 3x5 digits for shirt numbers on the back (UV B == 160), drawn in u 0.28..0.72, v 0.34..0.80
+const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001010010', '111101111101111', '111101111001111'];
+function numberPixel(num, u, v) {
+  if (u < 0.28 || u > 0.72 || v < 0.34 || v > 0.80) return false;
+  const str = String(num % 100), w = str.length * 4 - 1;
+  const gx = Math.floor((u - 0.28) / 0.44 * w), gy = Math.floor((0.80 - v) / 0.46 * 5);
+  const di = Math.floor(gx / 4), cx = gx % 4;
+  if (di >= str.length || cx === 3 || gy < 0 || gy > 4) return false;
+  return DIGITS[+str[di]][gy * 3 + cx] === '1';
+}
 let PORTRAITS = null;
 function patternTrim(p, u, v, back = false) {
   if (PATTERN_FN[p]) { try { return !!PATTERN_FN[p](u, v, back); } catch (e) { return false; } }
@@ -148,6 +161,7 @@ async function actorFrame(a, actorId, dir, frame, pal, key) {
       const info = SLOTINFO[k];
       let rgb;
       if (!info) rgb = [20, 12, 28];
+      else if (info.base === 'jersey' && pal.num != null && dir === 'N' && uv.data[si + 2] > 0 && uv.data[si + 2] < 200 && numberPixel(pal.num, uv.data[si] / 255, uv.data[si + 1] / 255)) rgb = cmap(pal, 'number', info.tone === 'hi' ? 'mid' : info.tone);
       else if (info.base === 'jersey' && uv.data[si + 2] && patternTrim(pal.pattern, uv.data[si] / 255, uv.data[si + 1] / 255, uv.data[si + 2] < 200)) rgb = cmap(pal, 'trim', info.tone);
       else rgb = cmap(pal, info.base, info.tone);
       const di = (y * fw + x) * 4;
