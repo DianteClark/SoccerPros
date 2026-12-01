@@ -241,7 +241,7 @@ function official(id, skin, kitCol = 3) {
 
 // ---------------------------------------------------------------- the view
 export class LiveMatch {
-  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1 } = {}) {
+  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1, knockout = false } = {}) {
     this.crests = crests || [];
     // phones get a closer camera (fewer metres on screen, bigger players)
     const narrow = typeof window !== 'undefined' && window.innerWidth < 700;
@@ -250,7 +250,7 @@ export class LiveMatch {
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
-    this.E = new Engine(home, away, seed, { human });
+    this.E = new Engine(home, away, seed, { human, knockout });
     this.pitch = drawPitch(home, away);
     this.crowd = [drawCrowd(home, away, 0), drawCrowd(home, away, 1)];
     this.ballF = ballFrames();
@@ -407,6 +407,7 @@ export class LiveMatch {
       const ref = this.refs[0];
       if (e.type === 'foul') this.officialAct(ref, 'ref_whistle');
       else if (e.type === 'yellow' || e.type === 'red') { if (ref.look.act) ref.look.act.next = this.A['ref_card_' + e.type]; else this.officialAct(ref, 'ref_card_' + e.type); }
+      else if (e.type === 'pen') { this.banner = { text: e.scored ? 'SCORED!' : 'MISSED!', sub: e.text, t: 0, dur: 1.4, big: true }; if (e.scored) this.excite = 2; }
       else if (e.type === 'goal') { this.officialAct(ref, 'ref_point', null, LEN / 2, WID / 2); this.clipPending = 50; }
       else if (['throw', 'corner', 'goalkick'].includes(e.type)) {
         const b = this.E.ball, ar = this.refs.slice(1).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
@@ -811,7 +812,13 @@ export class LiveMatch {
     g.fillStyle = '#fff'; g.fillText(H.short, 50, 28); g.fillText(A.short, 208, 28);
     g.fillStyle = '#f2c230'; g.fillText(`${E.score[0]}`, 102, 28); g.fillText('-', 120, 28); g.fillText(`${E.score[1]}`, 138, 28);
     g.fillStyle = '#0b0f14e6'; g.fillRect(252, 12, 64, 30);
-    g.fillStyle = '#cfe3ff'; g.fillText(`${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, 261, 28);
+    g.fillStyle = '#cfe3ff';
+    if (E.so) {
+      g.fillText('PENS', 261, 28);
+      // kick-by-kick tally under the score bug
+      for (const side of [0, 1]) E.so.kicks[side].forEach((k, i) => { g.fillStyle = k ? '#3ecf6e' : '#e5484d'; g.fillRect(24 + i * 12 + side * 0, 46 + side * 10, 8, 7); });
+      g.fillStyle = '#0b0f14aa'; g.font = 'bold 9px ui-monospace, monospace';
+    } else g.fillText(`${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, 261, 28);
     // ball carrier name
     const c = E.ball.owner;
     if (c && !this.cut) {

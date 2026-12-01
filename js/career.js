@@ -110,7 +110,7 @@ export function playCupRound(W, team, myResult = null) {
     const mine = tie.home === W.myTeam || tie.away === W.myTeam;
     const res = mine && myResult ? myResult : simulate(H, A, (W.seed * 7 + W.season * 101 + ri * 17 + tie.home * 3 + tie.away) >>> 0, { detail: false });
     tie.hg = res.hg; tie.ag = res.ag;
-    if (res.hg === res.ag) { const [ph, pa] = shootout(r, H, A); tie.pens = [ph, pa]; tie.win = ph > pa ? tie.home : tie.away; }
+    if (res.hg === res.ag) { const [ph, pa] = res.pens || shootout(r, H, A); tie.pens = [ph, pa]; tie.win = ph > pa ? tie.home : tie.away; }
     else tie.win = res.hg > res.ag ? tie.home : tie.away;
     winners.push(tie.win);
     if (mine) W.news.push(`${CUP_NAME} ${CUP_ROUNDS[ri]}: ${H.name} ${tie.hg}-${tie.ag} ${A.name}${tie.pens ? ` (${tie.pens[0]}-${tie.pens[1]} pens)` : ''} — ${tie.win === W.myTeam ? 'through!' : 'knocked out.'}`);

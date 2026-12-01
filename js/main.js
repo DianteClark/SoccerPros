@@ -357,7 +357,7 @@ async function screenMatch(s, { watch }) {
   const mgr = el('div', { class: 'panel' });
   const mgrid = el('div', { class: 'grid2 matchgrid', style: 'display:none' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
   s.append(cv, bar, mgrid);
-  const SHOW = new Set(['kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
+  const SHOW = new Set(['pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
@@ -367,7 +367,7 @@ async function screenMatch(s, { watch }) {
       while (feed.children.length > 60) feed.lastChild.remove();
     },
     onDone: res => { view = null; clearInterval(mgrTimer); setTimeout(() => finish(res), 400); },
-    human: mySide,
+    human: mySide, knockout: !!nf.cup,
   });
   // ---- touchline: live mentality + substitutions (made at the next stoppage)
   let subOut = null;
@@ -500,7 +500,7 @@ function showResult(s, nf, res) {
   const name = id => nf.home.players.concat(nf.away.players).find(p => p.id === id)?.name || '';
   const tie = nf.cup && W.cup ? W.cup.rounds.flat().find(t => t.home === nf.home.id && t.away === nf.away.id && t.hg != null) : null;
   s.append(el('div', { class: 'panel' }, el('h2', {}, nf.cup ? `${CUP_NAME} · ${nf.cup} — full time` : 'Full time'),
-    tie && tie.pens ? el('div', { style: 'text-align:center;color:var(--accent2)' }, `${team(tie.win).name} win ${Math.max(...tie.pens)}-${Math.min(...tie.pens)} on penalties`) : '',
+    (tie && tie.pens) || res.pens ? (pp => el('div', { style: 'text-align:center;color:var(--accent2)' }, `${(pp[0] > pp[1] ? nf.home : nf.away).name} win ${Math.max(...pp)}-${Math.min(...pp)} on penalties`))(res.pens || tie.pens) : '',
     el('div', { class: 'row', style: 'justify-content:center;gap:24px' }, el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)),
       el('div', { class: 'score' }, `${res.hg} - ${res.ag}`), el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
     el('div', { style: 'text-align:center;margin-top:8px' }, ...goals.map(g => el('div', {}, `⚽ ${g.min}' ${name(g.player)} (${(g.team ? nf.away : nf.home).short})`))),

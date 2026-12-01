@@ -36,7 +36,7 @@ export class Engine {
       for (const s of xiOf(t)) this.players.push(this.makePl(s.p, t, side, s.role, F[s.slot][0], F[s.slot][1]));
     }
     this.appeared = new Set(this.players.map(p => p.p.id));
-    this.subQueue = []; this.subsUsed = [0, 0]; this.human = opts.human ?? -1;
+    this.subQueue = []; this.subsUsed = [0, 0]; this.human = opts.human ?? -1; this.knockout = !!opts.knockout;
     this.ball = { x: LEN / 2, y: WID / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, shot: null, pass: null, lastSide: 0 };
     this.restart = null;                 // pending set piece
     this.highlight = null;               // {kind, player, move, other, ...} consumed by the viewer
@@ -110,9 +110,10 @@ export class Engine {
   log(type, side, player, text, extra = {}) {
     this.events.push({ t: this.clock, min: Math.min(90, Math.floor(this.clock / 60)), type, team: side, player: player ? player.p.id : null, text, ...extra });
   }
-  dirOf(side) { return side === 0 ? 1 : -1; }
-  goalX(side) { return side === 0 ? LEN : 0; }            // goal this side attacks
-  ownGoalX(side) { return side === 0 ? 0 : LEN; }
+  // in a shootout both sides shoot at the right-hand goal
+  dirOf(side) { return this.so ? 1 : side === 0 ? 1 : -1; }
+  goalX(side) { return this.so ? LEN : side === 0 ? LEN : 0; }            // goal this side attacks
+  ownGoalX(side) { return this.so ? LEN : side === 0 ? 0 : LEN; }
   mates(pl) { return this.players.filter(o => o.side === pl.side && o !== pl); }
   opps(pl) { return this.players.filter(o => o.side !== pl.side); }
   keeper(side) { return this.players.find(o => o.side === side && o.gk); }
@@ -207,6 +208,7 @@ export class Engine {
       if (dy < GOAL_W / 2 && Math.abs(b.z - GOAL_H) < 0.15) { b.vz = -Math.abs(b.vz) * 0.5 - 1; b.vx = -b.vx * 0.5; b.x = gx - d * 0.05; this.log('bar', side, b.last, 'Off the crossbar!'); return; }
       if (dy < GOAL_W / 2 && b.z < GOAL_H) { this.goal(side); return; }
       if (b.owner) b.owner = null;
+      if (this.so) { this.penResult(false); return; }
       // out over the goal line
       const lastAtt = b.last && b.last.side === side;
       if (lastAtt) this.setRestart('goalkick', 1 - side, b.y);
@@ -220,6 +222,7 @@ export class Engine {
   }
 
   goal(side) {
+    if (this.so) { this.penResult(true); return; }
     const b = this.ball, scorer = b.shot ? b.shot.by : b.last;
     this.score[side]++;
     const own = scorer && scorer.side !== side;
@@ -338,6 +341,7 @@ export class Engine {
     b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.1;
     b.last = pl; b.shot = { by: pl, assist: b.pass && b.pass.by !== pl && this.clock - b.pass.t < 9 ? b.pass.by : null, t: this.clock, saved: false };
     b.pass = null;
+    if (setPiece === 'penalty') b.shot.pen = true;
     pl.cd = 0.6;
     this.anim(pl, 'kick');
     this.stats.shots[pl.side]++;
@@ -436,6 +440,11 @@ export class Engine {
     this.hlCooldown -= dt * TIME_SCALE;
     if (Math.floor(this.clock / 60) !== this.lastMin) { this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); }
     if (this.half === 1 && this.clock >= 2700) { this.half = 2; this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`); this.applySubs(); for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.08); this.setKickoff(1); }
+    if (this.so) { this.stepShootout(dt); return; }
+    if (this.clock >= 5400 && !this.done && this.knockout && this.score[0] === this.score[1] && !this.pendingGoal) {
+      this.log('fulltime', 0, null, `Full-time: ${this.score[0]}-${this.score[1]}. It goes to penalties!`);
+      this.startShootout(); return;
+    }
     if (this.clock >= 5400 && !this.done) { this.done = true; this.log('fulltime', 0, null, `Full-time: ${this.teams[0].name} ${this.score[0]}-${this.score[1]} ${this.teams[1].name}`); return; }
     if (this.done) return;
     const b = this.ball;
@@ -671,6 +680,73 @@ export class Engine {
     }
   }
 
+  // ---------------------------------------------------------------- penalty shootout (knockout ties level after 90')
+  startShootout() {
+    const order = side => this.players.filter(p => p.side === side && !p.gk).sort((a, c) => c.s.shoot - a.s.shoot);
+    this.so = { kicks: [[], []], order: [order(0), order(1)], n: 0, state: 'walk', t: 0, taker: null };
+    const b = this.ball; b.owner = null; b.shot = null; b.pass = null; b.dead = true; b.vx = b.vy = b.vz = 0;
+    this.restart = null; this.pendingGoal = null;
+  }
+  soSpot(pl) {
+    const S = this.so, k = S.n % 2, kicker = S.taker;
+    if (pl === kicker) return [LEN - 11 - 0.6, WID / 2];
+    if (pl.gk) return pl.side !== k ? [LEN - 0.3, WID / 2] : [LEN - 13, WID / 2 + 14];
+    const i = S.order[pl.side].indexOf(pl);
+    return [LEN / 2 + 1.2 + (i % 5) * 1.3, WID / 2 + (pl.side ? 2.2 : -2.2) + Math.floor(i / 5) * (pl.side ? 1.2 : -1.2)];
+  }
+  penResult(scored) {
+    const S = this.so; if (!S || S.state !== 'kick') return;
+    const side = S.n % 2;
+    S.kicks[side].push(scored);
+    this.log('pen', side, S.taker, scored ? `${S.taker.p.name} scores! (${S.kicks[0].filter(Boolean).length}-${S.kicks[1].filter(Boolean).length})` :
+      `${S.taker.p.name} misses! (${S.kicks[0].filter(Boolean).length}-${S.kicks[1].filter(Boolean).length})`, { scored });
+    S.state = 'after'; S.t = 0; this.ball.dead = true; this.ball.shot = null;
+  }
+  soDecided() {
+    const S = this.so, [a, b] = S.kicks.map(k => k.filter(Boolean).length), na = S.kicks[0].length, nb = S.kicks[1].length;
+    if (na <= 5 && nb <= 5) {
+      if (a + (5 - na) < b || b + (5 - nb) < a) return true;
+      return na === 5 && nb === 5 && a !== b;
+    }
+    return na === nb && a !== b;
+  }
+  stepShootout(dt) {
+    const S = this.so, b = this.ball;
+    S.t += dt;
+    for (const pl of this.players) { [pl.tx, pl.ty] = this.soSpot(pl); this.move(pl, dt, 0.6); }
+    this.separate(dt);
+    if (S.state === 'walk' && S.t > 3) { S.state = 'next'; }
+    if (S.state === 'next') {
+      if (this.soDecided()) {
+        const [a, c] = S.kicks.map(k => k.filter(Boolean).length);
+        this.pens = [a, c]; this.done = true;
+        this.log('fulltime', 0, null, `${this.teams[a > c ? 0 : 1].name} win ${Math.max(a, c)}-${Math.min(a, c)} on penalties!`);
+        return;
+      }
+      const side = S.n % 2, ord = S.order[side];
+      S.taker = ord[Math.floor(S.n / 2) % ord.length];
+      Object.assign(b, { x: LEN - 11, y: WID / 2, z: 0, vx: 0, vy: 0, vz: 0, dead: false, owner: null, shot: null });
+      S.state = 'setup'; S.t = 0;
+    }
+    if (S.state === 'setup') {
+      const [tx, ty] = this.soSpot(S.taker);
+      if ((hyp(S.taker.x - tx, S.taker.y - ty) < 0.4 && S.t > 1.2) || S.t > 6) {
+        S.taker.x = tx; S.taker.y = ty; b.owner = null; b.last = S.taker; S.state = 'kick'; S.t = 0;
+        this.shoot(S.taker, 'penalty');
+        const gk = this.keeper(1 - S.n % 2); if (gk) { gk.x = LEN - 0.3; gk.y = WID / 2; }
+      }
+    }
+    if (S.state === 'kick') {
+      const gk = this.keeper(1 - S.n % 2);
+      if (b.shot && gk && !b.shot.decided) this.keeperReact(gk);
+      if (b.shot && b.shot.plan) { gk.tx = b.shot.plan.dx; gk.ty = b.shot.plan.dy; this.move(gk, dt, 1.25); }
+      this.stepBall(dt); this.resolveSave();
+      if (b.owner || (!b.shot && S.state === 'kick') || S.t > 3) this.penResult(false);
+    }
+    if (S.state === 'after' && S.t > 1.6) { S.n++; S.state = 'next'; b.owner = null; }
+    if (S.state === 'after') { b.owner = null; const k = Math.max(0, 1 - dt * 3); b.vx *= k; b.vy *= k; b.x += b.vx * dt; b.y += b.vy * dt; }
+  }
+
   // where players stand for corners, free kicks and penalties (null = normal shape)
   setPieceSpot(pl, R) {
     const [px, py] = R.spot, gx = this.goalX(R.side), dg = this.dirOf(R.side);
@@ -743,7 +819,7 @@ export class Engine {
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
     let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.98 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
-    p = clamp(p, 0.03, 0.9);
+    p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1);
     const save = this.r() < p;
     const hold = save && this.r() < (st.catch || 60) / 130 && zAt < 2;
     // the keeper moves across his line toward where the ball will cross it (dives if it is far)
@@ -806,7 +882,7 @@ export class Engine {
   result() {
     const tp = this.stats.poss[0] + this.stats.poss[1] || 1;
     for (const sd of [0, 1]) this.stats.onTarget[sd] = this.events.filter(e => (e.type === 'goal' && e.team === sd) || (e.type === 'save' && e.team === 1 - sd)).length;
-    return { hg: this.score[0], ag: this.score[1], events: this.events, scorers: this.scorers, cards: this.cards, live: true,
+    return { hg: this.score[0], ag: this.score[1], events: this.events, scorers: this.scorers, cards: this.cards, live: true, pens: this.pens || null,
       lineups: this.teams.map((t, i) => this.players.concat(this.offPitch || []).filter(p => p.side === i).map(p => p.p.id)),
       ratings: this.ratings(),
       stats: { possession: [Math.round(100 * this.stats.poss[0] / tp), Math.round(100 * this.stats.poss[1] / tp)], shots: this.stats.shots, onTarget: this.stats.onTarget,
