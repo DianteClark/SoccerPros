@@ -165,16 +165,21 @@ def ad_board(word, style, w=96, h=14):
     tw = len(word) * 4 * sc - sc
     x0 = (w - tw) // 2
     y0 = 2 + (h - 2 - 5 * sc) // 2 + (1 if style == 'stripe' else 0)
+    glyph_px = set()
     for i, ch in enumerate(word):
         g = FONT.get(ch, FONT[' '])
         for j in range(15):
             if g[j] == '1':
                 gx, gy = j % 3, j // 3
-                for a in range(sc):
-                    for b in range(sc):
-                        put(x0 + i * 4 * sc + gx * sc + a, y0 + gy * sc + b, SLOT[('board2', 'hi' if gy == 0 else 'mid')])
-                # drop shadow
-                put(x0 + i * 4 * sc + gx * sc + sc, y0 + gy * sc + sc, SLOT[('board', 'deep')]) if g[j] == '1' and img[y0 + gy * sc + sc, min(w - 1, x0 + i * 4 * sc + gx * sc + sc), 0] == SLOT[('board', 'mid')][0] else None
+                for aa in range(sc):
+                    for bb in range(sc):
+                        glyph_px.add((x0 + i * 4 * sc + gx * sc + aa, y0 + gy * sc + bb, gy))
+    pos = {(x, y) for x, y, _ in glyph_px}
+    for x, y, gy in glyph_px:                     # 1px drop shadow down-right where free
+        if (x + 1, y + 1) not in pos:
+            put(x + 1, y + 1, SLOT[('board', 'deep')])
+    for x, y, gy in glyph_px:
+        put(x, y, SLOT[('board2', 'hi' if gy == 0 else 'mid')])
     return img
 
 
