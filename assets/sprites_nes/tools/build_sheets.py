@@ -39,8 +39,8 @@ def shadow_mask(info):
         xs.append(sx)
         ys.append(sy)
     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2 + 0.3
-    rx = max(5.0, (max(xs) - min(xs)) / 2 + 2.5)
-    ry = max(2.2, (max(ys) - min(ys)) / 2 + 1.4)
+    rx = max(4.5, (max(xs) - min(xs)) / 2 + 1.5)
+    ry = max(2.0, (max(ys) - min(ys)) / 2 + 1.0)
     yy, xx = np.mgrid[0:CH, 0:CW] + 0.5
     return ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1.0
 

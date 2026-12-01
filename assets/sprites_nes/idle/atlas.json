@@ -1,0 +1,81 @@
+{
+ "name": "idle",
+ "category": "nes",
+ "style": "nes_remaster_v0",
+ "frame_w": 18,
+ "frame_h": 38,
+ "frames": 4,
+ "durations": [
+  260,
+  200,
+  260,
+  200
+ ],
+ "dirs": [
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE"
+ ],
+ "origin": {
+  "E": [
+   9,
+   32
+  ],
+  "SE": [
+   9,
+   32
+  ],
+  "S": [
+   9,
+   32
+  ],
+  "SW": [
+   9,
+   32
+  ],
+  "W": [
+   9,
+   32
+  ],
+  "NW": [
+   9,
+   32
+  ],
+  "N": [
+   9,
+   32
+  ],
+  "NE": [
+   9,
+   32
+  ]
+ },
+ "scale": 1,
+ "layout": "rows = dirs (E,SE,S,SW,W,NW,N,NE), cols = frames",
+ "sheets": {
+  "body": "body.png",
+  "pattern_stripes": "pattern_stripes.png",
+  "pattern_hoops": "pattern_hoops.png",
+  "pattern_halves": "pattern_halves.png",
+  "pattern_sash": "pattern_sash.png",
+  "hair_short": "hair_short.png",
+  "hair_long": "hair_long.png",
+  "hair_afro": "hair_afro.png",
+  "hair_spiky": "hair_spiky.png",
+  "hair_mohawk": "hair_mohawk.png",
+  "headband_short": "headband_short.png",
+  "headband_long": "headband_long.png",
+  "headband_afro": "headband_afro.png",
+  "headband_spiky": "headband_spiky.png",
+  "headband_mohawk": "headband_mohawk.png",
+  "headband_bald": "headband_bald.png"
+ },
+ "ball_in_sheet": false,
+ "compose": "body -> hair_<shape> -> headband_<shape> (optional) -> pattern_<p> only over jersey/jersey_s pixels -> recolour slots",
+ "loop": true
+}

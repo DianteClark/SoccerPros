@@ -271,3 +271,24 @@ body.match-mode .pausebadge { position: fixed; left: 50%; top: 50%; transform: t
 .evo { margin-top: 6px; text-align: center; color: var(--accent2); animation: enter 0.4s both; }
 
 button.pending { border-color: var(--accent2) !important; color: var(--accent2); animation: starepulse 1s infinite; }
+
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin-top: 8px; }
+.pcard { background: #141a26; border: 2px solid #2a3346; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; text-align: center; }
+.pcard.hero { border-color: #f2c230; box-shadow: 0 0 0 2px rgba(242,194,48,0.25), 0 0 14px rgba(242,194,48,0.25); }
+.pcard canvas { image-rendering: pixelated; }
+.pcname { font-weight: 800; }
+.pcabs { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
+.rename { background: #0b0f14; color: #fff; border: 2px solid #3a4560; padding: 4px 6px; font: inherit; max-width: 190px; }
+.stagebar { display: flex; gap: 4px; padding: 8px; }
+.stg { flex: 1; text-align: center; padding: 6px 0; background: #1a2130; border: 2px solid #2a3346; font-weight: 800; color: #6c7a90; }
+.stg.now { border-color: var(--accent2); color: #fff; animation: starepulse 1.4s infinite; }
+.stg.won { background: #1f5f31; color: #fff; } .stg.lost { background: #6b1d1d; color: #fff; }
+.points { margin-top: 8px; padding: 6px; border: 2px dashed var(--accent2); }
+.campres { margin: 10px auto; padding: 8px; text-align: center; max-width: 520px; border: 2px solid; }
+.campres.win { border-color: #2f9e44; } .campres.loss { border-color: #c92a2a; }
+.campverdict { font-size: 22px; font-weight: 900; letter-spacing: 2px; }
+.campres.win .campverdict { color: #69db7c; } .campres.loss .campverdict { color: #ff6b6b; }
+.pill.pw { background: #1f5f31; } .pill.pl { background: #6b1d1d; }
+.fitbar { width: 100%; height: 4px; background: #2a3346; } .fitbar i { display: block; height: 100%; }
+.inj { color: #ff6b6b; font-size: 11px; }
+.modecard { border-color: var(--accent2) !important; }

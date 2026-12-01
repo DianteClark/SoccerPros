@@ -61,10 +61,12 @@ export function simulate(home, away, seed, { detail = true } = {}) {
       continue;
     }
     // a chance: creator, finisher, maybe a duel first
-    const attackers = S.R.L.filter(x => ['FW', 'MF'].includes(ROLE_GROUP[x.role]));
+    // tiny formats may have no midfield or no back line: fall back to whoever is out there
+    const nonGK = L => L.filter(x => x.role !== 'GK'), or = (a, b) => (a.length ? a : b.length ? b : null);
+    const attackers = or(S.R.L.filter(x => ['FW', 'MF'].includes(ROLE_GROUP[x.role])), nonGK(S.R.L)) || S.R.L;
     const creator = weighted(r, attackers, x => x.p.stats.pass ** 2).p;
-    const shooter = weighted(r, attackers.filter(x => x.p !== creator), x => (x.p.stats.offense * x.p.stats.shoot) * (ROLE_GROUP[x.role] === 'FW' ? 1.6 : 0.8)).p;
-    const defender = weighted(r, O.R.L.filter(x => ROLE_GROUP[x.role] === 'DF' || x.role === 'DM'), x => x.p.stats.defense).p;
+    const shooter = weighted(r, or(attackers.filter(x => x.p !== creator), attackers) || attackers, x => (x.p.stats.offense * (x.p.stats.shoot || 40)) * (ROLE_GROUP[x.role] === 'FW' ? 1.6 : 0.8)).p;
+    const defender = weighted(r, or(O.R.L.filter(x => ROLE_GROUP[x.role] === 'DF' || x.role === 'DM'), nonGK(O.R.L)) || O.R.L, x => x.p.stats.defense || 50).p;
     const passMove = pickMove(r, creator, 'passes', creator.stats.pass / 140);
     ev(min, 'pass', pi, { player: creator.id, to: shooter.id, move: passMove, text: `${creator.name} picks out ${shooter.name}${passMove && passMove !== 'short_pass' ? ' with a ' + prettyMove(passMove).toLowerCase() : ''}.` });
     if (r() < 0.45) {

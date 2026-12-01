@@ -3,10 +3,18 @@
 import { RNG, FORMATIONS, formationRoles, unlockedMoves, prettyMove, ROLE_GROUP, overall } from './data.js';
 import { abilitiesOf, TIERS, TYPES, clashPower, typeEdge } from './abilities.js';
 
-export const LEN = 72, WID = 46, GOAL_W = 7.32, GOAL_H = 2.44;
-// 8v8 markings (scaled down from the full-size pitch)
-export const BOX_D = 12, BOX_HW = 13.5, SIX_D = 4, SIX_HW = 7, PEN_D = 8.5, CIRCLE_R = 7;
-const SC = LEN / 105;                     // tactical distances were tuned on a 105 m pitch
+export const GOAL_W = 7.32, GOAL_H = 2.44;
+// pitch size follows the format: 3v3 is a cage, 8v8 is the full small-sided pitch (live bindings: importers see the change)
+export const PITCH_SIZES = { 2: [40, 26], 3: [44, 28], 4: [50, 32], 5: [56, 36], 6: [61, 39], 7: [67, 43], 8: [72, 46] };
+export let LEN = 72, WID = 46, BOX_D = 12, BOX_HW = 13.5, SIX_D = 4, SIX_HW = 7, PEN_D = 8.5, CIRCLE_R = 7;
+let SC = LEN / 105;                       // tactical distances were tuned on a 105 m pitch
+export function setPitch(n = 8) {
+  const [l, w] = PITCH_SIZES[Math.max(2, Math.min(8, n))];
+  const k = l / 72, kw = w / 46;
+  LEN = l; WID = w; BOX_D = 12 * k; BOX_HW = Math.max(GOAL_W / 2 + 4, 13.5 * kw); SIX_D = Math.max(3, 4 * k); SIX_HW = Math.max(GOAL_W / 2 + 1.5, 7 * kw);
+  PEN_D = Math.max(6.5, 8.5 * k); CIRCLE_R = Math.max(4.5, 7 * k); SC = LEN / 105;
+}
+export const sizeOf = (home, away) => Math.max(home.lineup.length, away.lineup.length, 2);
 const G = 9.81, ROLL = 2.6, DRAG = 0.06, BOUNCE = 0.5;
 export const TIME_SCALE = 12;           // match seconds per real second (90 min ~ 7.5 real minutes at 1x)
 
@@ -20,6 +28,8 @@ function xiOf(t) {
 
 export class Engine {
   constructor(home, away, seed, opts = {}) {
+    this.size = opts.size || sizeOf(home, away); setPitch(this.size);
+    this.smallK = Math.max(0, 8 - this.size);          // 0 for 8v8 .. 6 for 2v2
     this.r = RNG(seed || 1);
     this.tr = RNG((seed || 1) * 13 + 1);                 // commentary wording only (keeps play deterministic)
     // matchday conditions (deterministic per fixture): rain makes the ball skid on
@@ -134,8 +144,10 @@ export class Engine {
         this.ment[side] = want;
         if (want !== base) this.log('tactic', side, null, want > 0 ? `${this.teams[side].short} throw bodies forward chasing the game!` : `${this.teams[side].short} drop deep to protect the lead.`);
         // and the shape follows: an extra forward when chasing, an extra defender when protecting a lead
-        const cur = this.formationOf(side), alt = want > 0 ? ['2-3-2', '3-1-3'] : want < 0 ? ['3-3-1', '3-2-2'] : null;
-        if (alt && !alt.includes(cur) && FORMATIONS[alt[0]] && this.players.filter(p => p.side === side).length === FORMATIONS[alt[0]].length) this.setFormation(side, alt[0]);
+        const cur = this.formationOf(side), n = this.players.filter(p => p.side === side).length;
+        const opts = Object.keys(FORMATIONS).filter(f => FORMATIONS[f].length === n && f !== cur);
+        const fwd = f => formationRoles(f).filter(r => r === 'ST' || r === 'W').length;
+        if (opts.length && want !== 0) { const best = opts.sort((a, c) => (fwd(c) - fwd(a)) * want)[0]; if ((fwd(best) - fwd(cur)) * want > 0) this.setFormation(side, best); }
       }
     }
   }
@@ -316,9 +328,9 @@ export class Engine {
     else if (kind === 'goalkick') { px = this.ownGoalX(side) + this.dirOf(side) * SIX_D; py = WID / 2 + (x > WID / 2 ? 4 : -4); }
     else { px = this.goalX(side) - this.dirOf(side) * 0.4; py = x > WID / 2 ? WID - 0.4 : 0.4; }
     const outf = this.players.filter(p => p.side === side && !p.gk);
-    let taker = kind === 'goalkick' ? this.keeper(side) : outf.sort((a, c) => hyp(a.x - px, a.y - py) - hyp(c.x - px, c.y - py))[0];
+    let taker = (kind === 'goalkick' ? this.keeper(side) : outf.sort((a, c) => hyp(a.x - px, a.y - py) - hyp(c.x - px, c.y - py))[0]) || outf[0] || this.keeper(side);
     const gd = hyp(this.goalX(side) - px, WID / 2 - py);
-    if (kind === 'penalty' || (kind === 'freekick' && gd < 24)) taker = outf.slice().sort((a, c) => c.s.shoot - a.s.shoot)[0];
+    if (kind === 'penalty' || (kind === 'freekick' && gd < 24)) taker = outf.slice().sort((a, c) => c.s.shoot - a.s.shoot)[0] || taker;
     // defensive wall for free kicks in shooting range
     let wall = null;
     if (kind === 'freekick' && gd < 24) {
@@ -341,7 +353,7 @@ export class Engine {
     const R = this.restart, b = this.ball, tk = R.taker;
     if (R.kind === 'kickoff') {
       this.restart = null; b.dead = false; b.inNet = null;
-      const k = this.players.filter(p => p.side === R.side && !p.gk).sort((a, c) => c.fy - a.fy || a.p.id - c.p.id)[0];
+      const k = this.players.filter(p => p.side === R.side && !p.gk).sort((a, c) => c.fy - a.fy || a.p.id - c.p.id)[0] || this.keeper(R.side);
       Object.assign(b, { x: LEN / 2, y: WID / 2, z: 0, vx: 0, vy: 0, vz: 0 });
       b.owner = k; b.last = k; k.cd = 0.3;
       return;
@@ -357,8 +369,9 @@ export class Engine {
     }
     if (R.kind === 'corner') {
       const targets = this.mates(tk).filter(m => !m.gk).sort((a, c) => hyp(a.x - this.goalX(tk.side), a.y - WID / 2) - hyp(c.x - this.goalX(tk.side), c.y - WID / 2));
-      const t = targets[Math.floor(this.r() * Math.min(3, targets.length))];
-      this.kickTo(tk, t.x, t.y + (this.r() - 0.5) * 3, 'cross', t);
+      const t = targets.filter(m => m !== tk)[Math.floor(this.r() * Math.min(3, targets.length - 1))];
+      if (t) this.kickTo(tk, t.x, t.y + (this.r() - 0.5) * 3, 'cross', t);
+      else this.kickTo(tk, this.goalX(tk.side) - this.dirOf(tk.side) * PEN_D, WID / 2, 'cross', null);
       if (this.hlCooldown <= 0 && this.r() < 0.4) this.queueHighlight('pass', tk, 'whipped_cross');
     } else if (R.kind === 'freekick') {
       const t = this.mates(tk).filter(m => !m.gk && hyp(m.x - tk.x, m.y - tk.y) > 5).sort((a, c) => (a.x - c.x) * -this.dirOf(tk.side) + (this.r() - 0.5) * 12)[0];
@@ -366,10 +379,12 @@ export class Engine {
       else b.owner = tk;
     } else if (R.kind === 'goalkick') {
       const t = this.mates(tk).filter(m => !m.gk).sort((a, c) => (c.fy - a.fy) + (this.r() - 0.5) * 0.6)[0];
-      this.kickTo(tk, t.x, t.y, 'long', t);
+      if (t) this.kickTo(tk, t.x, t.y, 'long', t); else b.owner = tk;
     } else {
-      const t = this.mates(tk).filter(m => !m.gk).sort((a, c) => hyp(a.x - tk.x, a.y - tk.y) - hyp(c.x - tk.x, c.y - tk.y))[this.r() < 0.6 ? 0 : 1];
-      this.kickTo(tk, t.x, t.y, 'throw', t);
+      const ms = this.mates(tk).filter(m => m !== tk).sort((a, c) => (a.gk - c.gk) || hyp(a.x - tk.x, a.y - tk.y) - hyp(c.x - tk.x, c.y - tk.y));
+      const t = ms[this.r() < 0.6 || ms.length < 2 ? 0 : 1];
+      if (t) this.kickTo(tk, t.x, t.y, 'throw', t);
+      else { b.owner = tk; tk.x = clamp(tk.x, 0.5, LEN - 0.5); tk.y = clamp(tk.y, 0.5, WID - 0.5); }   // nobody to throw to: he takes it himself
     }
   }
 
@@ -449,7 +464,7 @@ export class Engine {
     const ty = WID / 2 + side * (GOAL_W / 2 - 0.45 - this.r() * 1.4);
     const tz = 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = (19 + s * 13 + this.r() * 3) * (fx.pace || 1);
-    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * ((1 - s) * 0.21 + 0.04) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
+    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.21 + 0.04) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
     // sidespin: curl from outside the target line back in (finesse), stronger for curl specialists
     const curl = setPiece === 'penalty' ? 0 : (fx.curve ? 1 : this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * this.dirOf(pl.side) * (1.5 + s * 3) * (fx.curve || 1);
     let ang = Math.atan2(ty - b.y, gx - b.x) + err;
@@ -564,12 +579,12 @@ export class Engine {
         .sort((a, c) => this.nearestOpp(c)[1] - this.nearestOpp(a)[1]);
       if (near.length && this.r() < 0.6) { const dd = hyp(near[0].x - pl.x, near[0].y - pl.y); this.kickTo(pl, near[0].x + d * 1.5, near[0].y, 'throw', near[0]); this.anim(pl, dd < 16 ? 'roll_out' : 'throw_overarm'); return; }
       const t = this.mates(pl).filter(m => !m.gk).sort((a, c) => (c.fy - a.fy) * 0.5 + this.r() - 0.5)[0];
-      this.kickTo(pl, t.x, t.y, this.r() < 0.6 ? 'long' : 'ground', t);
+      if (t) this.kickTo(pl, t.x, t.y, this.r() < 0.6 ? 'long' : 'ground', t); else { pl.dribble = [this.dirOf(pl.side), 0]; pl.cd = 0.6; }
       return;
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 2.05 + (gd < 10 ? 0.65 : 0) : -1;
+    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 2.05 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.65 : 0) : -1;
     if (shootU > 0) {
       // bodies between the ball and the goal mouth
       let blockers = 0;
@@ -780,7 +795,7 @@ export class Engine {
     const pressers = new Set();
     if (b.owner && !b.owner.gk) {
       const ps = this.opps(b.owner).filter(p => !p.gk).sort((a, c) => hyp(a.x - b.x, a.y - b.y) - hyp(c.x - b.x, c.y - b.y));
-      pressers.add(ps[0]); if (hyp(ps[1].x - b.x, ps[1].y - b.y) < 10 + this.ment[ps[1].side] * 4) pressers.add(ps[1]);
+      if (ps[0]) pressers.add(ps[0]); if (ps[1] && hyp(ps[1].x - b.x, ps[1].y - b.y) < 10 + this.ment[ps[1].side] * 4) pressers.add(ps[1]);
     }
     // no offside in 8v8: each side keeps one defender goal-side of the opponent's deepest attacker
     const cover = [null, null], deep = [null, null];
@@ -1085,7 +1100,7 @@ export class Engine {
 
   // ---------------------------------------------------------------- penalty shootout (knockout ties level after 90')
   startShootout() {
-    const order = side => this.players.filter(p => p.side === side && !p.gk).sort((a, c) => c.s.shoot - a.s.shoot);
+    const order = side => { const o = this.players.filter(p => p.side === side && !p.gk); return (o.length ? o : this.players.filter(p => p.side === side)).sort((a, c) => c.s.shoot - a.s.shoot); };
     this.so = { kicks: [[], []], order: [order(0), order(1)], n: 0, state: 'walk', t: 0, taker: null };
     const b = this.ball; b.owner = null; b.shot = null; b.pass = null; b.dead = true; b.vx = b.vy = b.vz = 0;
     this.restart = null; this.pendingGoal = null;
@@ -1228,6 +1243,13 @@ export class Engine {
     return true;
   }
   card(pl, kind) {
+    // tiny formats can't lose a player: a sending-off becomes a booking
+    if (this.size <= 4 || this.players.filter(x => x.side === pl.side && !x.gk).length <= 1) {
+      pl.yellow = Math.min(pl.yellow + 1, 1); this.stats.yellows[pl.side]++;
+      this.cards.push({ id: pl.p.id, kind: 'yellow', t: this.clock });
+      this.log('yellow', pl.side, pl, `Yellow card: ${pl.p.name}.`);
+      return;
+    }
     if (kind === 'yellow') {
       pl.yellow++; this.stats.yellows[pl.side]++;
       this.cards.push({ id: pl.p.id, kind: 'yellow', t: this.clock });
@@ -1255,7 +1277,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (1.03 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (1.03 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
     let kAbx = null;
     if (s.result === 'break') p *= 0.45;

@@ -1,0 +1,397 @@
+{
+ "style": "nes_remaster_v0",
+ "scale": "sprites are drawn 1:1 on the 16 px/m (x) / 12 px/m (y) pitch; show the canvas at 2x+ on phones",
+ "character_px": "about 22 wide x 30 tall incl. outline (hair may add 2-3 px)",
+ "dirs": [
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE"
+ ],
+ "layout": "every sheet: rows = dirs, cols = frames; frame_w x frame_h cells; origin = feet/ground anchor in the cell",
+ "anims": {
+  "idle": {
+   "frame_w": 18,
+   "frame_h": 38,
+   "frames": 4,
+   "durations": [
+    260,
+    200,
+    260,
+    200
+   ],
+   "origin": {
+    "E": [
+     9,
+     32
+    ],
+    "SE": [
+     9,
+     32
+    ],
+    "S": [
+     9,
+     32
+    ],
+    "SW": [
+     9,
+     32
+    ],
+    "W": [
+     9,
+     32
+    ],
+    "NW": [
+     9,
+     32
+    ],
+    "N": [
+     9,
+     32
+    ],
+    "NE": [
+     9,
+     32
+    ]
+   }
+  },
+  "run": {
+   "frame_w": 24,
+   "frame_h": 43,
+   "frames": 8,
+   "durations": [
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70,
+    70
+   ],
+   "origin": {
+    "E": [
+     12,
+     35
+    ],
+    "SE": [
+     12,
+     35
+    ],
+    "S": [
+     12,
+     35
+    ],
+    "SW": [
+     12,
+     35
+    ],
+    "W": [
+     12,
+     35
+    ],
+    "NW": [
+     12,
+     35
+    ],
+    "N": [
+     12,
+     35
+    ],
+    "NE": [
+     12,
+     35
+    ]
+   },
+   "stride_m": 2.3
+  },
+  "kick": {
+   "frame_w": 26,
+   "frame_h": 44,
+   "frames": 7,
+   "durations": [
+    90,
+    90,
+    110,
+    60,
+    100,
+    100,
+    130
+   ],
+   "origin": {
+    "E": [
+     13,
+     34
+    ],
+    "SE": [
+     13,
+     34
+    ],
+    "S": [
+     13,
+     34
+    ],
+    "SW": [
+     13,
+     34
+    ],
+    "W": [
+     13,
+     34
+    ],
+    "NW": [
+     13,
+     34
+    ],
+    "N": [
+     13,
+     34
+    ],
+    "NE": [
+     13,
+     34
+    ]
+   },
+   "contact_frame": 3
+  },
+  "slide_tackle": {
+   "frame_w": 34,
+   "frame_h": 45,
+   "frames": 6,
+   "durations": [
+    90,
+    60,
+    50,
+    140,
+    140,
+    160
+   ],
+   "origin": {
+    "E": [
+     17,
+     33
+    ],
+    "SE": [
+     17,
+     33
+    ],
+    "S": [
+     17,
+     33
+    ],
+    "SW": [
+     17,
+     33
+    ],
+    "W": [
+     17,
+     33
+    ],
+    "NW": [
+     17,
+     33
+    ],
+    "N": [
+     17,
+     33
+    ],
+    "NE": [
+     17,
+     33
+    ]
+   },
+   "smear_frame": 2,
+   "move_m": [
+    0.25,
+    0.45,
+    0.6,
+    0.55,
+    0.4,
+    0.15
+   ]
+  }
+ },
+ "slots": {
+  "outline": [
+   20,
+   16,
+   36
+  ],
+  "skin": [
+   255,
+   200,
+   150
+  ],
+  "skin_s": [
+   200,
+   120,
+   80
+  ],
+  "hair": [
+   255,
+   230,
+   0
+  ],
+  "hair_s": [
+   190,
+   140,
+   0
+  ],
+  "jersey": [
+   255,
+   0,
+   0
+  ],
+  "jersey_s": [
+   150,
+   0,
+   0
+  ],
+  "jersey2": [
+   0,
+   120,
+   255
+  ],
+  "jersey2_s": [
+   0,
+   60,
+   150
+  ],
+  "sleeve": [
+   255,
+   0,
+   200
+  ],
+  "sleeve_s": [
+   150,
+   0,
+   120
+  ],
+  "forearm": [
+   255,
+   140,
+   220
+  ],
+  "forearm_s": [
+   170,
+   80,
+   140
+  ],
+  "shorts": [
+   255,
+   255,
+   255
+  ],
+  "shorts_s": [
+   170,
+   170,
+   200
+  ],
+  "socks": [
+   0,
+   255,
+   255
+  ],
+  "socks_s": [
+   0,
+   150,
+   160
+  ],
+  "boots": [
+   110,
+   70,
+   40
+  ],
+  "boots_s": [
+   60,
+   36,
+   20
+  ],
+  "headband": [
+   0,
+   255,
+   0
+  ],
+  "headband_s": [
+   0,
+   150,
+   0
+  ]
+ },
+ "slot_groups": {
+  "skin": [
+   "skin",
+   "skin_s"
+  ],
+  "hair": [
+   "hair",
+   "hair_s"
+  ],
+  "jersey": [
+   "jersey",
+   "jersey_s"
+  ],
+  "jersey2": [
+   "jersey2",
+   "jersey2_s"
+  ],
+  "sleeve": [
+   "sleeve",
+   "sleeve_s"
+  ],
+  "forearm": [
+   "forearm",
+   "forearm_s"
+  ],
+  "shorts": [
+   "shorts",
+   "shorts_s"
+  ],
+  "socks": [
+   "socks",
+   "socks_s"
+  ],
+  "boots": [
+   "boots",
+   "boots_s"
+  ],
+  "headband": [
+   "headband",
+   "headband_s"
+  ],
+  "outline": [
+   "outline"
+  ]
+ },
+ "fixed": {
+  "shadow_rgba": [
+   0,
+   0,
+   0,
+   72
+  ],
+  "outline": "keep (or theme), also used for eyes"
+ },
+ "sleeves": "short sleeves: forearm := skin tones; long sleeves: forearm := sleeve tones",
+ "patterns": [
+  "plain",
+  "stripes",
+  "hoops",
+  "halves",
+  "sash"
+ ],
+ "hair_shapes": [
+  "short",
+  "long",
+  "afro",
+  "spiky",
+  "mohawk",
+  "bald"
+ ],
+ "light": "from the upper left (shade tones on the right/lower side)",
+ "compose": "body -> hair_<shape> (none for bald) -> headband_<shape> (optional) -> pattern_<p> (only where the composited pixel is a jersey/jersey_s slot) -> recolour every slot rgb"
+}

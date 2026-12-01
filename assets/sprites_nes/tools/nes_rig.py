@@ -41,7 +41,7 @@ SLOT_ID = {n: i for i, n in enumerate(SLOT_NAMES)}
 # base materials (light tone); shade = base + "_s"
 MATS = ["skin", "hair", "jersey", "sleeve", "forearm", "shorts", "socks", "boots", "headband"]
 MAT_ID = {m: i for i, m in enumerate(MATS)}
-SHADOW_RGBA = (0, 0, 0, 80)
+SHADOW_RGBA = (0, 0, 0, 72)
 
 # groups (for internal outlines). hair/headband belong to the head group.
 G_HEAD, G_TORSO, G_ARM_R, G_ARM_L, G_LEG_R, G_LEG_L = range(6)
@@ -163,7 +163,7 @@ def hair_sdf(shape):
             d = np.array([dx, dy, dz], float)
             d /= np.linalg.norm(d)
             a = d * np.array([rx * 0.8, ry * 0.8, rz * 0.8]) + [0, 0, 0.5]
-            b = a + d * 3.2
+            b = a + d * 2.6
             spikes.append((a, b))
 
         def f(Pl):
@@ -182,8 +182,8 @@ def hair_sdf(shape):
 
 
 HEADBAND = {  # shape -> (radius, z centre)
-    "bald": (4.65, 1.6), "short": (5.05, 1.7), "long": (5.05, 1.7), "spiky": (4.9, 1.7),
-    "mohawk": (4.7, 1.6), "afro": (6.15, 1.5),
+    "bald": (4.35, 2.0), "short": (4.75, 2.1), "long": (4.8, 2.1), "spiky": (4.65, 2.1),
+    "mohawk": (4.4, 2.0), "afro": (6.45, 1.6),
 }
 
 HAIR_SHAPES = ["short", "long", "afro", "spiky", "mohawk", "bald"]
@@ -193,9 +193,9 @@ def band_sdf(shape):
     R, zc = HEADBAND[shape]
 
     def f(Pl):
-        z = Pl[:, 2] - zc + 0.18 * Pl[:, 0]  # slight tilt: lower at the front
+        z = Pl[:, 2] - zc + 0.08 * Pl[:, 0]  # slight tilt: lower at the front
         rr = np.sqrt(Pl[:, 0] ** 2 + Pl[:, 1] ** 2 * 1.0)
-        return np.maximum(np.abs(rr - R) - 0.55, np.abs(z) - 0.85) - 0.2
+        return np.maximum(np.abs(rr - R) - 0.3, np.abs(z) - 0.62) - 0.12
     return f
 
 
@@ -397,7 +397,7 @@ def render(parts, info, W, H, gx, gy, ss=3):
     thr = np.full(len(hi), SHADE_T)
     for k, p in enumerate(parts):
         if p.name in ("head", "neck"):
-            thr[pid == k] = -0.05
+            thr[pid == k] = -0.35
     shade = lit < thr
     # slot id
     slot_light = np.array([SLOT_ID[m] for m in MATS])
@@ -537,6 +537,23 @@ def cleanup(slot):
                 if SLOT_NAMES[v].split("_")[0] in ("skin", "boots", "hair", "headband"):
                     continue
                 s[y, x] = OUT
+    # lone pixels of a cloth colour (no same-family 4-neighbour) take the neighbouring colour
+    fam = [n.split("_")[0] for n in SLOT_NAMES]
+    for y in range(1, H - 1):
+        for x in range(1, W - 1):
+            v = s[y, x]
+            if v < 0 or v == OUT:
+                continue
+            n4 = [s[y + dy, x + dx] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            if any(n >= 0 and fam[n] == fam[v] for n in n4):
+                continue
+            cand = [n for n in n4 if n >= 0 and n != OUT]
+            if fam[v] in ("shorts", "jersey", "sleeve") and cand:
+                s[y, x] = max(set(cand), key=cand.count)
+            elif fam[v] == "skin":
+                socks = [n for n in cand if fam[n] == "socks"]
+                if socks:
+                    s[y, x] = socks[0]
     # outline pixels that are surrounded on 3+ sides (4-nbr) by the same colour slot -> fill (pinholes)
     for y in range(1, H - 1):
         for x in range(1, W - 1):

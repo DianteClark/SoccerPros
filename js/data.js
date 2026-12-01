@@ -108,13 +108,33 @@ export const HAIR_COL = [[20, 16, 18], [58, 36, 22], [96, 60, 34], [140, 96, 56]
   [200, 200, 200], [60, 90, 200], [220, 80, 160], [40, 160, 90]];
 export const BOOTS = [[20, 20, 20], [250, 250, 250], [240, 60, 40], [40, 200, 240], [250, 210, 40], [60, 230, 120], [250, 120, 200], [255, 140, 0]];
 
-// 8v8: keeper + 7 outfielders
+// formations for every format (keeper included in the count); career clubs use the 8-player shapes
 const FORMATION_ROLES = {
+  // 8v8
   '3-3-1': ['GK', 'FB', 'CB', 'FB', 'W', 'CM', 'W', 'ST'],
   '2-3-2': ['GK', 'CB', 'CB', 'W', 'CM', 'W', 'ST', 'ST'],
   '3-2-2': ['GK', 'FB', 'CB', 'FB', 'CM', 'CM', 'ST', 'ST'],
   '2-4-1': ['GK', 'CB', 'CB', 'W', 'DM', 'AM', 'W', 'ST'],
   '3-1-3': ['GK', 'FB', 'CB', 'FB', 'DM', 'W', 'ST', 'W'],
+  // 7v7
+  '2-3-1': ['GK', 'CB', 'CB', 'W', 'CM', 'W', 'ST'],
+  '3-2-1': ['GK', 'FB', 'CB', 'FB', 'CM', 'CM', 'ST'],
+  '2-2-2': ['GK', 'CB', 'CB', 'CM', 'CM', 'ST', 'ST'],
+  // 6v6
+  '2-2-1': ['GK', 'CB', 'CB', 'CM', 'CM', 'ST'],
+  '2-1-2': ['GK', 'CB', 'CB', 'CM', 'ST', 'ST'],
+  '3-1-1': ['GK', 'FB', 'CB', 'FB', 'CM', 'ST'],
+  // 5v5
+  '2-2': ['GK', 'CB', 'CB', 'ST', 'ST'],
+  '1-2-1': ['GK', 'CB', 'W', 'W', 'ST'],
+  // 4v4
+  '2-1': ['GK', 'CB', 'CB', 'ST'],
+  '1-2': ['GK', 'CB', 'W', 'ST'],
+  // 3v3
+  '1-1': ['GK', 'CB', 'ST'],
+  '0-2': ['GK', 'ST', 'ST'],
+  // short-handed survivors
+  '1': ['GK', 'ST'],
 };
 // slot positions: x = across (0 left .. 1 right), y = depth (0 own goal .. 1 opponent goal)
 export const FORMATIONS = {
@@ -123,7 +143,21 @@ export const FORMATIONS = {
   '3-2-2': [[.5, .04], [.16, .26], [.5, .2], [.84, .26], [.34, .48], [.66, .48], [.34, .8], [.66, .8]],
   '2-4-1': [[.5, .04], [.32, .22], [.68, .22], [.12, .55], [.5, .4], [.5, .62], [.88, .55], [.5, .84]],
   '3-1-3': [[.5, .04], [.18, .24], [.5, .2], [.82, .24], [.5, .42], [.15, .74], [.5, .84], [.85, .74]],
+  '2-3-1': [[.5, .04], [.3, .22], [.7, .22], [.14, .52], [.5, .46], [.86, .52], [.5, .8]],
+  '3-2-1': [[.5, .04], [.18, .25], [.5, .2], [.82, .25], [.34, .5], [.66, .5], [.5, .8]],
+  '2-2-2': [[.5, .04], [.3, .22], [.7, .22], [.32, .5], [.68, .5], [.34, .8], [.66, .8]],
+  '2-2-1': [[.5, .04], [.3, .22], [.7, .22], [.3, .52], [.7, .52], [.5, .8]],
+  '2-1-2': [[.5, .04], [.3, .22], [.7, .22], [.5, .46], [.3, .78], [.7, .78]],
+  '3-1-1': [[.5, .04], [.18, .25], [.5, .2], [.82, .25], [.5, .5], [.5, .8]],
+  '2-2': [[.5, .04], [.3, .25], [.7, .25], [.3, .72], [.7, .72]],
+  '1-2-1': [[.5, .04], [.5, .22], [.18, .5], [.82, .5], [.5, .78]],
+  '2-1': [[.5, .04], [.3, .26], [.7, .26], [.5, .72]],
+  '1-2': [[.5, .04], [.5, .25], [.25, .62], [.75, .62]],
+  '1-1': [[.5, .04], [.5, .3], [.5, .7]],
+  '0-2': [[.5, .04], [.3, .6], [.7, .6]],
+  '1': [[.5, .04], [.5, .55]],
 };
+export const formationsFor = n => Object.keys(FORMATIONS).filter(f => FORMATIONS[f].length === n);
 // saves from before 8v8 used 11-a-side shapes
 export const LEGACY_FORMATION = { '4-4-2': '2-3-2', '4-3-3': '3-1-3', '4-2-3-1': '2-4-1', '3-5-2': '3-2-2', '5-3-2': '3-3-1' };
 export const formationRoles = f => FORMATION_ROLES[f];
@@ -142,7 +176,13 @@ const ROLE_PROFILE = {
 function clamp(v, a = 20, b = 99) { return Math.max(a, Math.min(b, Math.round(v))); }
 
 let PID = 1;
-export function syncPID(world) { PID = 1 + Math.max(0, ...world.teams.flatMap(t => t.players.map(p => p.id))); }
+export function syncPID(world) {
+  const ids = world.teams.flatMap(t => t.players.map(p => p.id))
+    .concat((world.clubs || []).flatMap(t => t.players.map(p => p.id)), (world.pool || []).map(p => p.id), world.run ? world.run.squad.map(p => p.id) : []);
+  PID = 1 + Math.max(0, ...ids);
+}
+export const CITY_NAMES = () => CITY;
+export const ROLE_BOOST = r => ROLE_PROFILE[r] || {};
 export function makePlayer(r, role, level, kit, num) {
   const stats = {};
   const star = r.chance(0.08) ? r.int(6, 14) : 0;
@@ -174,7 +214,7 @@ export function makeTeam(r, idx, level) {
   let c2 = r.int(0, KIT_COLOURS.length - 1); if (c2 === c1) c2 = (c1 + 2) % KIT_COLOURS.length;
   const name = `${CITY[idx % CITY.length]} ${r.pick(SUFFIX)}`;
   const kit = { jersey: c1, trim: c2, pattern: r.pick(PATTERNS), shorts: r.pick([c1, c2, 2, 3]), sock: r.pick([c1, c2, 2]) };
-  const formation = r.pick(Object.keys(FORMATIONS));
+  const formation = r.pick(formationsFor(8));
   const roles = ['GK', 'GK', 'CB', 'CB', 'FB', 'FB', 'DM', 'CM', 'CM', 'AM', 'W', 'W', 'ST', 'ST'];   // 14-man 8v8 squad
   const used = new Set();
   const players = roles.map((ro) => {

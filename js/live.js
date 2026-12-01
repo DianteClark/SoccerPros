@@ -4,7 +4,7 @@
 // throw-in, celebrations) and anime cut-ins for special moves.
 import { atlas, composeFrame, dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
-import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R } from './engine.js';
+import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
 import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js';
 
@@ -151,15 +151,24 @@ function drawMarkings(g, colour) {
 async function loadArtPitch(home, away, deco = true, weather = {}, week = null) {
   try {
     const meta = await (await fetch('assets/pitch/pitch8.json')).json();      // 8v8 bases (no painted lines)
-    if (meta.width !== LEN * PX + 2 * M || meta.height !== WID * PY + 2 * M) return null;
+    const W2 = LEN * PX + 2 * M, H2 = WID * PY + 2 * M, dW = meta.width - W2, dH = Math.round((meta.height - H2) / 2);
+    if (dW < 0 || dH < 0) return null;
     if (meta.px_per_m_x !== PX || meta.px_per_m_y !== PY || meta.margin !== M) return null;
     const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/pitch/' + src; });
     const V = meta.base_variants || {};
     const pick = weather.snow && V.snow ? V.snow : weather.rain && V.wet ? V.wet : week != null && week >= 24 && V.worn ? V.worn : [null, V.checker, V.diagonal, V.rings][home.id % 4] || null;
     let base;
     try { base = await img(pick || meta.base || meta.image); } catch (e) { base = await img(meta.base || meta.image); }
-    const c = document.createElement('canvas'); c.width = meta.width; c.height = meta.height;
-    const g = c.getContext('2d'); g.drawImage(base, 0, 0);
+    // smaller formats: centred crop of the grass plus the real edges (surround, goal-mouth shadows) from the art
+    const c = document.createElement('canvas'); c.width = W2; c.height = H2;
+    const g = c.getContext('2d'), ox0 = Math.round(dW / 2);
+    g.drawImage(base, ox0, dH, W2, H2, 0, 0, W2, H2);
+    if (dW || dH) {
+      const E = M, Wb = meta.width, Hb = meta.height;
+      g.drawImage(base, ox0, 0, W2, E, 0, 0, W2, E); g.drawImage(base, ox0, Hb - E, W2, E, 0, H2 - E, W2, E);
+      g.drawImage(base, 0, dH, E, H2, 0, 0, E, H2); g.drawImage(base, Wb - E, dH, E, H2, W2 - E, 0, E, H2);
+      for (const [sx0, sy0, dx, dy] of [[0, 0, 0, 0], [Wb - E, 0, W2 - E, 0], [0, Hb - E, 0, H2 - E], [Wb - E, Hb - E, W2 - E, H2 - E]]) g.drawImage(base, sx0, sy0, E, E, dx, dy, E, E);
+    }
     const LC = meta.line_colour || {}, lc = (weather.snow && LC.snow) || LC.default || [242, 247, 238];
     drawMarkings(g, `rgb(${lc[0]},${lc[1]},${lc[2]})`);
     if (deco) decorate(g, home, away);
@@ -185,7 +194,7 @@ async function loadArtPitch(home, away, deco = true, weather = {}, week = null) 
           cg.putImageData(d, 0, 0); im = cc;
         } catch (e) { /* plain net */ }
       }
-      goals.push({ side, img: im, x: G.x, y: G.y });
+      goals.push({ side, img: im, x: side ? G.x - dW : G.x, y: G.y - dH });
     }
     return { canvas: c, goals };
   } catch (e) { return null; }
@@ -283,6 +292,7 @@ export class LiveMatch {
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
     this.E = new Engine(home, away, seed, { human, knockout, week, deferCuts: true, weatherSeed });
     this.week = week;
+    setPitch(sizeOf(home, away));
     this.pitch = drawPitch(home, away);
     this.crowd = [drawCrowd(home, away, 0), drawCrowd(home, away, 1)];
     this.ballF = ballFrames();
