@@ -585,7 +585,7 @@ export class LiveMatch {
   snapshot() {
     const E = this.E, b = E.ball, R = E.restart;
     const lk = L => [L.dir, L.phase, L.speed, L.act ? { a: L.act.a, f: L.act.f, dir: L.act.dir } : null, L.cyc || 0];
-    const hidden = b.dead && !E.pendingGoal && (!R || (R.kind === 'kickoff' ? R.wait < 1.2 && b.inNet != null : !R.placed));
+    const hidden = b.dead && !E.pendingGoal && R && R.kind === 'kickoff' && R.wait < 1.2 && b.inNet != null;
     return {
       ps: E.players.map(pl => [pl, pl.x, pl.y, ...lk(this.lookOf(pl))]),
       rs: this.refs.map(o => [o, o.x, o.y, ...lk(o.look)]),
@@ -817,7 +817,14 @@ export class LiveMatch {
     const k = 1 - Math.exp(-dt / 0.45);
     this.cvx = (this.cvx || 0) + (b.vx - (this.cvx || 0)) * k; this.cvy = (this.cvy || 0) + (b.vy - (this.cvy || 0)) * k;
     let ax, ay;
-    if (E.pendingGoal && E.pendingGoal.scorer) { ax = E.pendingGoal.scorer.x; ay = E.pendingGoal.scorer.y; }
+    const RS = E.restart && E.restart.kind !== 'kickoff' && E.restart.wait > 0.45 ? E.restart : null;
+    // let the camera look past the pitch edge at corners / touchline throws so the taker isn't jammed in a screen corner
+    const want = RS ? (RS.kind === 'corner' ? [100, 56] : RS.kind === 'throw' ? [0, 40] : [0, 0]) : [0, 0];
+    const ks = 1 - Math.exp(-dt / 0.35);
+    this.slack = this.slack || [0, 0];
+    this.slack[0] += (want[0] - this.slack[0]) * ks; this.slack[1] += (want[1] - this.slack[1]) * ks;
+    if (RS) { ax = RS.spot[0]; ay = RS.spot[1]; this.cvx *= 0.8; this.cvy *= 0.8; }
+    else if (E.pendingGoal && E.pendingGoal.scorer) { ax = E.pendingGoal.scorer.x; ay = E.pendingGoal.scorer.y; }
     else if (b.owner) { ax = b.owner.x + b.owner.vx * 0.5; ay = b.owner.y + b.owner.vy * 0.3; }
     else { ax = b.x + this.cvx * 0.35; ay = b.y + this.cvy * 0.25; }
     // low-pass the aim so kicks and deflections don't jerk the camera
@@ -828,7 +835,7 @@ export class LiveMatch {
     const dzx = 2.5, dzy = 1.8;
     const ex = this.aim.x - c.x, ey = this.aim.y - c.y;
     const tx = c.x + Math.sign(ex) * Math.max(0, Math.abs(ex) - dzx), ty = c.y + Math.sign(ey) * Math.max(0, Math.abs(ey) - dzy);
-    const w = 2.2, kk = w * w, damp = 2 * w;
+    const w = RS ? 3 : 2.2, kk = w * w, damp = 2 * w;
     c.vx += ((tx - c.x) * kk - c.vx * damp) * dt; c.vy += ((ty - c.y) * kk - c.vy * damp) * dt;
     c.x += c.vx * dt; c.y += c.vy * dt;
   }
@@ -1165,10 +1172,19 @@ export class LiveMatch {
     if (R.caption) { g.font = 'bold 13px ui-monospace, monospace'; g.fillStyle = '#f2c230'; g.fillText(R.caption, 12, bar + 22); }
   }
 
+  viewOffset() {
+    const sl = this.slack || [0, 0];
+    const ox = Math.round(Math.max(-sl[0], Math.min(this.pitch.width - this.VW + sl[0], sx(this.cam.x) - (this.VW - (this.padR || 0)) / 2)));
+    const oy = Math.round(Math.max(-sl[1], Math.min(this.pitch.height - this.VH + sl[1], sy(this.cam.y) - this.VH / 2)));
+    return [ox, oy];
+  }
+  edgeColour() {
+    try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(this.pitch, this.pitch.width - 2, this.pitch.height >> 1, 1, 1, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; } catch (e) { return '#2a3a2a'; }
+  }
   drawScene() {
     const g = this.g, E = this.E, b = E.ball;
-    const ox = Math.round(Math.max(0, Math.min(this.pitch.width - this.VW, sx(this.cam.x) - (this.VW - (this.padR || 0)) / 2)));
-    const oy = Math.round(Math.max(0, Math.min(this.pitch.height - this.VH, sy(this.cam.y) - this.VH / 2)));
+    const [ox, oy] = this.viewOffset();
+    if (ox < 0 || oy < 0 || ox > this.pitch.width - this.VW || oy > this.pitch.height - this.VH) { g.fillStyle = '#10151b'; g.fillRect(0, 0, this.VW, this.VH); }
     g.drawImage(this.pitch, -ox, -oy);
     const cf = this.excite > 0 ? (Math.floor(this.t * 8) & 1) : Math.floor(this.t * 1.3 + 0.5) % 7 === 0 ? 1 : 0;
     this.drawStands(g, ox, oy, cf);
@@ -1189,12 +1205,20 @@ export class LiveMatch {
     const R = E.restart;
     const ownerL = b.owner && this.look.get(b.owner);
     const sheetBall = ownerL && ownerL.act && ownerL.act.hideBall && ownerL.act.f >= 3;
-    const ballHidden = sheetBall ? true : this.replayHide != null ? this.replayHide : b.dead && !E.pendingGoal && (!R || (R.kind === 'kickoff' ? R.wait < 1.2 && b.inNet != null : !R.placed));   // ball boys: never show it snapping
+    const ballHidden = sheetBall ? true : this.replayHide != null ? this.replayHide : b.dead && !E.pendingGoal && R && R.kind === 'kickoff' && R.wait < 1.2 && b.inNet != null;   // ball boys: never show it snapping
     // ball shadow shrinks as it rises
     if (!ballHidden && this.ballArt) {
       const BA = this.ballArt, a = Math.max(0.25, 1 - b.z * 0.18);
       g.globalAlpha = a; g.drawImage(BA.sh, Math.round(sx(b.x) - ox - BA.sh.width / 2), Math.round(sy(b.y) - oy - BA.sh.height / 2)); g.globalAlpha = 1;
     } else if (!ballHidden) { const s = Math.max(2, 5 - b.z * 0.8); g.fillStyle = '#00000055'; g.fillRect(Math.round(sx(b.x) - ox - s), Math.round(sy(b.y) - oy), Math.round(2 * s), 2); }
+    // when the ball is re-spotted for a restart, fade the old one out where it stopped instead of a hard teleport
+    if (this.lastB && b.dead && Math.hypot(b.x - this.lastB[0], b.y - this.lastB[1]) > 2) this.ghost = { x: this.lastB[0], y: this.lastB[1], t: this.t };
+    this.lastB = [b.x, b.y];
+    if (this.ghost && this.ballArt && !this.replay) {
+      const a = 1 - (this.t - this.ghost.t) / 0.45, BA = this.ballArt;
+      if (a <= 0) this.ghost = null;
+      else { g.globalAlpha = a; g.drawImage(BA.img, 0, 0, BA.frame, BA.frame, Math.round(sx(this.ghost.x) - ox - BA.centre[0]), Math.round(sy(this.ghost.y) - oy - BA.frame + 1), BA.frame, BA.frame); g.globalAlpha = 1; }
+    }
     const carrier = b.owner;
     for (const it of order) {
       if (it.goals) { for (const G of this.goalArt) g.drawImage(G.img, G.x - ox, G.y - oy); continue; }
@@ -1296,7 +1320,7 @@ export class LiveMatch {
       g.strokeRect(X0 + 0.5, Y0 + RH * (WID / 2 - 20.16) / WID, RW * 16.5 / LEN, RH * 40.32 / WID);
       g.strokeRect(X0 + RW - RW * 16.5 / LEN - 0.5, Y0 + RH * (WID / 2 - 20.16) / WID, RW * 16.5 / LEN, RH * 40.32 / WID);
       // camera window
-      const ox = Math.max(0, Math.min(this.pitch.width - this.VW, sx(this.cam.x) - (this.VW - (this.padR || 0)) / 2)), oy = Math.max(0, Math.min(this.pitch.height - this.VH, sy(this.cam.y) - this.VH / 2));
+      const [ox, oy] = this.viewOffset();
       g.strokeStyle = 'rgba(255,255,255,0.55)';
       g.strokeRect(X0 + ((ox - M) / PX) * RW / LEN, Y0 + ((oy - M) / PY) * RH / WID, (this.VW / PX) * RW / LEN, (this.VH / PY) * RH / WID);
       for (const pl of E.players) {
