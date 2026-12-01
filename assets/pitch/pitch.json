@@ -19,10 +19,11 @@
  "goals": {
   "left": {
    "file": "goal_left.png",
-   "x": 34,
-   "y": 381,
-   "w": 41,
-   "h": 145,
+   "team_file": "goal_left_team.png",
+   "x": 12,
+   "y": 380,
+   "w": 64,
+   "h": 147,
    "post_y_px": [
     434.08,
     521.92
@@ -31,10 +32,11 @@
   },
   "right": {
    "file": "goal_right.png",
-   "x": 1746,
-   "y": 381,
-   "w": 41,
-   "h": 145,
+   "team_file": "goal_right_team.png",
+   "x": 1745,
+   "y": 380,
+   "w": 63,
+   "h": 147,
    "post_y_px": [
     434.08,
     521.92
@@ -47,5 +49,29 @@
   "height": 2.44,
   "depth": 2.0
  },
+ "goal_lean": 0.42,
+ "net_slot": {
+  "hi": [
+   255,
+   96,
+   200
+  ],
+  "mid": [
+   224,
+   64,
+   176
+  ],
+  "shade": [
+   184,
+   40,
+   150
+  ],
+  "deep": [
+   140,
+   20,
+   120
+  ]
+ },
+ "net_note": "goal_<side>_team.png: same position/size; net pixels use net_slot colours (hi/mid/shade/deep, keep their alpha) -> recolour with the tone ramp of a team colour. Frame pixels are final colours.",
  "note": "pitch.png has the goals baked in. For correct layering draw pitch_base.png, then sort goal_left/right overlays with the players (a goal overlay sits at its line_x; players behind the goal line are drawn first)."
 }

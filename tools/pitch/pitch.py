@@ -128,89 +128,96 @@ POST = np.array([250, 250, 250]); POST_SH = np.array([186, 190, 206]); POST_DK =
 NET = np.array([236, 240, 244])
 
 
-def goal_layer(side):
-    """RGBA overlay for one goal, plus the top-left position in the pitch image."""
-    gw, gh, depth = 7.32, 2.44, 2.0
-    s = -1 if side == 'left' else 1
+LEAN = 0.42          # px of outward lean per px of height (overhead-camera perspective cue, exaggerated)
+NET_SLOT = {'hi': (255, 96, 200), 'mid': (224, 64, 176), 'shade': (184, 40, 150), 'deep': (140, 20, 120)}   # team-net slot colours
+
+
+def goal_layer(side, team=False):
+    """RGBA overlay for one goal (+ top-left position). The frame leans outward with height like an
+    overhead camera sees it, so posts, crossbar and the net box separate clearly in this projection."""
+    gw, gh, depth, back_top = 7.32, 2.44, 2.0, 1.55
+    s = -1 if side == 'left' else 1          # outward direction in x
     x_line = 0 if side == 'left' else L
     yc = Wd / 2
-    # projection of (x, y, z)
+    yA, yB = yc - gw / 2, yc + gw / 2
+    xb = x_line + s * depth
+
     def P(x, y, z):
-        return sx(x), sy(y) - z * PZ
-    xs_all = [P(x_line + s * d, yc + w * gw / 2, z) for d in (0, depth) for w in (-1, 1) for z in (0, gh)]
-    x0 = int(min(p[0] for p in xs_all)) - 4; x1 = int(max(p[0] for p in xs_all)) + 5
-    y0 = int(min(p[1] for p in xs_all)) - 4; y1 = int(max(p[1] for p in xs_all)) + 5
+        return sx(x) + s * z * PZ * LEAN, sy(y) - z * PZ
+    pts = [P(x, y, z) for x in (x_line, xb) for y in (yA, yB) for z in (0, gh)]
+    x0 = int(min(p[0] for p in pts)) - 5; x1 = int(max(p[0] for p in pts)) + 6
+    y0 = int(min(p[1] for p in pts)) - 5; y1 = int(max(p[1] for p in pts)) + 6
     W, H = x1 - x0, y1 - y0
     rgba = np.zeros((H, W, 4), float)
 
-    def put(x, y, col, a=255):
-        xi, yi = int(math.floor(x)) - x0, int(math.floor(y)) - y0
-        if 0 <= xi < W and 0 <= yi < H:
-            if a >= 255 or rgba[yi, xi, 3] == 0:
-                rgba[yi, xi, :3] = col; rgba[yi, xi, 3] = a
+    def netc(tone):
+        if team:
+            return np.array(NET_SLOT[tone], float)
+        return {'hi': np.array([250, 252, 255.]), 'mid': np.array([226, 232, 240.]), 'shade': np.array([186, 194, 210.]),
+                'deep': np.array([140, 148, 170.])}[tone]
 
-    def line3(p0, p1, col, a=255, step=0.25):
+    def put(x, y, col, a=255, over=True):
+        xi, yi = int(math.floor(x)) - x0, int(math.floor(y)) - y0
+        if 0 <= xi < W and 0 <= yi < H and (over or rgba[yi, xi, 3] < a):
+            rgba[yi, xi, :3] = col; rgba[yi, xi, 3] = a
+
+    def line3(p0, p1, col, a=255, over=True):
         (ax, ay), (bx, by) = P(*p0), P(*p1)
-        n = int(max(abs(bx - ax), abs(by - ay)) / step) + 1
+        n = int(max(abs(bx - ax), abs(by - ay)) * 2) + 1
         for k in range(n + 1):
             t = k / n
-            put(ax + (bx - ax) * t, ay + (by - ay) * t, col, a)
+            put(ax + (bx - ax) * t, ay + (by - ay) * t, col, a, over)
 
-    # net: back plane, roof and side panels as a diamond-free square mesh (lines every 0.33 m)
-    back_top = 1.6
-    na = 150
-    step = 0.5
-    yA, yB = yc - gw / 2, yc + gw / 2
-    xb = x_line + s * depth
-    # back plane (x = xb, z from 0 to back_top)
-    for y in np.arange(yA, yB + 1e-6, step):
-        line3((xb, y, 0), (xb, y, back_top), NET * 0.86, 120)
-    for z in np.arange(0, back_top + 1e-6, step):
-        line3((xb, yA, z), (xb, yB, z), NET * 0.86, 120)
-    # roof (from crossbar to back top)
-    for y in np.arange(yA, yB + 1e-6, step):
-        line3((x_line, y, gh), (xb, y, back_top), NET, 110)
-    for t in np.arange(0, 1.0001, step / depth):
-        line3((x_line + s * depth * t, yA, gh + (back_top - gh) * t), (x_line + s * depth * t, yB, gh + (back_top - gh) * t), NET, na)
-    # side nets
-    for yS in (yA, yB):
-        for t in np.arange(0, 1.0001, step / depth):
-            xx = x_line + s * depth * t
-            line3((xx, yS, 0), (xx, yS, gh + (back_top - gh) * t), NET, na)
-        for z in np.arange(0, gh + 1e-6, step):
-            zt = min(z, back_top)
-            line3((x_line, yS, z), (xb, yS, min(z, back_top)), NET, na)
-    # back frame (thin dark tubes)
+    def quad(c00, c10, c11, c01, col, a, grid, gcol, ga):
+        """fill a 3D quad (bilinear) with a translucent tint and a mesh of n x m lines"""
+        nu, nv = grid
+        for i in range(0, 161):
+            for j in range(0, 161):
+                u, v = i / 160, j / 160
+                p = [(1 - u) * (1 - v) * c00[k] + u * (1 - v) * c10[k] + u * v * c11[k] + (1 - u) * v * c01[k] for k in range(3)]
+                X, Y = P(*p)
+                onu = abs(u * nu - round(u * nu)) < 0.5 * nu / 160 * 1.2
+                onv = abs(v * nv - round(v * nv)) < 0.5 * nv / 160 * 1.2
+                if onu or onv:
+                    put(X, Y, gcol, ga, over=False)
+                else:
+                    put(X, Y, col, a, over=False)
+
+    # ---- net panels, back to front: back, far side, roof, near side
+    nyy = int(gw / 0.5)
+    quad((xb, yA, 0), (xb, yB, 0), (xb, yB, back_top), (xb, yA, back_top), netc('deep'), 40, (nyy, 4), netc('shade'), 150)
+    quad((x_line, yA, 0), (xb, yA, 0), (xb, yA, back_top), (x_line, yA, gh), netc('shade'), 50, (4, 5), netc('mid'), 170)
+    quad((x_line, yA, gh), (x_line, yB, gh), (xb, yB, back_top), (xb, yA, back_top), netc('mid'), 70, (nyy, 4), netc('hi'), 190)
+    quad((x_line, yB, 0), (xb, yB, 0), (xb, yB, back_top), (x_line, yB, gh), netc('shade'), 46, (4, 5), netc('mid'), 175)
+    # back frame (thin grey tubes)
+    FR = np.array([150, 156, 172.])
     for p0, p1 in (((xb, yA, 0), (xb, yA, back_top)), ((xb, yB, 0), (xb, yB, back_top)), ((xb, yA, back_top), (xb, yB, back_top)),
-                   ((xb, yA, 0), (xb, yB, 0)), ((x_line, yA, 0), (xb, yA, 0)), ((x_line, yB, 0), (xb, yB, 0))):
-        line3(p0, p1, np.array([170, 176, 190]), 255)
-    # posts + crossbar: 3px wide white tubes with shade + dark outline
-    def tube(p0, p1, vertical=None):
+                   ((xb, yA, 0), (xb, yB, 0)), ((x_line, yA, 0), (xb, yA, 0)), ((x_line, yB, 0), (xb, yB, 0)),
+                   ((x_line, yA, gh), (xb, yA, back_top)), ((x_line, yB, gh), (xb, yB, back_top))):
+        line3(p0, p1, FR, 255)
+
+    # ---- posts + crossbar: 3px white tubes, outlined
+    def tube(p0, p1):
         (ax, ay), (bx, by) = P(*p0), P(*p1)
-        vert = abs(by - ay) >= abs(bx - ax)
+        steep = abs(by - ay) >= abs(bx - ax)
         n = int(max(abs(bx - ax), abs(by - ay)) * 2) + 1
-        cols = ((-2, POST_DK), (2, POST_DK), (-1, POST), (0, POST), (1, POST_SH))
-        for pass_ in (0, 1):
+        for offs in (((-2, POST_DK), (2, POST_DK)), ((-1, POST), (0, POST), (1, POST_SH))):
             for k in range(n + 1):
                 t = k / n
                 x, y = ax + (bx - ax) * t, ay + (by - ay) * t
-                for off, col in (cols[:2] if pass_ == 0 else cols[2:]):
-                    if vert:
-                        put(x + off, y, col)
-                    else:
-                        put(x, y + off, col)
-        # end caps
-        for (x, y) in ((ax, ay), (bx, by)):
+                for off, col in offs:
+                    put(x + off, y, col) if steep else put(x, y + off, col)
+        for (x, y) in ((ax, ay), (bx, by)):          # round caps
             for off in (-1, 0, 1):
-                if vert:
-                    put(x + off, y + (1 if y >= max(ay, by) else -1), POST_DK)
-    tube((x_line, yA, 0), (x_line, yA, gh + 0.05))
-    tube((x_line, yB, 0), (x_line, yB, gh + 0.05))
-    tube((x_line, yA - 0.05, gh), (x_line, yB + 0.05, gh))
-    # crossbar highlight: top end and a lighter cap on the near post foot
-    tx, ty = P(x_line, yA, gh)
-    put(tx, ty - 2, POST_DK)
-    # ground shadow strip inside the goal (drawn on the base, returned separately)
+                put(x + off, y - 1, POST_DK, 255, over=False) if steep else put(x - 1, y + off, POST_DK, 255, over=False)
+    tube((x_line, yA, 0), (x_line, yA, gh))         # far post
+    tube((x_line, yA, gh), (x_line, yB, gh))        # crossbar
+    tube((x_line, yB, 0), (x_line, yB, gh))         # near post (drawn last = in front)
+    # caps/highlights: crossbar top glint, post feet
+    for yy in (yA, yB):
+        fx, fy = P(x_line, yy, 0)
+        for dx in (-1, 0, 1):
+            put(fx + dx, fy + 1, POST_DK)
     return rgba.astype(np.uint8), (x0, y0)
 
 
@@ -249,14 +256,19 @@ def main():
         gi = Image.fromarray(g, 'RGBA')
         gi.save(os.path.join(OUT, f'goal_{side}.png'))
         full.alpha_composite(gi, (x0, y0))
-        goals[side] = dict(file=f'goal_{side}.png', x=x0, y=y0, w=gi.width, h=gi.height,
+        gt, _ = goal_layer(side, team=True)
+        Image.fromarray(gt, 'RGBA').save(os.path.join(OUT, f'goal_{side}_team.png'))
+        goals[side] = dict(file=f'goal_{side}.png', team_file=f'goal_{side}_team.png', x=x0, y=y0, w=gi.width, h=gi.height,
                            post_y_px=[sy(Wd / 2 - 3.66), sy(Wd / 2 + 3.66)], line_x_px=sx(0 if side == 'left' else L))
     full.convert('RGB').save(os.path.join(OUT, 'pitch.png'))
     meta = dict(image='pitch.png', base='pitch_base.png', width=GW, height=GH,
                 margin=M, px_per_m_x=PX, px_per_m_y=PY, px_per_m_height=PZ,
                 pitch_m=[L, Wd], field_px=[int(L * PX), int(Wd * PY)],
                 to_px='screen_x = margin + x_m * px_per_m_x ; screen_y = margin + y_m * px_per_m_y - height_m * px_per_m_height',
-                goals=goals, goal_m=dict(width=7.32, height=2.44, depth=2.0),
+                goals=goals, goal_m=dict(width=7.32, height=2.44, depth=2.0), goal_lean=LEAN,
+                net_slot={k: list(v) for k, v in NET_SLOT.items()},
+                net_note='goal_<side>_team.png: same position/size; net pixels use net_slot colours (hi/mid/shade/deep, keep their alpha) -> '
+                         'recolour with the tone ramp of a team colour. Frame pixels are final colours.',
                 note='pitch.png has the goals baked in. For correct layering draw pitch_base.png, then sort goal_left/right '
                      'overlays with the players (a goal overlay sits at its line_x; players behind the goal line are drawn first).')
     with open(os.path.join(OUT, 'pitch.json'), 'w') as f:
