@@ -445,6 +445,7 @@ function enterMatchMode(lm) {
     lm.safe = { l: Math.round(ins.l * k), r: Math.round(ins.r * k), t: Math.round(ins.t * k), b: Math.round(ins.b * k) };
   };
   fitHandler = () => { for (const t of [60, 350, 900]) setTimeout(refit, t); };
+  lm.onRefit = () => { const ins = safeInsets(), k = lm.VW / (lm.cv.getBoundingClientRect().width || window.innerWidth); lm.safe = { l: Math.round(ins.l * k), r: Math.round(ins.r * k), t: Math.round(ins.t * k), b: Math.round(ins.b * k) }; };
   window.addEventListener('resize', fitHandler); window.addEventListener('orientationchange', fitHandler);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fitHandler);
   refit();

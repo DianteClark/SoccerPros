@@ -401,13 +401,23 @@ export class LiveMatch {
   }
 
   // size the canvas to the screen: whole device pixels per game pixel (crisp), ~380-440 game px tall
-  fit(cssW = window.innerWidth, cssH = window.innerHeight) {
+  fit(cssW, cssH) {
+    // in match mode the canvas is CSS-sized to the whole screen (100vw x 100dvh); measure what it really got
+    if (cssW == null) {
+      const full = document.body.classList.contains('match-mode');
+      const r = full ? this.cv.getBoundingClientRect() : null;
+      const vv = window.visualViewport;
+      cssW = (r && r.width) || Math.max(window.innerWidth, vv ? vv.width : 0);
+      cssH = (r && r.height) || Math.max(window.innerHeight, vv ? vv.height : 0);
+    }
+    this.fitCss = [cssW, cssH];
     const dpr = window.devicePixelRatio || 1;
     const z = Math.max(1, Math.round(cssH * dpr / 410));
     const VW = Math.max(480, Math.floor(cssW * dpr / z)), VH = Math.max(300, Math.floor(cssH * dpr / z));
     this.VW = Math.min(VW, 1400); this.VH = Math.min(VH, 700);
     const c = this.cv; c.width = this.VW; c.height = this.VH;
-    c.style.width = (this.VW * z / dpr) + 'px'; c.style.height = (this.VH * z / dpr) + 'px';
+    if (!document.body.classList.contains('match-mode')) { c.style.width = (this.VW * z / dpr) + 'px'; c.style.height = (this.VH * z / dpr) + 'px'; }
+    else { c.style.width = ''; c.style.height = ''; }   // CSS stretches the last <1 game-pixel to the screen edge
     this.g = c.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.drops = null; this.flakes = null;
     if (!this.running) this.draw && this.pitch && this.A && this.draw();
@@ -526,6 +536,11 @@ export class LiveMatch {
     if (this.statCard) { this.statCard.t += dt; if (this.statCard.t > this.statCard.dur) this.statCard = null; }
     if (this.card) { this.card.t += dt; if (this.card.t > this.card.dur) this.card = null; }
     this.excite = Math.max(0, this.excite - dt);
+    if (document.body.classList.contains('match-mode') && (this.t - (this.fitChk || 0)) > 0.4) {
+      this.fitChk = this.t;
+      const r = this.cv.getBoundingClientRect(), f = this.fitCss || [0, 0];
+      if (Math.abs(r.width - f[0]) > 2 || Math.abs(r.height - f[1]) > 2) { this.fit(); this.onRefit && this.onRefit(); }
+    }
     if (this.paused) { this.last = performance.now(); return; }
     if (this.cut) { this.updateCut(dt); return; }
     if (this.replay) {
@@ -1073,7 +1088,7 @@ export class LiveMatch {
   drawAtmosphere(g, ox, oy) {
     const W = this.E.weather, VWp = this.VW, VHp = this.VH;
     if (W.night) {
-      g.fillStyle = 'rgba(4,8,30,0.55)'; g.fillRect(0, 0, VWp, VHp);
+      g.fillStyle = 'rgba(10,16,48,0.2)'; g.fillRect(0, 0, VWp, VHp);
       if (this.stadium && this.stadium.night && oy < M) { g.save(); g.beginPath(); g.rect(0, 0, VWp, M - oy - 2); g.clip(); this.drawStands(g, ox, oy); g.restore(); }
       // floodlight pools: rendered once into a pitch-sized light map, then blitted additively (cheap on phones)
       if (!this.lightMap) {
@@ -1082,7 +1097,7 @@ export class LiveMatch {
         for (const [mx, my] of [[-6, -8], [LEN + 6, -8], [-6, WID + 8], [LEN + 6, WID + 8], [LEN / 2, -10]]) {
           const X = sx(mx), Y = sy(my), R = 760;
           const gr = lg.createRadialGradient(X, Y, 10, X, Y, R);
-          gr.addColorStop(0, 'rgba(255,240,200,0.34)'); gr.addColorStop(0.45, 'rgba(255,240,200,0.12)'); gr.addColorStop(1, 'rgba(255,245,215,0)');
+          gr.addColorStop(0, 'rgba(255,240,200,0.16)'); gr.addColorStop(0.45, 'rgba(255,240,200,0.05)'); gr.addColorStop(1, 'rgba(255,245,215,0)');
           lg.fillStyle = gr; lg.fillRect(0, 0, c.width, c.height);
         }
       }
@@ -1095,7 +1110,7 @@ export class LiveMatch {
       }
       // camera flashes in the stands
       if (oy < 70) for (let i = 0; i < 4; i++) if (Math.random() < 0.08 + this.excite * 0.1) { g.fillStyle = '#fff'; g.fillRect(Math.random() * VWp | 0, (Math.random() * (60 - oy)) | 0, 2, 2); }
-    } else if (W.overcast) { g.fillStyle = 'rgba(40,52,66,0.14)'; g.fillRect(0, 0, VWp, VHp); }
+    } else if (W.overcast) { g.fillStyle = 'rgba(40,52,66,0.07)'; g.fillRect(0, 0, VWp, VHp); }
     if (W.snow) {
       const D = this.flakes || (this.flakes = Array.from({ length: 160 }, () => ({ x: Math.random() * VWp, y: Math.random() * VHp, v: 30 + Math.random() * 40, ph: Math.random() * 6, s: Math.random() < 0.3 ? 2 : 1 })));
       const dt = Math.min(0.05, this.t - (this.snowT ?? this.t)); this.snowT = this.t;
