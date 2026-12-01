@@ -4,6 +4,7 @@ import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STAT
 import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable, hairCount } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
+import { abilitiesOf, nextAbility, TIERS, TYPES } from './abilities.js';
 import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover, aiTransfers, newBoard, boardReact, boardSeasonEnd, jobOffers } from './career.js';
 
 const $ = s => document.querySelector(s);
@@ -22,6 +23,8 @@ let view = null;         // running match view
 const rgb = c => `rgb(${c.join(',')})`;
 const team = id => W.teams.find(t => t.id === id);
 const me = () => team(W.myTeam);
+const abChip = (a, full = false) => el('span', { class: `abchip t-${a.tier}`, title: `${a.tier} · ${TYPES[a.type].name} · ${a.desc}` },
+  el('b', {}, a.tier), ` ${TYPES[a.type].icon} `, full ? a.name : a.name.split(' ')[0]);
 const gradeEl = v => el('span', { class: 'grade g-' + grade(v) }, grade(v));
 const save = () => localStorage.setItem(SAVE, JSON.stringify(W));
 
@@ -203,13 +206,14 @@ function screenSacked(s) {
 
 function screenSquad(s) {
   const t = me();
-  const tb = el('table', {}, el('tr', {}, ...['#', 'Name', 'Pos', 'Age', 'OVR', 'Rating', 'Fit', 'G', 'A', 'Avg', ''].map(h => el('th', {}, h))));
+  const tb = el('table', {}, el('tr', {}, ...['#', 'Name', 'Pos', 'Age', 'OVR', 'Rating', 'Abilities', 'Fit', 'G', 'A', 'Avg', ''].map(h => el('th', {}, h))));
   const order = { GK: 0, DF: 1, MF: 2, FW: 3 };
   for (const p of t.players.slice().sort((a, b) => order[ROLE_GROUP[a.role]] - order[ROLE_GROUP[b.role]] || overall(b) - overall(a))) {
     const starting = t.lineup.includes(p.id);
     tb.append(el('tr', { class: 'click', onclick: () => show('player', p.id) },
       el('td', {}, p.num), el('td', {}, p.name, p.look.armband ? ' (C)' : ''), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)),
       el('td', {}, p.age), el('td', {}, gradeEl(overall(p)), ' ', overall(p)), el('td', {}, rating(p)),
+      el('td', {}, ...abilitiesOf(p).map(a => abChip(a))),
       el('td', {}, p.injured > 0 ? el('span', { class: 'inj' }, `✚ ${p.injured}w`) : el('div', { class: 'bar', style: 'width:60px' }, el('i', { style: `width:${p.fitness}%` }))),
       el('td', {}, p.goals), el('td', {}, p.assists),
       el('td', {}, p.ratings && p.ratings.length ? (r => el('span', { class: 'formchip r' + Math.floor(r) }, r.toFixed(1)))(p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length) : el('span', { class: 'dim' }, '–')),
@@ -237,6 +241,13 @@ async function screenPlayer(s, id) {
     el('div', { class: 'row', style: 'align-items:flex-start' }, hexagon(p, 260),
       el('div', {}, el('div', { class: 'dim' }, 'GRADES'), ...[['S', '90–100'], ['A', '80–89'], ['B', '70–79'], ['C', '60–69'], ['D', '50–59'], ['E', '40–49'], ['F', '30–39'], ['G', '0–29']]
         .map(([g, r]) => el('div', {}, el('span', { class: 'grade g-' + g }, g), ' ', r)))));
+  const abs = abilitiesOf(p), nxt = nextAbility(p);
+  right.append(el('div', { class: 'abilities' }, el('div', { class: 'dim', style: 'margin-top:8px' }, `ABILITIES (${abs.length}/3)`),
+    ...(abs.length ? abs.map(a => el('div', { class: 'abcard t-' + a.tier }, el('div', { class: 'row', style: 'gap:6px' }, el('span', { class: 'tierbig' }, a.tier), el('b', {}, a.name),
+      el('span', { class: 'abtype', style: `color:rgb(${TYPES[a.type].col})` }, `${TYPES[a.type].icon} ${TYPES[a.type].name}`), el('span', { class: 'dim' }, `· ${a.cat}`)),
+      el('div', { class: 'dim', style: 'font-size:12px' }, a.desc))) : [el('div', { class: 'dim' }, 'No abilities yet. Any stat at B (70+) unlocks one.')]),
+    nxt ? el('div', { class: 'dim', style: 'font-size:12px;margin-top:4px' }, `Next: `, el('b', {}, `${nxt.a.tier} ${nxt.a.name}`), ` — ${nxt.gap.toFixed ? Math.ceil(nxt.gap) : nxt.gap} more ${nxt.a.stat}`) : '',
+    el('div', { class: 'dim', style: 'font-size:11px;margin-top:4px' }, 'Counter wheel: ⚡Speed > 🧠Read > 🎩Technique > 💪Power > ⚡Speed')));
   const moves = unlockedMoves(p);
   right.append(el('div', { class: 'moves' }, el('div', { class: 'dim', style: 'margin-top:8px' }, `SPECIAL MOVES (${moves.length})`), ...moves.map(m => el('span', { class: 'badge' }, prettyMove(m)))));
   // animated gallery of the player's best moves
@@ -477,7 +488,7 @@ async function screenMatch(s, { watch }) {
   const mgrid = el('div', { class: 'grid2 matchgrid', style: 'display:none' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
   const ticker = el('div', { class: 'ticker' });
   s.append(cv, bar, mgrid, ticker);
-  const SHOW = new Set(['tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
+  const SHOW = new Set(['clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
@@ -509,7 +520,9 @@ async function screenMatch(s, { watch }) {
       tb.append(el('tr', { class: subOut === pl.p.id ? 'sel' : '' },
         el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[pl.role] }, pl.role)),
         el('td', {}, pl.p.name, pl.yellow ? el('span', { class: 'ycard' }) : '', pl.injured ? el('span', { class: 'inj' }, ' ✚ hurt') : ''),
-        el('td', {}, el('div', { class: 'stam' }, el('div', { style: `width:${st}%;background:${st > 70 ? '#3ecf6e' : st > 50 ? '#f2c230' : '#e5484d'}` }))),
+        el('td', {}, el('div', { class: 'stam' }, el('div', { style: `width:${st}%;background:${st > 70 ? '#3ecf6e' : st > 50 ? '#f2c230' : '#e5484d'}` })),
+          pl.ab && pl.ab.length ? el('div', { class: 'stam spirit' }, el('div', { style: `width:${Math.round(pl.spirit)}%` })) : ''),
+        el('td', {}, ...(pl.ab || []).map(a => el('span', { class: 'abdot t-' + a.tier + (pl.spirit >= TIERS[a.tier].cost ? ' ready' : ''), title: a.name }, a.tier))),
         el('td', {}, isQ ? el('span', { class: 'dim' }, 'off next') : (E.subsUsed[mySide] + queued.length < 5 ? el('button', { class: 'small', onclick: () => { subOut = subOut === pl.p.id ? null : pl.p.id; drawMgr(); } }, subOut === pl.p.id ? 'cancel' : 'sub') : ''))));
     }
     mgr.append(tb);

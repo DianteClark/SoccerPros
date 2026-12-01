@@ -170,3 +170,16 @@ a { color: var(--text); text-decoration: none; } a:hover { color: var(--accent);
 @media (orientation: landscape) and (max-height: 520px) {
   .formation { max-width: none; aspect-ratio: 1.55; background: repeating-linear-gradient(90deg, #2f8a3a 0 10%, #2a7d34 10% 20%); }
 }
+
+/* abilities */
+.abchip { display: inline-block; font-size: 11px; padding: 0 5px; margin: 1px 2px; border-radius: 3px; border: 1px solid var(--line); background: #0b0f14; white-space: nowrap; }
+.abchip b { color: #0b0f14; padding: 0 3px; border-radius: 2px; margin-right: 1px; }
+.t-B b, .t-B .tierbig { background: #39d06e; } .t-A b, .t-A .tierbig { background: #f2c230; } .t-S b, .t-S .tierbig { background: #ff4fd8; }
+.abcard { border: 1px solid var(--line); border-left: 4px solid #39d06e; border-radius: 4px; padding: 5px 8px; margin: 4px 0; background: #0b0f14; }
+.abcard.t-A { border-left-color: #f2c230; } .abcard.t-S { border-left-color: #ff4fd8; box-shadow: 0 0 10px #ff4fd855; }
+.tierbig { display: inline-block; min-width: 20px; text-align: center; font-weight: 900; color: #0b0f14; border-radius: 3px; }
+.abtype { font-size: 12px; }
+.stam.spirit { margin-top: 2px; height: 4px; } .stam.spirit > div { background: linear-gradient(90deg, #6a4cff, #ff4fd8); }
+.abdot { display: inline-block; width: 16px; text-align: center; font-size: 10px; font-weight: bold; border-radius: 3px; margin-right: 2px; color: #0b0f14; opacity: 0.35; }
+.abdot.t-B { background: #39d06e; } .abdot.t-A { background: #f2c230; } .abdot.t-S { background: #ff4fd8; }
+.abdot.ready { opacity: 1; box-shadow: 0 0 6px currentColor; }

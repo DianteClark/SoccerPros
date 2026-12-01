@@ -1,6 +1,7 @@
 // Live match engine: real ball physics + team AI. Pure simulation (no DOM) so it can run headless.
 // Units: metres, seconds. Pitch 105 x 68. Home (side 0) attacks +x, away attacks -x.
 import { RNG, FORMATIONS, formationRoles, unlockedMoves, prettyMove, ROLE_GROUP, overall } from './data.js';
+import { abilitiesOf, TIERS, TYPES, clashPower, typeEdge } from './abilities.js';
 
 export const LEN = 105, WID = 68, GOAL_W = 7.32, GOAL_H = 2.44;
 const G = 9.81, ROLL = 2.6, DRAG = 0.06, BOUNCE = 0.5;
@@ -62,6 +63,7 @@ export class Engine {
       vmax: gk ? 6.6 + (st.reaction || 60) / 60 : 6.4 + (st.speed / 100) * 3.2,
       acc: gk ? 9 : 7 + (st.speed / 100) * 5,
       cd: 0, stun: 0, think: this.r() * 0.3, act: null, actN: 0, stamina: (p.fitness ?? 100) / 100, yellow: 0,
+      ab: abilitiesOf(p), spirit: 25 + this.r() * 25, abT: -999,
     };
   }
 
@@ -261,6 +263,7 @@ export class Engine {
     this.score[side]++;
     const own = scorer && scorer.side !== side;
     const assist = b.shot && b.shot.assist && b.shot.assist.side === side ? b.shot.assist : null;
+    for (const p of this.players) if (p.side === side) this.gainSpirit(p, 8);
     this.scorers.push({ side, id: scorer && !own ? scorer.p.id : null, assist: assist ? assist.p.id : null, t: this.clock });
     const flair = own ? ' (own goal)' : scorer ? this.say('', ' — what a finish!', ' — clinical!', ' — the crowd erupts!', ' — unstoppable!') : '';
     this.log('goal', side, scorer, `GOAL! ${scorer ? scorer.p.name : 'Own goal'}${flair} — ${this.score[0]}-${this.score[1]}`,
@@ -339,11 +342,11 @@ export class Engine {
   }
 
   // ---------------------------------------------------------------- kicking
-  kickTo(pl, tx, ty, kind, target = null) {
-    const b = this.ball, st = pl.s;
+  kickTo(pl, tx, ty, kind, target = null, abx = null) {
+    const b = this.ball, st = pl.s, fx = abx ? abx.ab.fx : {};
     const pass = (st.pass || st.coaching || 60) / 100;
     const dx = tx - b.x, dy = ty - b.y, d = Math.max(0.5, hyp(dx, dy));
-    const err = (1 - pass) * (kind === 'long' || kind === 'cross' ? 0.13 : 0.07) * this.r.norm(0, 1);
+    const err = (1 - pass) * (kind === 'long' || kind === 'cross' ? 0.13 : 0.07) * this.r.norm(0, 1) * (fx.acc || 1);
     let spin = 0;
     if ((kind === 'cross' || kind === 'long') && d > 14) spin = (this.r() < 0.5 ? -1 : 1) * (1.2 + pass * 2.2);
     let ang = Math.atan2(dy, dx) + err;
@@ -355,9 +358,12 @@ export class Engine {
       const T = 0.7 + d / 26;
       speed = d / T * 0.92; vz = G * T / 2;
     }
+    if (fx.pace) speed *= fx.pace;
+    if (fx.curve && !spin && d > 10) spin = (this.r() < 0.5 ? -1 : 1) * 1.8 * fx.curve;
     if (spin) { const T = d / speed; ang -= Math.atan2(0.5 * spin * T * T * 0.8, d); }
     b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.05; b.spin = spin;
     b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock, offside: this.offsideSet(pl, kind) };
+    if (abx) { b.pass.untouchable = !!fx.untouchable || abx.result === 'break'; b.pass.lockBy = abx.result === 'lock' ? abx.by : null; }
     pl.cd = 0.5;
     if (kind !== 'throw') this.anim(pl, kind === 'ground' && d < 28 ? 'pass' : 'kick');
     this.stats.passes[pl.side]++;
@@ -368,7 +374,23 @@ export class Engine {
     const s0 = pl.s.shoot / 100;
     const moves = this.unlocked(pl, 'shots').filter(m => !['header_power', 'diving_header', 'fake_shot', 'fake_volley'].includes(m));
     const move = setPiece ? null : moves.length && this.r() < 0.35 + s0 * 0.4 ? moves[moves.length - 1 - Math.floor(this.r() * Math.min(3, moves.length))] : null;
-    const cutMove = setPiece ? (this.hlCooldown <= 60 ? 'set_piece_kick' : null) : (move && this.hlCooldown <= 0 ? move : null);
+    // abilities: the shooter's, against the keeper's or a blocking defender's
+    const sAb = setPiece === 'penalty' ? null : this.ready(pl, 'shot');
+    if (sAb && this.r() < (sAb.tier === 'B' ? 0.4 : 0.7)) {
+      const gk = this.keeper(1 - pl.side);
+      const blocker = this.opps(pl).filter(o => !o.gk && hyp(o.x - pl.x, o.y - pl.y) < 3 && (o.x - pl.x) * this.dirOf(pl.side) > 0)[0];
+      const kAb = gk && this.ready(gk, 'keeper'), bAb = blocker && this.ready(blocker, 'defend');
+      const def = kAb && this.r() < 0.65 ? gk : bAb && this.r() < 0.5 ? blocker : null, dAb = def === gk ? kAb : def ? bAb : null;
+      if (def) {
+        const result = this.clash(pl, sAb, def, dAb);
+        this.fireClash(pl, sAb, def, dAb, result, () => this.launchShot(pl, setPiece, null, { ab: sAb, result, by: def }));
+        return;
+      }
+      this.spend(pl, sAb);
+      this.fire(pl, sAb, () => this.launchShot(pl, setPiece, null, { ab: sAb }));
+      return;
+    }
+    const cutMove = setPiece ? (this.hlCooldown <= 60 ? 'set_piece_kick' : null) : null;
     if (cutMove && this.deferCuts) {
       this.highlight = { kind: 'shot', player: pl, move: cutMove, pending: () => this.launchShot(pl, setPiece, move) };
       this.hlCooldown = 300; pl.cd = 9;
@@ -377,18 +399,27 @@ export class Engine {
     if (cutMove) this.queueHighlight('shot', pl, cutMove);
     this.launchShot(pl, setPiece, move);
   }
-  launchShot(pl, setPiece, move) {
+  launchShot(pl, setPiece, move, abx = null) {
     const b = this.ball, st = pl.s;
     if (b.owner && b.owner !== pl) return;                      // lost it during the wind-up
+    const fx = abx ? abx.ab.fx : {};
+    // locked down by a defender: the shot is smothered at source
+    if (abx && abx.result === 'lock' && abx.by && !abx.by.gk) {
+      const def = abx.by, ang = Math.atan2(pl.y - def.y, pl.x - def.x) + this.r.norm(0, 0.9);
+      b.owner = null; b.vx = Math.cos(ang) * 6; b.vy = Math.sin(ang) * 6; b.vz = 1.5; b.last = def; b.shot = null;
+      this.anim(def, 'slide_tackle'); this.anim(pl, 'kick'); this.stats.shots[pl.side]++;
+      this.log('block', def.side, def, `Blocked! ${def.p.name} throws himself in the way.`);
+      return;
+    }
     const gx = this.goalX(pl.side), d = hyp(gx - b.x, WID / 2 - b.y);
     const s = st.shoot / 100;
     const side = this.r() < 0.5 ? -1 : 1;
     const ty = WID / 2 + side * (GOAL_W / 2 - 0.45 - this.r() * 1.4);
     const tz = 0.25 + this.r() * (1.6 + s * 0.4);
-    const speed = 19 + s * 13 + this.r() * 3;
-    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * ((1 - s) * 0.21 + 0.04) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
+    const speed = (19 + s * 13 + this.r() * 3) * (fx.pace || 1);
+    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * ((1 - s) * 0.21 + 0.04) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
     // sidespin: curl from outside the target line back in (finesse), stronger for curl specialists
-    const curl = setPiece === 'penalty' ? 0 : (this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * this.dirOf(pl.side) * (1.5 + s * 3);
+    const curl = setPiece === 'penalty' ? 0 : (fx.curve ? 1 : this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * this.dirOf(pl.side) * (1.5 + s * 3) * (fx.curve || 1);
     let ang = Math.atan2(ty - b.y, gx - b.x) + err;
     const T = d / speed;
     if (curl) ang -= Math.atan2(0.5 * curl * T * T * 0.8, d);
@@ -397,11 +428,61 @@ export class Engine {
     b.last = pl; b.shot = { by: pl, assist: b.pass && b.pass.by !== pl && this.clock - b.pass.t < 9 ? b.pass.by : null, t: this.clock, saved: false };
     b.pass = null;
     if (setPiece === 'penalty') b.shot.pen = true;
+    if (abx) { b.shot.abKeeper = fx.keeper || 1; b.shot.result = abx.result || null; b.shot.clashBy = abx.by || null; }
     pl.cd = 0.6;
     this.anim(pl, 'kick');
     this.stats.shots[pl.side]++;
     this.log('shot', pl.side, pl, setPiece === 'penalty' ? `${pl.p.name} takes the penalty...` : setPiece ? `${pl.p.name} goes for goal from the free kick!` : `${pl.p.name} shoots${move ? ' — ' + prettyMove(move) + '!' : '!'}`, { move });
 
+  }
+
+  // ---------------------------------------------------------------- abilities
+  // a ready ability of this category (enough spirit, not used in the last ~40 match seconds)
+  ready(pl, cat) {
+    if (!pl || !pl.ab) return null;
+    const a = pl.ab.find(x => x.cat === cat);
+    if (!a || pl.spirit < TIERS[a.tier].cost || this.clock - pl.abT < 40) return null;
+    return a;
+  }
+  spend(pl, a) { pl.spirit -= TIERS[a.tier].cost; pl.abT = this.clock; }
+  gainSpirit(pl, v) { if (pl) pl.spirit = Math.min(100, pl.spirit + v); }
+  // attacker ability vs defender ability: returns 'break' or 'lock'
+  clash(atk, aAb, def, dAb) {
+    const home = side => (side === 0 ? 3 : 0);
+    let pa = clashPower(aAb, atk, atk.spirit, this.r) + home(atk.side);
+    let pd = clashPower(dAb, def, def.spirit, this.r) + home(def.side);
+    const edge = typeEdge(aAb, dAb);                       // the counter wheel is worth about a tier
+    pa += edge > 0 ? 20 : 0; pd += edge < 0 ? 20 : 0;
+    this.spend(atk, aAb); this.spend(def, dAb);
+    const result = pa >= pd ? 'break' : 'lock';
+    const win = result === 'break' ? atk : def, lose = result === 'break' ? def : atk;
+    this.gainSpirit(win, 10);
+    this.log('clash', atk.side, atk, result === 'break'
+      ? `CLASH! ${atk.p.name}'s ${aAb.name} breaks through ${def.p.name}'s ${dAb.name}!`
+      : `CLASH! ${def.p.name}'s ${dAb.name} locks down ${atk.p.name}'s ${aAb.name}!`,
+      { result, atk: atk.p.id, def: def.p.id, aAb: aAb.id, dAb: dAb.id, edge });
+    return result;
+  }
+  // announce an ability (cut-in for A/S when allowed, popup otherwise); action runs after the cut-in
+  fire(pl, a, action, other = null) {
+    this.log('ability', pl.side, pl, `${pl.p.name}: ${a.name}!`, { ability: a.id, tier: a.tier, abType: a.type });
+    const big = a.tier !== 'B' && a.move && this.hlCooldown <= 0;
+    if (big) {
+      const h = { kind: 'ability', player: pl, move: a.move, ability: a, other, pending: action };
+      this.hlCooldown = 240;
+      if (this.deferCuts) { this.highlight = h; pl.cd = 9; return; }
+      this.highlight = { ...h, pending: null };
+    }
+    action();
+  }
+  fireClash(atk, aAb, def, dAb, result, action) {
+    if (this.hlCooldown <= 60) {
+      const h = { kind: 'clash', player: atk, other: def, ability: aAb, dAbility: dAb, result, move: aAb.move, pending: action };
+      this.hlCooldown = 300;
+      if (this.deferCuts) { this.highlight = h; atk.cd = 9; def.cd = 9; return; }
+      this.highlight = { ...h, pending: null };
+    }
+    action();
   }
 
   // the viewer calls this when a cut-in finishes (or is skipped): run the action it announced
@@ -501,23 +582,35 @@ export class Engine {
     if (shootU > Math.max(passU, dribU) * 0.75 && shootU > 0.2) return this.shoot(pl);
     if (best && passU > dribU) {
       // lead the receiver a little
-      const pm = this.unlocked(pl, 'passes');
-      const passCut = pm.length > 6 && this.hlCooldown <= 0 && this.r() < 0.05 ? pm[pm.length - 1] : null;
-      if (passCut && this.deferCuts) {
-        const tgt = bestPt ? [bestPt[0], bestPt[1]] : [best.x + d * (bestKind === 'long' ? 3 : 1.5) * (best.fy > 0.5 ? 1 : 0.3), best.y];
-        const kind = bestPt ? 'ground' : bestKind, to = best;
-        this.highlight = { kind: 'pass', player: pl, move: passCut, pending: () => { if (this.ball.owner === pl) this.kickTo(pl, tgt[0], tgt[1], kind, to); } };
-        this.hlCooldown = 480; pl.cd = 9;
+      const tgt = bestPt ? [bestPt[0], bestPt[1]] : [best.x + d * (bestKind === 'long' ? 3 : 1.5) * (best.fy > 0.5 ? 1 : 0.3), best.y];
+      const kind = bestPt ? 'ground' : bestKind, to = best;
+      const doPass = abx => {
+        if (this.ball.owner !== pl) return;
+        this.kickTo(pl, tgt[0], tgt[1], kind, to, abx);
+        if (bestPt && this.r() < 0.4) this.log('through', pl.side, pl, this.say(`${pl.p.name} slides a through ball for ${best.p.name}!`, `Defence-splitting pass from ${pl.p.name}!`, `${best.p.name} is played in behind!`));
+      };
+      // passing ability: more likely on progressive balls
+      const prog = (tgt[0] - pl.x) * d;
+      const pAb = this.ready(pl, 'pass');
+      if (pAb && this.r() < (bestPt || prog > 15 || kind === 'long' ? 0.6 : 0.15)) {
+        const L = Math.max(1, hyp(tgt[0] - pl.x, tgt[1] - pl.y));
+        const lane = this.opps(pl).filter(o => {
+          if (o.gk) return false;
+          const t = ((o.x - pl.x) * (tgt[0] - pl.x) + (o.y - pl.y) * (tgt[1] - pl.y)) / (L * L);
+          if (t < 0.15 || t > 0.9) return false;
+          return hyp(o.x - (pl.x + (tgt[0] - pl.x) * t), o.y - (pl.y + (tgt[1] - pl.y) * t)) < 3.2;
+        });
+        const def = lane.find(o => this.ready(o, 'defend') && this.r() < 0.55);
+        if (def) {
+          const dAb = this.ready(def, 'defend'), result = this.clash(pl, pAb, def, dAb);
+          this.fireClash(pl, pAb, def, dAb, result, () => doPass({ ab: pAb, result, by: def }));
+          return;
+        }
+        this.spend(pl, pAb);
+        this.fire(pl, pAb, () => doPass({ ab: pAb }), best);
         return;
       }
-      if (bestPt) {
-        this.kickTo(pl, bestPt[0], bestPt[1], 'ground', best);
-        if (this.r() < 0.4) this.log('through', pl.side, pl, this.say(`${pl.p.name} slides a through ball for ${best.p.name}!`, `Defence-splitting pass from ${pl.p.name}!`, `${best.p.name} is played in behind!`));
-      } else {
-        const lead = bestKind === 'long' ? 3 : 1.5;
-        this.kickTo(pl, best.x + d * lead * (best.fy > 0.5 ? 1 : 0.3), best.y, bestKind, best);
-      }
-      if (passCut) this.queueHighlight('pass', pl, passCut);
+      doPass(null);
       return;
     }
     // dribble: aim toward goal, steer away from the nearest opponent
@@ -547,7 +640,10 @@ export class Engine {
     if (this.highlight) return;                         // the viewer is playing a cut-in
     this.clock += dt * TIME_SCALE;
     this.hlCooldown -= dt * TIME_SCALE;
-    if (Math.floor(this.clock / 60) !== this.lastMin) { this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); this.aiTactics(); }
+    if (Math.floor(this.clock / 60) !== this.lastMin) {
+      this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); this.aiTactics();
+      for (const p of this.players) p.spirit = Math.min(100, p.spirit + 1.3 + (this.ment[p.side] > 0 ? 0.3 : 0));
+    }
     if (this.half === 1 && this.clock >= 2700) { this.half = 2; this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`); this.swap = true; this.applySubs(); for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.08); this.setKickoff(1); }
     if (this.so) { this.stepShootout(dt); return; }
     if (this.clock >= 5400 && !this.done && this.knockout && this.score[0] === this.score[1] && !this.pendingGoal) {
@@ -675,7 +771,8 @@ export class Engine {
   move(pl, dt, urgency) {
     const slow = (pl.stun > 0 ? 0.35 : 1) * (0.84 + 0.16 * pl.stamina);
     const dx = pl.tx - pl.x, dy = pl.ty - pl.y, d = hyp(dx, dy);
-    const vmax = pl.vmax * urgency * slow * (this.ball.owner === pl ? 0.86 : 1);
+    if (pl.boost) { pl.boost.t -= dt; if (pl.boost.t <= 0) pl.boost = null; }
+    const vmax = pl.vmax * urgency * slow * (this.ball.owner === pl ? 0.86 : 1) * (pl.boost ? pl.boost.k : 1);
     const want = d > 0.05 ? Math.min(vmax, d * 2.2) : 0;           // arrive smoothly
     const wx = d > 0.05 ? dx / d * want : 0, wy = d > 0.05 ? dy / d * want : 0;
     const ax = wx - pl.vx, ay = wy - pl.vy, al = hyp(ax, ay), amax = pl.acc * dt;
@@ -749,12 +846,14 @@ export class Engine {
     const bs = hyp(b.vx, b.vy);
     let best = null, bd = 1e9;
     const plan = b.shot && b.shot.plan;
+    const pass = b.pass;
     for (const pl of this.players) {
       if (pl.cd > 0.15 && b.last === pl) continue;
       if (plan && pl === plan.gk) continue;               // the keeper's fate is decided by resolveSave
       if (pl.stun > 0) continue;
+      if (pass && pass.untouchable && pl.side !== pass.by.side) continue;
       const d = hyp(pl.x - b.x, pl.y - b.y);
-      const reach = pl.gk && Math.abs(b.x - this.ownGoalX(pl.side)) < 16.5 ? 1.6 : 1.0;
+      const reach = pass && pass.lockBy === pl ? 3.2 : pl.gk && Math.abs(b.x - this.ownGoalX(pl.side)) < 16.5 ? 1.6 : 1.0;
       if (d < reach && d < bd) { bd = d; best = pl; }
     }
     if (!best) return;
@@ -774,6 +873,7 @@ export class Engine {
       b.vx = Math.cos(a) * bs * 0.35; b.vy = Math.sin(a) * bs * 0.35; b.vz = 1 + this.r() * 3; b.last = best; b.shot = null; best.cd = 0.4;
       return;
     }
+    if (prev && prev.side === best.side && b.pass) { this.gainSpirit(prev, 2.5); this.gainSpirit(best, 1.5); }
     if (prev && prev.side !== best.side && b.pass && !best.gk) {
       const mv = this.unlocked(best, 'defense').filter(m => ['interception', 'shadow_intercept'].includes(m));
       if (mv.length && this.hlCooldown <= 0 && this.r() < 0.25) this.queueHighlight('defense', best, mv[mv.length - 1]);
@@ -792,31 +892,40 @@ export class Engine {
       if (d > 1.25) continue;
       pl.cd = 0.55;
       if (this.foulCheck(pl, o, d)) return;
-      const p = clamp(0.32 + (pl.s.defense - o.s.dribble) / 110 + (o.s.speed < pl.s.speed ? 0.05 : 0), 0.08, 0.8);
-      if (this.r() < p) {
-        b.owner = null; b.last = pl;
-        const ang = Math.atan2(o.y - pl.y, o.x - pl.x) + this.r.norm(0, 1.1);
-        const kn = 3.5 + this.r() * 4.5;
-        b.vx = Math.cos(ang) * kn + pl.vx * 0.3; b.vy = Math.sin(ang) * kn + pl.vy * 0.3;
-        o.stun = 0.6; o.cd = 0.6;
-        const slide = d > 0.9 || this.r() < 0.3;
-        if (slide) { this.anim(pl, 'slide_tackle'); pl.stun = 0.75; if (this.r() < 0.5) { this.anim(o, 'fall'); o.stun = 1.45; } }
-        const mv = this.unlocked(pl, 'defense').filter(m => ['standing_tackle', 'sliding_block', 'shoulder_charge', 'shoulder_shield_steal', 'spin_steal', 'flying_block'].includes(m));
-        if (mv.length && this.hlCooldown <= 0 && this.r() < 0.18) this.queueHighlight('defense', pl, mv[mv.length - 1 - Math.floor(this.r() * Math.min(2, mv.length))], o);
-        this.log('tackle', pl.side, pl, this.say(`${pl.p.name} wins the ball from ${o.p.name}.`, `Superb tackle by ${pl.p.name}!`, `${pl.p.name} dispossesses ${o.p.name}.`, `${o.p.name} is stopped by ${pl.p.name}.`));
-      } else {
-        pl.stun = 0.7;
-        if (this.r() < 0.35) this.anim(pl, 'slide_tackle');
-        if (this.r() < 0.5) {
-          const mv = this.unlocked(o, 'dribbles');
-          if (mv.length && this.hlCooldown <= 0 && this.r() < 0.3 + o.s.dribble / 300) {
-            const m = mv[mv.length - 1 - Math.floor(this.r() * Math.min(4, mv.length))];
-            this.queueHighlight('dribble', o, m, pl);
-            this.log('dribble', o.side, o, `${o.p.name} beats ${pl.p.name} — ${prettyMove(m)}!`, { move: m });
-          }
-        }
+      // abilities: the carrier's dribble ability against the tackler's defensive one
+      const oAb = this.r() < 0.75 ? this.ready(o, 'dribble') : null, dAb = this.r() < 0.6 ? this.ready(pl, 'defend') : null;
+      let p = clamp(0.32 + (pl.s.defense - o.s.dribble) / 110 + (o.s.speed < pl.s.speed ? 0.05 : 0), 0.08, 0.8);
+      if (oAb && dAb) {
+        const result = this.clash(o, oAb, pl, dAb);
+        this.fireClash(o, oAb, pl, dAb, result, () => this.duel(pl, o, d, result === 'lock', oAb, dAb));
+        break;
       }
+      if (oAb) { this.spend(o, oAb); const won = oAb.tier === 'B' ? this.r() < p - oAb.fx.evade : false; this.fire(o, oAb, () => this.duel(pl, o, d, won, oAb, null), pl); break; }
+      if (dAb) { this.spend(pl, dAb); const won = dAb.tier === 'B' ? this.r() < p + dAb.fx.tackle : true; this.fire(pl, dAb, () => this.duel(pl, o, d, won, null, dAb), o); break; }
+      this.duel(pl, o, d, this.r() < p, null, null);
       break;
+    }
+  }
+
+  duel(pl, o, d, won, oAb, dAb) {
+    const b = this.ball;
+    if (b.owner !== o) return;                                  // play moved on during a cut-in
+    if (won) {
+      b.owner = null; b.last = pl;
+      const ang = Math.atan2(o.y - pl.y, o.x - pl.x) + this.r.norm(0, 1.1);
+      const kn = 3.5 + this.r() * 4.5;
+      b.vx = Math.cos(ang) * kn + pl.vx * 0.3; b.vy = Math.sin(ang) * kn + pl.vy * 0.3;
+      o.stun = 0.6; o.cd = 0.6; pl.cd = 0.5;
+      const slide = d > 0.9 || this.r() < 0.3;
+      if (slide) { this.anim(pl, 'slide_tackle'); pl.stun = 0.75; if (this.r() < 0.5) { this.anim(o, 'fall'); o.stun = 1.45; } }
+      this.gainSpirit(pl, 8);
+      this.log('tackle', pl.side, pl, dAb ? `${pl.p.name} wins it with ${dAb.name}!` : this.say(`${pl.p.name} wins the ball from ${o.p.name}.`, `Superb tackle by ${pl.p.name}!`, `${pl.p.name} dispossesses ${o.p.name}.`, `${o.p.name} is stopped by ${pl.p.name}.`));
+    } else {
+      pl.stun = 0.7; pl.cd = 0.8;
+      if (this.r() < 0.35) this.anim(pl, 'slide_tackle');
+      this.gainSpirit(o, 6);
+      if (oAb) { o.dribble = null; o.cd = 0.15; if (oAb.fx.sprint) o.boost = { k: oAb.fx.sprint, t: 1.2 }; }
+      if (oAb || this.r() < 0.35) this.log('dribble', o.side, o, oAb ? `${o.p.name} skips past ${pl.p.name} — ${oAb.name}!` : `${o.p.name} beats ${pl.p.name}.`);
     }
   }
 
@@ -963,8 +1072,15 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.8 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
-    p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1);
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.88 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
+    let kAbx = null;
+    if (s.result === 'break') p *= 0.45;
+    else if (s.result === 'lock' && s.clashBy === gk) p = 1;
+    else if (!s.result) {
+      const kAb = this.ready(gk, 'keeper');
+      if (kAb && this.r() < 0.55) { this.spend(gk, kAb); p = clamp(p * kAb.fx.save, 0, 0.95); kAbx = kAb; }
+    }
     const save = this.r() < p;
     const hold = save && this.r() < (st.catch || 60) / 130 && zAt < 2;
     // the keeper moves across his line toward where the ball will cross it (dives if it is far)
@@ -978,7 +1094,8 @@ export class Engine {
     else if (dist < 1.2) km = kms.find(m => m === 'keeper_star_block') || null;
     else km = kms.find(m => m === 'keeper_low_dive') || kms.find(m => m === 'keeper_fingertip');
     if (st.save >= 92 && this.r() < 0.4) km = 'keeper_aura_wall';
-    s.plan.km = km;
+    s.plan.km = kAbx && kAbx.move ? kAbx.move : km;
+    if (kAbx) { s.plan.kAb = kAbx; this.log('ability', gk.side, gk, `${gk.p.name}: ${kAbx.name}!`, { ability: kAbx.id, tier: kAbx.tier, abType: kAbx.type }); }
   }
 
   resolveSave() {
@@ -1000,7 +1117,9 @@ export class Engine {
       this.log('save', gk.side, gk, this.say(`Parried away by ${gk.p.name}!`, `${gk.p.name} beats it away!`, `Fingertips! ${gk.p.name} denies them!`), { move: P.km });
       s.plan = null; b.shot = null;
     }
-    if (P.km && this.hlCooldown <= 0) this.queueHighlight('save', gk, P.km, s.by);
+    this.gainSpirit(gk, 10);
+    if (P.kAb && P.kAb.tier !== 'B' && P.km && this.hlCooldown <= 0) { this.highlight = { kind: 'ability', player: gk, move: P.km, ability: P.kAb, other: s.by }; this.hlCooldown = 240; }
+    else if (P.km && !P.kAb && this.hlCooldown <= 0 && gk.s.save >= 80) this.queueHighlight('save', gk, P.km, s.by);
   }
 
   // 6.0 baseline, built from involvement: goals, assists, shots, saves, tackles, interceptions, fouls, cards

@@ -6,11 +6,15 @@ import { atlas, composeFrame, dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE } from './engine.js';
 import { MatchAudio } from './audio.js';
+import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES } from './abilities.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
 const VW = 960, VH = 540;
 const CELEB = ['knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip', 'point_to_sky', 'shush', 'muscle_flex', 'knee_punch'];
 const sx = x => M + x * PX, sy = y => M + y * PY;
+// cut-in art for abilities without their own move (B tier) in clashes
+const FALLBACK_MOVE = { pass: 'driven_pass', shot: 'power_shot', dribble: 'body_feint', defend: 'standing_tackle', keeper: 'keeper_low_dive' };
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const STEP = 1 / 60;
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 
@@ -355,6 +359,8 @@ export class LiveMatch {
     const want = new Set();
     for (const pl of this.E.players) for (const cat of ['shots', 'dribbles', 'defense', 'passes', 'keeper']) for (const m of this.E.unlocked(pl, cat)) want.add(m);
     want.add('set_piece_kick');
+    for (const pl of this.E.players) for (const a of pl.ab || []) if (a.move) want.add(a.move);
+    for (const m of Object.values(FALLBACK_MOVE)) want.add(m);
     await Promise.all([...want].map(async m => { const cat = MOVE_CAT[m]; if (cat) this.moves[m] = await atlas(cat, m); }));
     // dress run + idle for everyone up front (so nobody pops in)
     const all = [...this.E.players.map(pl => this.lookOf(pl).cast), ...this.refs.map(o => o.look.cast)];
@@ -456,6 +462,10 @@ export class LiveMatch {
       const e = ev[this.evSeen++];
       this.onEvent(e);
       const ref = this.refs[0], au = this.audio;
+      if (e.type === 'ability') {
+        const pl = this.E.players.find(p => p.p.id === e.player), ab = ABILITY_BY_ID[e.ability];
+        if (pl && ab) { (this.popups = this.popups || []).push({ pl, ab, t: 0 }); if (this.speed <= 2) au.cheer(ab.tier === 'B' ? 0.08 : 0.16); }
+      }
       if (['foul', 'penalty', 'freekick', 'kickoff'].includes(e.type) && this.speed <= 2) au.whistle();
       else if (e.type === 'halftime') au.whistle('double');
       else if (e.type === 'fulltime') au.whistle('long');
@@ -721,6 +731,7 @@ export class LiveMatch {
   beginHighlight(h) {
     const E = this.E;
     if (h.kind === 'celebrate') { E.clearHighlight(); return; }
+    if (h.kind === 'clash') return this.beginClash(h);
     const a = this.moves[h.move];
     if (!a || this.speed > 2) { E.clearHighlight(); return; }
     const pl = h.player;
@@ -736,13 +747,45 @@ export class LiveMatch {
     }
     const jobs = [];
     for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, dir, f, cast));
-    this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: prettyMove(h.move), side: E.dirOf(pl.side) > 0 ? 0 : 1, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
+    this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: h.ability ? h.ability.name : prettyMove(h.move), ab: h.ability || null, side: E.dirOf(pl.side) > 0 ? 0 : 1, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
     const cut = this.cut;
     Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; cut.tIn = Math.min(cut.tIn || 0, 0.21); } });
   }
 
+  beginClash(h) {
+    const E = this.E;
+    if (this.speed > 2) { E.clearHighlight(); return; }
+    const side = (pl, ab, dir) => {
+      const a = this.moves[ab.move] || this.moves[FALLBACK_MOVE[ab.cat]];
+      const t = this.kitTeam[pl.side];
+      return { pl, ab, a, dir, f: 0, ft: 0, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } };
+    };
+    const A = side(h.player, h.ability, 'E'), D = side(h.other, h.dAbility, 'W');
+    if (!A.a || !D.a) { E.clearHighlight(); return; }
+    const jobs = [];
+    for (const S of [A, D]) for (let f = 0; f < S.a.frames; f++) jobs.push(this.load(S.a, S.dir, f, S.cast));
+    this.cut = { clash: true, A, D, result: h.result, t: 0, stage: 'load', tIn: 0 };
+    const cut = this.cut;
+    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; } });
+    this.audio.whistle('short');
+  }
+  updateClash(dt) {
+    const c = this.cut;
+    c.t += dt;
+    if (c.stage === 'load') { c.tIn = Math.min(0.25, c.tIn + dt); if (c.t > 1.8) this.endCut(); return; }
+    if (c.stage === 'in') { c.tIn += dt; if (c.tIn > 0.25) { c.stage = 'play'; c.tPlay = 0; } return; }
+    if (c.stage === 'play') {
+      c.tPlay += dt;
+      for (const S of [c.A, c.D]) { S.ft += dt * 1000; while (S.f < S.a.frames - 1 && S.ft >= S.a.durations[S.f]) { S.ft -= S.a.durations[S.f]; S.f++; } }
+      if (c.tPlay > 1.5) { c.stage = 'result'; c.tRes = 0; if (c.result === 'break') this.audio.roar(); else this.audio.ooh(); }
+      return;
+    }
+    if (c.stage === 'result') { c.tRes += dt; if (c.tRes > 1.3) { c.stage = 'out'; c.tOut = 0; } return; }
+    if (c.stage === 'out') { c.tOut += dt; if (c.tOut > 0.35) this.endCut(); }
+  }
   updateCut(dt) {
     const c = this.cut;
+    if (c.clash) return this.updateClash(dt);
     c.t += dt;
     if (c.stage === 'load') { c.tIn = Math.min(0.22, (c.tIn || 0) + dt); if (c.t > 1.6) this.endCut(); return; }
     if (c.stage === 'in') { c.tIn = (c.tIn || 0) + dt; if (c.tIn > 0.22) c.stage = 'play'; return; }
@@ -798,6 +841,43 @@ export class LiveMatch {
     }
     this.drawScene();
   }
+  // ability popups (rising name + tier badge) and auras (ring at the feet, sparks for S tier)
+  drawAbilityFX(g, ox, oy) {
+    const dt = Math.min(0.05, this.t - (this.fxT ?? this.t)); this.fxT = this.t;
+    if (this.popups) {
+      this.popups = this.popups.filter(p => (p.t += dt) < 1.6);
+      for (const p of this.popups) {
+        const ab = p.ab, col = TYPES[ab.type].col, X = Math.round(sx(p.pl.x) - ox), Y = Math.round(sy(p.pl.y) - oy);
+        const k = Math.min(1, p.t / 0.2), fade = Math.max(0, 1 - Math.max(0, p.t - 1.2) / 0.4);
+        // aura ring
+        g.save(); g.globalAlpha = 0.85 * fade;
+        g.strokeStyle = rgb(col); g.lineWidth = ab.tier === 'S' ? 3 : 2;
+        g.beginPath(); g.ellipse(X, Y, 10 + 8 * k + (ab.tier === 'S' ? Math.sin(this.t * 20) * 2 : 0), 4 + 3 * k, 0, 0, Math.PI * 2); g.stroke();
+        if (ab.tier !== 'B') { g.globalAlpha = 0.35 * fade; g.fillStyle = rgb(col); g.fillRect(X - 9, Y - 52, 18, 50); }
+        if (ab.tier === 'S') for (let i = 0; i < 6; i++) { const a = this.t * 6 + i; g.fillStyle = '#fff'; g.fillRect(Math.round(X + Math.cos(a) * 14), Math.round(Y - 26 + Math.sin(a * 1.7) * 22), 2, 2); }
+        // label
+        g.globalAlpha = fade;
+        g.font = 'bold 10px ui-monospace, monospace'; g.textBaseline = 'middle';
+        const label = ab.name.toUpperCase(), w = g.measureText(label).width + 24, lx = Math.round(X - w / 2), ly = Math.round(Y - 66 - p.t * 10);
+        g.fillStyle = '#0b0f14e0'; g.fillRect(lx, ly, w, 14);
+        g.fillStyle = rgb(col); g.fillRect(lx, ly + 13, w, 1);
+        g.fillStyle = rgb(TIERS[ab.tier].col); g.fillRect(lx + 2, ly + 2, 10, 10);
+        g.fillStyle = '#0b0f14'; g.fillText(ab.tier, lx + 4, ly + 7);
+        g.fillStyle = '#fff'; g.fillText(label, lx + 16, ly + 7);
+        g.restore();
+      }
+    }
+    // S-tier players glow faintly while their signature is charged
+    if (!this.replay) for (const pl of this.E.players) {
+      const s = pl.ab && pl.ab.find(a => a.tier === 'S');
+      if (!s || pl.spirit < TIERS.S.cost) continue;
+      const X = Math.round(sx(pl.x) - ox), Y = Math.round(sy(pl.y) - oy), col = TYPES[s.type].col;
+      g.save(); g.globalAlpha = 0.5 + Math.sin(this.t * 5 + pl.p.id) * 0.2; g.fillStyle = rgb(col);
+      for (let i = 0; i < 3; i++) { const a = this.t * 3 + i * 2.1 + pl.p.id; g.fillRect(Math.round(X + Math.cos(a) * 9), Math.round(Y - 20 - ((this.t * 18 + i * 13) % 30)), 2, 2); }
+      g.restore();
+    }
+  }
+
   drawStands(g, ox, oy, cf = 0) {
     if (this.stadium) {
       const f = Math.floor(this.t * (this.excite > 0 ? 8 : 5)) % 4;
@@ -1007,6 +1087,7 @@ export class LiveMatch {
         }
       } else if (it.goal !== undefined) drawGoalFront(g, it.goal, ox, oy);
     }
+    this.drawAbilityFX(g, ox, oy);
     this.drawAtmosphere(g, ox, oy);
     if (!this.replay) this.drawHUD(g);
     if (this.cut) this.drawCut(g);
@@ -1133,8 +1214,81 @@ export class LiveMatch {
     g.restore(); g.textAlign = 'left';
   }
 
+  tierBadge(g, ab, x, y, sz = 16) {
+    const T = TIERS[ab.tier], ty = TYPES[ab.type];
+    g.fillStyle = '#0b0f14'; g.fillRect(x - 1, y - 1, sz + 2, sz + 2);
+    g.fillStyle = rgb(T.col); g.fillRect(x, y, sz, sz);
+    g.fillStyle = '#0b0f14'; g.font = `bold ${Math.round(sz * 0.8)}px ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(ab.tier, x + sz / 2, y + sz / 2 + 1);
+    g.fillStyle = rgb(ty.col); g.fillRect(x + sz + 3, y, 4, sz);
+    g.textAlign = 'left';
+  }
+  drawClash(g) {
+    const c = this.cut, W = this.VW, H = this.VH;
+    const kin = Math.min(1, (c.tIn || 0) / 0.25), kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.35) : 0, vis = kin * (1 - kout);
+    g.save();
+    g.fillStyle = `rgba(4,5,10,${0.6 * vis})`; g.fillRect(0, 0, W, H);
+    const bh = Math.min(H * 0.78, 300) * vis, cy = H / 2;
+    // two halves in each player's colours, a lightning seam down the middle
+    for (const [S, x0, x1] of [[c.A, 0, W / 2], [c.D, W / 2, W]]) {
+      const tc = KIT_COLOURS[this.kitTeam[S.pl.side].kit.jersey];
+      g.save(); g.beginPath(); g.rect(x0, cy - bh / 2, x1 - x0, bh); g.clip();
+      g.fillStyle = '#0b0f14'; g.fillRect(x0, cy - bh / 2, x1 - x0, bh);
+      const dirx = x0 === 0 ? 1 : -1;
+      for (let i = 0; i < 18; i++) {
+        const y = cy - bh / 2 + ((i * 41) % Math.max(1, bh)), len = 60 + (i * 37) % 140;
+        const x = x0 + ((((i * 97 + c.t * 900 * dirx) % (x1 - x0 + 200)) + (x1 - x0 + 200)) % (x1 - x0 + 200)) - 100;
+        g.fillStyle = i % 3 ? rgba(tc.map(v => v * 0.55), 1) : rgba(TYPES[S.ab.type].col, 0.9);
+        g.fillRect(Math.round(x), Math.round(y), len, i % 4 ? 2 : 3);
+      }
+      const img = this.req(S.a, S.dir, Math.min(S.f, S.a.frames - 1), S.cast);
+      if (img) {
+        const sc = Math.max(2, Math.min(5, Math.round(bh * 0.5 / 48))), o = S.a.origin[S.dir];
+        g.imageSmoothingEnabled = false;
+        g.drawImage(img, Math.round((x0 + x1) / 2 - o[0] * sc), Math.round(cy + bh * 0.36 - o[1] * sc), S.a.frame_w * sc, S.a.frame_h * sc);
+      }
+      g.restore();
+    }
+    g.fillStyle = '#fff';
+    for (let y = cy - bh / 2; y < cy + bh / 2; y += 6) g.fillRect(Math.round(W / 2 + Math.sin(y * 0.3 + c.t * 30) * 3) - 1, Math.round(y), 3, 6);
+    // name plates with tier badges
+    const plate = (S, left) => {
+      g.font = `bold ${W < 700 ? 13 : 17}px ui-monospace, monospace`; g.textBaseline = 'middle';
+      const label = S.ab.name.toUpperCase(), w = g.measureText(label).width + 40;
+      const x = left ? 10 : W - w - 10, y = cy - bh / 2 + 8;
+      g.fillStyle = rgb(TYPES[S.ab.type].col); g.fillRect(x, y, w, 26); g.fillStyle = '#0b0f14'; g.fillRect(x + 2, y + 2, w - 4, 22);
+      this.tierBadge(g, S.ab, x + 6, y + 5, 16);
+      g.fillStyle = '#fff'; g.fillText(label, x + 32, y + 13);
+      g.font = '11px ui-monospace, monospace'; g.fillStyle = '#cbd5e1';
+      g.fillText(`${TYPES[S.ab.type].icon} ${S.pl.p.name}`, x + 4, y + 38);
+    };
+    plate(c.A, true); plate(c.D, false);
+    // VS, then the verdict
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (c.stage === 'play' || c.stage === 'in' || c.stage === 'load') {
+      g.font = `bold ${W < 700 ? 26 : 34}px ui-monospace, monospace`; g.fillStyle = '#000'; g.fillText('VS', W / 2 + 2, cy + 2); g.fillStyle = '#f2c230'; g.fillText('VS', W / 2, cy);
+    }
+    if (c.stage === 'result' || c.stage === 'out') {
+      const brk = c.result === 'break', S = brk ? c.A : c.D;
+      const k = Math.min(1, (c.tRes ?? 1) / 0.15), sz = Math.round((W < 700 ? 40 : 56) * (1.6 - 0.6 * k));
+      const word = brk ? 'BREAKTHROUGH!' : 'LOCKED DOWN!';
+      const cardKey = brk ? 'breakthrough' : 'locked_down';
+      if (this.cardMeta && this.cardImgs && this.cardImgs[cardKey]) {
+        this.card = null; const M_ = this.cardMeta.cards[cardKey], img = this.cardCanvas(cardKey, S.pl.side);
+        if (img) { const sc = W < 700 ? 1 : 2, w = M_.frame_w * sc, h = M_.frame_h * sc, f = Math.min(M_.frames - 1, Math.floor((c.tRes || 0) * 12)); g.drawImage(img, f * M_.frame_w, 0, M_.frame_w, M_.frame_h, Math.round(W / 2 - w / 2), Math.round(cy - h / 2), w, h); }
+      } else {
+        g.font = `bold ${sz}px ui-monospace, monospace`;
+        g.fillStyle = '#000'; g.fillText(word, W / 2 + 3, cy + 3);
+        g.fillStyle = rgb(TYPES[S.ab.type].col); g.fillText(word, W / 2, cy);
+      }
+      g.font = '12px ui-monospace, monospace'; g.fillStyle = '#fff';
+      g.fillText(brk ? `${c.A.pl.p.name} beats ${c.D.pl.p.name}` : `${c.D.pl.p.name} shuts down ${c.A.pl.p.name}`, W / 2, cy + (W < 700 ? 36 : 48));
+    }
+    g.restore(); g.textAlign = 'left';
+  }
   drawCut(g) {
     const c = this.cut;
+    if (c.clash) return this.drawClash(g);
     const kin = c.stage === 'in' || c.stage === 'load' ? Math.min(1, (c.tIn || 0) / 0.22) : 1;
     const kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.45) : 0;
     const vis = kin * (1 - kout);
@@ -1155,9 +1309,9 @@ export class LiveMatch {
     const a = c.a, o = a.origin[c.dir];
     const img = this.req(a, c.dir, Math.min(c.f, a.frames - 1), c.cast);
     if (img) {
-      const S = Math.max(2, Math.min(4, Math.round(300 / a.frame_h)));
+      const S = Math.max(2, Math.min(5, Math.round(bh * 0.5 / 48)));
       g.imageSmoothingEnabled = false;
-      g.drawImage(img, Math.round(this.VW / 2 - o[0] * S + (c.side ? 60 : -60)), Math.round(cy + 96 - o[1] * S), a.frame_w * S, a.frame_h * S);
+      g.drawImage(img, Math.round(this.VW / 2 - o[0] * S + (c.side ? 60 : -60)), Math.round(cy + bh * 0.36 - o[1] * S), a.frame_w * S, a.frame_h * S);
     }
     g.restore();
     // move name plate
@@ -1166,11 +1320,12 @@ export class LiveMatch {
     const fs = this.VW < 700 ? 18 : 30;
     g.font = `bold ${fs}px ui-monospace, monospace`; g.textBaseline = 'middle';
     const label = c.name.toUpperCase() + '!';
-    const w = g.measureText(label).width + 40;
+    const w = g.measureText(label).width + 40 + (c.ab ? 24 : 0);
     const x = c.side ? this.VW - w - 14 + slide : 14 - slide;
     g.fillStyle = rgb(c.col); g.fillRect(x, cy - bh / 2 - 6, w, 44);
     g.fillStyle = '#0b0f14'; g.fillRect(x + 4, cy - bh / 2 - 2, w - 8, 36);
-    g.fillStyle = '#fff'; g.fillText(label, x + 20, cy - bh / 2 + 16);
+    g.fillStyle = '#fff'; g.fillText(label, x + 20 + (c.ab ? 24 : 0), cy - bh / 2 + 16);
+    if (c.ab) this.tierBadge(g, c.ab, x + 12, cy - bh / 2 + 6, 20);
     g.font = 'bold 13px ui-monospace, monospace'; g.fillStyle = '#cbbcff';
     g.fillText(`#${c.pl.p.num} ${c.pl.p.name}`, x + 6, cy + bh / 2 + 18);
     g.restore();
