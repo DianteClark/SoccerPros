@@ -73,6 +73,9 @@ export const MOVE_UNLOCKS = [
   ['keeper_punch', 'keeper', 'block', 60], ['keeper_fingertip', 'keeper', 'save', 75], ['keeper_tip_post', 'keeper', 'reaction', 80],
   ['keeper_smother', 'keeper', 'block', 74], ['keeper_star_block', 'keeper', 'block', 82], ['keeper_penalty_save', 'keeper', 'reaction', 84],
   ['keeper_sweeper_clear', 'keeper', 'position', 80], ['keeper_double_save', 'keeper', 'reaction', 88], ['keeper_aura_wall', 'keeper', 'save', 92],
+  ['twin_comet', 'shots', 'shoot', 84], ['phoenix_drive', 'shots', 'shoot', 92], ['cyclone_rise', 'shots', 'shoot', 93],
+  ['starlight_through', 'passes', 'pass', 84], ['skyline_switch', 'passes', 'pass', 92], ['mirage_step', 'dribbles', 'dribble', 84], ['lightning_zigzag', 'dribbles', 'dribble', 93],
+  ['shadow_snatch', 'defense', 'defense', 84], ['iron_wall_block', 'defense', 'defense', 93], ['guardian_catch', 'keeper', 'reaction', 84], ['titan_palm', 'keeper', 'block', 92],
   ['keeper_throw', 'set_pieces', 'coaching', 0], ['keeper_punt', 'set_pieces', 'coaching', 0], ['keeper_drop_kick', 'keeper', 'coaching', 70],
 ];
 export const MOVE_CAT = Object.fromEntries(MOVE_UNLOCKS.map(([m, c]) => [m, c]));

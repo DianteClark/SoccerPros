@@ -337,8 +337,9 @@ export class LiveMatch {
     }
     const A = this.A = {};
     this.L = {};
-    await Promise.all([...new Set(Object.values(LIVE_ACT)), 'shield', 'set_shuffle'].map(async m => { this.L[m] = await atlas('live', m); }));
-    for (const m of ['backpedal', 'jockey', 'sprint_turn', 'sprint_turn_right']) A[m] = await atlas('base', m);
+    const liveNames = [...new Set(Object.values(LIVE_ACT)), 'shield', 'set_shuffle'];
+    await Promise.all(liveNames.concat(liveNames.map(n => n + '_left')).map(async m => { this.L[m] = await atlas('live', m); }));
+    for (const m of ['backpedal', 'jockey', 'sprint_turn', 'sprint_turn_right', 'run_start', 'run_stop', 'keeper_set']) A[m] = await atlas('base', m);
     for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle', 'keeper_dive_left_low', 'keeper_dive_right_low', 'keeper_dive_left_high', 'keeper_dive_right_high', 'keeper_ready', 'keeper_jump_catch', 'walk', 'jog', 'pass', 'header', 'trap']) A[m] = await atlas('base', m);
     if (A.keeper_jump_catch) A.keeper_jump_catch.noFx = true;       // its fx carries a ball; the engine ball is drawn instead
     A.throw_in = await atlas('set_pieces', 'throw_in');
@@ -663,6 +664,10 @@ export class LiveMatch {
     }
     L.lastHead = sp > 1 ? head : null; L.turnCd = (L.turnCd || 0) - dt;
     if (L.act) return;
+    // pushing off / pulling up: short transitions so starts and stops don't glide
+    const prevSp = L.prevSp ?? sp; L.prevSp = sp;
+    if (prevSp < 0.5 && sp > 1.6 && A.run_start && !pl.gk) { L.act = { a: A.run_start, f: 0, ft: 0, dir: dirFromVec(fxs, fys) }; L.dir = L.act.dir; L.cyc = 0; return; }
+    if (prevSp > 4 && sp < 1.5 && A.run_stop && !pl.gk && b.owner !== pl) { L.act = { a: A.run_stop, f: 0, ft: 0, dir: L.dir }; return; }
     const db = Math.hypot(b.x - pl.x, b.y - pl.y);
     // carrier under pressure: shield
     if (b.owner === pl && sp < 2.6 && LV.shield) {
@@ -721,7 +726,9 @@ export class LiveMatch {
     const A = this.A, b = this.E.ball;
     let a = null, next = null, dir = L.dir;
     if (BALL_DIR.has(name) && this.speed <= 2) this.audio.kick(Math.min(1, (name.startsWith('header') ? 0.2 : 0.35) + Math.hypot(b.vx, b.vy) / 30));
-    const la = LIVE_ACT[name] && this.L && this.L[LIVE_ACT[name]];
+    // left-footed players use the mirrored sheets where the art has them
+    const leftFoot = (pl.p.id * 7) % 5 === 0;
+    const la = LIVE_ACT[name] && this.L && ((leftFoot && this.L[LIVE_ACT[name] + '_left']) || this.L[LIVE_ACT[name]]);
     if (la) {
       a = la;
       const bs = Math.hypot(b.vx, b.vy);
