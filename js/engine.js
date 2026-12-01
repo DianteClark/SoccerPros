@@ -40,6 +40,7 @@ export class Engine {
     }
     this.appeared = new Set(this.players.map(p => p.p.id));
     this.subQueue = []; this.subsUsed = [0, 0]; this.human = opts.human ?? -1; this.knockout = !!opts.knockout;
+    this.deferCuts = !!opts.deferCuts;
     this.ball = { x: LEN / 2, y: WID / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, shot: null, pass: null, lastSide: 0 };
     this.restart = null;                 // pending set piece
     this.highlight = null;               // {kind, player, move, other, ...} consumed by the viewer
@@ -363,7 +364,22 @@ export class Engine {
   }
 
   shoot(pl, setPiece = null) {
+    // pick the special move first: with a viewer attached, the cut-in plays before the ball leaves the boot
+    const s0 = pl.s.shoot / 100;
+    const moves = this.unlocked(pl, 'shots').filter(m => !['header_power', 'diving_header', 'fake_shot', 'fake_volley'].includes(m));
+    const move = setPiece ? null : moves.length && this.r() < 0.35 + s0 * 0.4 ? moves[moves.length - 1 - Math.floor(this.r() * Math.min(3, moves.length))] : null;
+    const cutMove = setPiece ? (this.hlCooldown <= 60 ? 'set_piece_kick' : null) : (move && this.hlCooldown <= 0 ? move : null);
+    if (cutMove && this.deferCuts) {
+      this.highlight = { kind: 'shot', player: pl, move: cutMove, pending: () => this.launchShot(pl, setPiece, move) };
+      this.hlCooldown = 300; pl.cd = 9;
+      return;
+    }
+    if (cutMove) this.queueHighlight('shot', pl, cutMove);
+    this.launchShot(pl, setPiece, move);
+  }
+  launchShot(pl, setPiece, move) {
     const b = this.ball, st = pl.s;
+    if (b.owner && b.owner !== pl) return;                      // lost it during the wind-up
     const gx = this.goalX(pl.side), d = hyp(gx - b.x, WID / 2 - b.y);
     const s = st.shoot / 100;
     const side = this.r() < 0.5 ? -1 : 1;
@@ -384,13 +400,15 @@ export class Engine {
     pl.cd = 0.6;
     this.anim(pl, 'kick');
     this.stats.shots[pl.side]++;
-    const moves = this.unlocked(pl, 'shots').filter(m => !['header_power', 'diving_header', 'fake_shot', 'fake_volley'].includes(m));
-    const move = setPiece ? null : moves.length && this.r() < 0.35 + s * 0.4 ? moves[moves.length - 1 - Math.floor(this.r() * Math.min(3, moves.length))] : null;
     this.log('shot', pl.side, pl, setPiece === 'penalty' ? `${pl.p.name} takes the penalty...` : setPiece ? `${pl.p.name} goes for goal from the free kick!` : `${pl.p.name} shoots${move ? ' — ' + prettyMove(move) + '!' : '!'}`, { move });
-    if (setPiece && this.hlCooldown <= 60) this.queueHighlight('shot', pl, 'set_piece_kick');
-    if (move && this.hlCooldown <= 0) this.queueHighlight('shot', pl, move);
+
   }
 
+  // the viewer calls this when a cut-in finishes (or is skipped): run the action it announced
+  clearHighlight() {
+    const h = this.highlight; this.highlight = null;
+    if (h && h.pending) { h.player.cd = 0.6; h.pending(); }
+  }
   queueHighlight(kind, pl, move, other = null) {
     this.highlight = { kind, player: pl, move, other };
     this.hlCooldown = kind === 'shot' || kind === 'save' ? 300 : 480;   // match seconds before the next cut-in (keeps them special)
@@ -483,6 +501,15 @@ export class Engine {
     if (shootU > Math.max(passU, dribU) * 0.75 && shootU > 0.2) return this.shoot(pl);
     if (best && passU > dribU) {
       // lead the receiver a little
+      const pm = this.unlocked(pl, 'passes');
+      const passCut = pm.length > 6 && this.hlCooldown <= 0 && this.r() < 0.05 ? pm[pm.length - 1] : null;
+      if (passCut && this.deferCuts) {
+        const tgt = bestPt ? [bestPt[0], bestPt[1]] : [best.x + d * (bestKind === 'long' ? 3 : 1.5) * (best.fy > 0.5 ? 1 : 0.3), best.y];
+        const kind = bestPt ? 'ground' : bestKind, to = best;
+        this.highlight = { kind: 'pass', player: pl, move: passCut, pending: () => { if (this.ball.owner === pl) this.kickTo(pl, tgt[0], tgt[1], kind, to); } };
+        this.hlCooldown = 480; pl.cd = 9;
+        return;
+      }
       if (bestPt) {
         this.kickTo(pl, bestPt[0], bestPt[1], 'ground', best);
         if (this.r() < 0.4) this.log('through', pl.side, pl, this.say(`${pl.p.name} slides a through ball for ${best.p.name}!`, `Defence-splitting pass from ${pl.p.name}!`, `${best.p.name} is played in behind!`));
@@ -490,8 +517,7 @@ export class Engine {
         const lead = bestKind === 'long' ? 3 : 1.5;
         this.kickTo(pl, best.x + d * lead * (best.fy > 0.5 ? 1 : 0.3), best.y, bestKind, best);
       }
-      const pm = this.unlocked(pl, 'passes');
-      if (pm.length > 6 && this.hlCooldown <= 0 && this.r() < 0.05) this.queueHighlight('pass', pl, pm[pm.length - 1]);
+      if (passCut) this.queueHighlight('pass', pl, passCut);
       return;
     }
     // dribble: aim toward goal, steer away from the nearest opponent
@@ -675,13 +701,22 @@ export class Engine {
     const b = this.ball;
     if (b.owner || b.z < 1.3 || b.z > 2.7 || b.vz > 2) return;
     let best = null, bd = 1e9;
+    const bsp = hyp(b.vx, b.vy) || 1;
     for (const pl of this.players) {
       if (pl.gk || pl.stun > 0 || (b.last === pl && pl.cd > 0)) continue;
       const d = hyp(pl.x - b.x, pl.y - b.y);
       const reach = 0.9 + (pl.s.speed + pl.s.defense) / 600;
-      if (d < reach && d < bd) { bd = d; best = pl; }
+      if (d >= reach || d >= bd) continue;
+      // the ball must be coming at the player (he can see it) ...
+      const tx = (pl.x - b.x) / (d || 1), ty = (pl.y - b.y) / (d || 1);
+      if ((b.vx * tx + b.vy * ty) / bsp < 0.15 && d > 0.35) continue;
+      // ... and he must not be running away from it
+      const ps = hyp(pl.vx, pl.vy);
+      if (ps > 1.5 && (pl.vx * -tx + pl.vy * -ty) / ps < -0.2) continue;
+      bd = d; best = pl;
     }
     if (!best) return;
+    best.face = [b.x - best.x, b.y - best.y];
     const gx = this.goalX(best.side), dg = this.dirOf(best.side);
     const inBox = Math.abs(best.x - gx) < 16 && Math.abs(best.y - WID / 2) < 12;
     best.cd = 0.5; b.pass = null; this.anim(best, 'header');
@@ -697,10 +732,12 @@ export class Engine {
       if (hm && this.hlCooldown <= 0 && this.r() < 0.5) this.queueHighlight('shot', best, hm);
       return;
     }
-    // defensive / midfield header: away from danger, sometimes out of play
-    const a = Math.atan2(this.r.norm(0, 0.9), -dg * -1) + (this.r() < 0.3 ? Math.PI * (this.r() < 0.5 ? 0.5 : -0.5) : 0);
+    // defensive / midfield header: back the way it came, always away from our own goal
+    let ox = -b.vx / bsp * 0.7 + dg * 0.9, oy = -b.vy / bsp * 0.7 + this.r.norm(0, 0.35);
+    const ol = hyp(ox, oy) || 1; ox /= ol; oy /= ol;
+    if (ox * dg < 0.35) { ox = dg * 0.6; oy = Math.sign(oy || 1) * 0.8; }
     const sp = 8 + this.r() * 7;
-    b.vx = Math.cos(a) * sp * dg; b.vy = Math.sin(a) * sp; b.vz = 3 + this.r() * 4; b.shot = null;
+    b.vx = ox * sp; b.vy = oy * sp; b.vz = 3 + this.r() * 4; b.shot = null;
     b.last = best;
     this.log('header', best.side, best, `${best.p.name} heads it away.`);
   }
@@ -1003,6 +1040,6 @@ export class Engine {
 export function runHeadless(home, away, seed, dt = 1 / 30) {
   const e = new Engine(home, away, seed);
   let guard = 0;
-  while (!e.done && guard++ < 400000) { if (e.highlight) e.highlight = null; e.step(dt); }
+  while (!e.done && guard++ < 400000) { if (e.highlight) e.clearHighlight(); e.step(dt); }
   return e;
 }

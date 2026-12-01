@@ -258,7 +258,7 @@ export class LiveMatch {
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
-    this.E = new Engine(home, away, seed, { human, knockout, week });
+    this.E = new Engine(home, away, seed, { human, knockout, week, deferCuts: true });
     this.week = week;
     this.pitch = drawPitch(home, away);
     this.crowd = [drawCrowd(home, away, 0), drawCrowd(home, away, 1)];
@@ -432,7 +432,7 @@ export class LiveMatch {
     this.stop();
     const E = this.E;
     let guard = 0;
-    while (!E.done && guard++ < 500000) { E.highlight = null; E.step(STEP * 2); }
+    while (!E.done && guard++ < 500000) { E.clearHighlight(); E.step(STEP * 2); }
     this.flushEvents();
     return E.result();
   }
@@ -502,7 +502,7 @@ export class LiveMatch {
       R.i += dt * 60 * R.rate; R.t += dt;
       const S = R.clip[Math.min(R.clip.length - 1, Math.floor(R.i))];
       const c = this.rcam, tx = S.b[0], ty = S.b[1];
-      c.vx += ((tx - c.x) * 9 - c.vx * 6) * dt; c.vy += ((ty - c.y) * 9 - c.vy * 6) * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+      c.vx += ((tx - c.x) * 6.25 - c.vx * 5) * dt; c.vy += ((ty - c.y) * 6.25 - c.vy * 5) * dt; c.x += c.vx * dt; c.y += c.vy * dt;
       if (R.i >= R.clip.length - 1 || R.skip) { this.replay = null; this.last = performance.now(); }
       return;
     }
@@ -538,7 +538,7 @@ export class LiveMatch {
 
   snapshot() {
     const E = this.E, b = E.ball, R = E.restart;
-    const lk = L => [L.dir, L.phase, L.speed, L.act ? { a: L.act.a, f: L.act.f, dir: L.act.dir } : null];
+    const lk = L => [L.dir, L.phase, L.speed, L.act ? { a: L.act.a, f: L.act.f, dir: L.act.dir } : null, L.cyc || 0];
     const hidden = b.dead && !E.pendingGoal && (!R || (R.kind === 'kickoff' ? R.wait < 1.2 && b.inNet != null : !R.placed));
     return {
       ps: E.players.map(pl => [pl, pl.x, pl.y, ...lk(this.lookOf(pl))]),
@@ -548,17 +548,17 @@ export class LiveMatch {
   }
   applySnapshot(S) {
     const E = this.E, b = E.ball;
-    const save = { ps: E.players.map(pl => [pl, pl.x, pl.y, ...(L => [L.dir, L.phase, L.speed, L.act])(this.lookOf(pl))]),
-      rs: this.refs.map(o => [o, o.x, o.y, o.look.dir, o.look.phase, o.look.speed, o.look.act]), b: [b.x, b.y, b.z, this.ballRoll, b.owner, b.dead] };
-    for (const [pl, x, y, dir, ph, sp, act] of S.ps) { pl.x = x; pl.y = y; const L = this.lookOf(pl); L.dir = dir; L.phase = ph; L.speed = sp; L.act = act; }
-    for (const [o, x, y, dir, ph, sp, act] of S.rs) { o.x = x; o.y = y; o.look.dir = dir; o.look.phase = ph; o.look.speed = sp; o.look.act = act; }
+    const save = { ps: E.players.map(pl => [pl, pl.x, pl.y, ...(L => [L.dir, L.phase, L.speed, L.act, L.cyc])(this.lookOf(pl))]),
+      rs: this.refs.map(o => [o, o.x, o.y, o.look.dir, o.look.phase, o.look.speed, o.look.act, o.look.cyc]), b: [b.x, b.y, b.z, this.ballRoll, b.owner, b.dead] };
+    for (const [pl, x, y, dir, ph, sp, act, cyc] of S.ps) { pl.x = x; pl.y = y; const L = this.lookOf(pl); L.dir = dir; L.phase = ph; L.speed = sp; L.act = act; L.cyc = cyc; }
+    for (const [o, x, y, dir, ph, sp, act, cyc] of S.rs) { o.x = x; o.y = y; o.look.dir = dir; o.look.phase = ph; o.look.speed = sp; o.look.act = act; o.look.cyc = cyc; }
     [b.x, b.y, b.z, this.ballRoll, b.owner] = S.b; this.replayHide = S.b[5];
     return save;
   }
   restoreSnapshot(save) {
     const b = this.E.ball;
-    for (const [pl, x, y, dir, ph, sp, act] of save.ps) { pl.x = x; pl.y = y; const L = this.lookOf(pl); L.dir = dir; L.phase = ph; L.speed = sp; L.act = act; }
-    for (const [o, x, y, dir, ph, sp, act] of save.rs) { o.x = x; o.y = y; o.look.dir = dir; o.look.phase = ph; o.look.speed = sp; o.look.act = act; }
+    for (const [pl, x, y, dir, ph, sp, act, cyc] of save.ps) { pl.x = x; pl.y = y; const L = this.lookOf(pl); L.dir = dir; L.phase = ph; L.speed = sp; L.act = act; L.cyc = cyc; }
+    for (const [o, x, y, dir, ph, sp, act, cyc] of save.rs) { o.x = x; o.y = y; o.look.dir = dir; o.look.phase = ph; o.look.speed = sp; o.look.act = act; o.look.cyc = cyc; }
     [b.x, b.y, b.z, this.ballRoll, b.owner, b.dead] = save.b; this.replayHide = null;
   }
 
@@ -600,7 +600,7 @@ export class LiveMatch {
       L.speed = sp;
       L.ready = pl.gk && Math.abs(b.x - E.ownGoalX(pl.side)) < 35 && b.owner !== pl;
       // gait-matched cycle: one full cycle per stride length (walk 1.5 m, jog 2.6 m, sprint 3.9 m)
-      L.cyc = (L.cyc || 0) + (sp > 0.35 ? sp * dt / (sp < 2.2 ? 1.5 : sp < 5.2 ? 2.6 : 3.9) : 0);
+      L.cyc = (L.cyc || 0) + (sp > 0.35 ? sp * dt / this.stride(sp) : 0);
       L.phase += Math.max(sp, 3.2) * dt * (8 / 3.9) * (sp > 0.35 ? 1 : 0) + (sp <= 0.35 ? dt * 4 : 0);
     }
     // goal celebration
@@ -613,6 +613,13 @@ export class LiveMatch {
     if (!E.pendingGoal) this.celebrated = null;
   }
 
+  // metres travelled per full gait cycle (atlas stride_m when the art provides it)
+  stride(sp) {
+    const A = this.A;
+    if (sp < 2.2) return (A.walk && A.walk.stride_m) || 1.15;
+    if (sp < 5.2) return (A.jog && A.jog.stride_m) || 1.9;
+    return (A.run && A.run.stride_m) || 2.8;
+  }
   advanceAct(L, dt) {
     if (!L.act) return;
     L.act.ft += dt * 1000;
@@ -636,7 +643,7 @@ export class LiveMatch {
     if ((name === 'kick' || name === 'pass' || name === 'header') && this.speed <= 2) this.audio.kick(Math.min(1, (name === 'header' ? 0.2 : 0.35) + Math.hypot(b.vx, b.vy) / 30));
     if (name === 'kick') { a = A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
     else if (name === 'pass') { a = A.pass || A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
-    else if (name === 'header') { a = A.header; }
+    else if (name === 'header') { a = A.header; if (pl.face) dir = dirFromVec(pl.face[0] * PX, pl.face[1] * PY); }
     else if (name === 'trap') { a = A.trap; }
     else if (name === 'jumpcatch') { a = A.keeper_jump_catch; dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W'; }
     else if (name === 'keeperthrow') { a = A.keeper_throw || A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
@@ -683,25 +690,39 @@ export class LiveMatch {
       const want2 = sp > 0.9 ? dirFromVec(o.vx * PX, o.vy * PY) : dirFromVec((b.x - o.x) * PX, (b.y - o.y) * PY);
       if (want2 !== L.dir) { if (want2 === L.cand) L.candT += dt; else { L.cand = want2; L.candT = 0; } if (L.candT > 0.25) L.dir = want2; }
       L.speed = sp; L.phase += (sp > 0.35 ? Math.max(sp, 3.2) * (8 / 3.9) : 4) * dt;
+      L.cyc = (L.cyc || 0) + (sp > 0.35 ? sp * dt / this.stride(sp) : 0);
     }
   }
 
   updateCamera(dt) {
     const E = this.E, b = E.ball, c = this.cam;
-    let tx = b.x + b.vx * 0.45, ty = b.y + b.vy * 0.3;
-    if (E.pendingGoal && E.pendingGoal.scorer) { tx = E.pendingGoal.scorer.x; ty = E.pendingGoal.scorer.y; }
-    // critically damped spring (no overshoot, no jitter)
-    const w = 2.6, k = w * w, damp = 2 * w;
-    c.vx += ((tx - c.x) * k - c.vx * damp) * dt; c.vy += ((ty - c.y) * k - c.vy * damp) * dt;
+    // where the action is: the carrier (plus a little of where he's going) or the ball (plus a smoothed lead)
+    const k = 1 - Math.exp(-dt / 0.45);
+    this.cvx = (this.cvx || 0) + (b.vx - (this.cvx || 0)) * k; this.cvy = (this.cvy || 0) + (b.vy - (this.cvy || 0)) * k;
+    let ax, ay;
+    if (E.pendingGoal && E.pendingGoal.scorer) { ax = E.pendingGoal.scorer.x; ay = E.pendingGoal.scorer.y; }
+    else if (b.owner) { ax = b.owner.x + b.owner.vx * 0.5; ay = b.owner.y + b.owner.vy * 0.3; }
+    else { ax = b.x + this.cvx * 0.35; ay = b.y + this.cvy * 0.25; }
+    // low-pass the aim so kicks and deflections don't jerk the camera
+    const ka = 1 - Math.exp(-dt / 0.22);
+    if (this.aim == null) this.aim = { x: ax, y: ay };
+    this.aim.x += (ax - this.aim.x) * ka; this.aim.y += (ay - this.aim.y) * ka;
+    // soft dead-zone around the centre of the screen
+    const dzx = 2.5, dzy = 1.8;
+    const ex = this.aim.x - c.x, ey = this.aim.y - c.y;
+    const tx = c.x + Math.sign(ex) * Math.max(0, Math.abs(ex) - dzx), ty = c.y + Math.sign(ey) * Math.max(0, Math.abs(ey) - dzy);
+    const w = 2.2, kk = w * w, damp = 2 * w;
+    c.vx += ((tx - c.x) * kk - c.vx * damp) * dt; c.vy += ((ty - c.y) * kk - c.vy * damp) * dt;
     c.x += c.vx * dt; c.y += c.vy * dt;
   }
+
 
   // ---------------------------------------------------------------- cut-ins
   beginHighlight(h) {
     const E = this.E;
-    if (h.kind === 'celebrate') { E.highlight = null; return; }
+    if (h.kind === 'celebrate') { E.clearHighlight(); return; }
     const a = this.moves[h.move];
-    if (!a || this.speed > 2) { E.highlight = null; return; }
+    if (!a || this.speed > 2) { E.clearHighlight(); return; }
     const pl = h.player;
     const keeperMove = MOVE_CAT[h.move] === 'keeper';
     const dir = E.dirOf(pl.side) > 0 ? 'E' : 'W';
@@ -717,13 +738,13 @@ export class LiveMatch {
     for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, dir, f, cast));
     this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: prettyMove(h.move), side: E.dirOf(pl.side) > 0 ? 0 : 1, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
     const cut = this.cut;
-    Promise.all(jobs).then(() => { if (this.cut === cut) cut.stage = 'in'; });
+    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; cut.tIn = Math.min(cut.tIn || 0, 0.21); } });
   }
 
   updateCut(dt) {
     const c = this.cut;
     c.t += dt;
-    if (c.stage === 'load') { if (c.t > 1.2) this.endCut(); return; }
+    if (c.stage === 'load') { c.tIn = Math.min(0.22, (c.tIn || 0) + dt); if (c.t > 1.6) this.endCut(); return; }
     if (c.stage === 'in') { c.tIn = (c.tIn || 0) + dt; if (c.tIn > 0.22) c.stage = 'play'; return; }
     if (c.stage === 'play') {
       c.ft += dt * 1000;
@@ -733,7 +754,7 @@ export class LiveMatch {
     }
     if (c.stage === 'out') { c.tOut += dt; if (c.tOut > 0.45) this.endCut(); }
   }
-  endCut() { this.cut = null; this.E.highlight = null; this.last = performance.now(); }
+  endCut() { this.cut = null; this.E.clearHighlight(); this.last = performance.now(); }
 
   // ---------------------------------------------------------------- draw
   sprite(g, a, dir, f, cast, x, y, ox, oy) {
@@ -905,7 +926,7 @@ export class LiveMatch {
     if (!this.goalClips || !this.goalClips.length) return false;
     this.cv = canvas; canvas.width = this.VW; canvas.height = this.VH;
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
-    this.reel = this.goalClips.slice(); this.onReelEnd = onEnd; this.cut = null; this.E.highlight = null;
+    this.reel = this.goalClips.slice(); this.onReelEnd = onEnd; this.cut = null; this.E.clearHighlight();
     try { this.audio.start(); } catch (e) { /* no audio */ }
     this.running = true; this.last = performance.now(); this.doneFired = true;
     requestAnimationFrame(ts => this.loop(ts));
@@ -992,6 +1013,16 @@ export class LiveMatch {
   }
 
   drawHUD(g) {
+    const sf = this.safe || { l: 0, r: 0, t: 0, b: 0 };
+    g.save(); g.translate(sf.l, sf.t);
+    this.drawHUDLeft(g);
+    g.restore();
+    g.save(); g.translate(-sf.r, -sf.b);
+    this.drawHUDRight(g);
+    g.restore();
+    this.drawHUDCentre(g);
+  }
+  drawHUDLeft(g) {
     const E = this.E;
     const H = this.home, A = this.away;
     const min = Math.min(90, Math.floor(E.clock / 60)), sec = Math.floor(E.clock % 60);
@@ -1029,8 +1060,9 @@ export class LiveMatch {
       g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[0].kit.jersey]); g.fillRect(13, 45, Math.round(234 * ph), 4);
       g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[1].kit.jersey]); g.fillRect(13 + Math.round(234 * ph), 45, 234 - Math.round(234 * ph), 4);
     }
-    if (this.statCard) this.drawStatCard(g);
-    if (this.card && this.cardMeta) this.drawCard(g);
+  }
+  drawHUDRight(g) {
+    const E = this.E;
     // radar
     {
       const RW = this.VW < 700 ? 96 : 132, RH = Math.round(RW * WID / LEN), X0 = this.VW - RW - 12, Y0 = this.VH - RH - 12;
@@ -1054,6 +1086,11 @@ export class LiveMatch {
       const b = E.ball; g.fillStyle = '#fff'; g.fillRect(Math.round(X0 + b.x * RW / LEN) - 1, Math.round(Y0 + b.y * RH / WID) - 1, 2, 2);
     }
     if (this.speed > 1) { g.fillStyle = '#0b0f14cc'; g.fillRect(this.VW - 52, 12, 40, 22); g.fillStyle = '#f2c230'; g.font = 'bold 12px ui-monospace, monospace'; g.fillText(`${this.speed}x`, this.VW - 44, 23); }
+  }
+  drawHUDCentre(g) {
+    const E = this.E;
+    if (this.statCard) this.drawStatCard(g);
+    if (this.card && this.cardMeta) this.drawCard(g);
     if (this.banner) {
       const bn = this.banner, k = Math.min(1, bn.t / 0.18), out = Math.max(0, (bn.t - bn.dur + 0.3) / 0.3);
       g.save(); g.globalAlpha = 1 - out; g.textAlign = 'center';
@@ -1098,8 +1135,7 @@ export class LiveMatch {
 
   drawCut(g) {
     const c = this.cut;
-    if (c.stage === 'load') return;
-    const kin = c.stage === 'in' ? Math.min(1, c.tIn / 0.22) : 1;
+    const kin = c.stage === 'in' || c.stage === 'load' ? Math.min(1, (c.tIn || 0) / 0.22) : 1;
     const kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.45) : 0;
     const vis = kin * (1 - kout);
     g.save();

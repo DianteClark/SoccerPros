@@ -393,15 +393,30 @@ function newSeason() {
 
 // ---------------------------------------------------------------- full-screen landscape match mode
 let fitHandler = null;
+function safeInsets() {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.append(d);
+  const cs = getComputedStyle(d), v = k => parseFloat(cs[k]) || 0;
+  const r = { t: v('paddingTop'), r: v('paddingRight'), b: v('paddingBottom'), l: v('paddingLeft') };
+  d.remove();
+  return r;
+}
 function enterMatchMode(lm) {
   document.body.classList.add('match-mode');
-  fitHandler = () => setTimeout(() => lm.fit(), 60);
+  const refit = () => {
+    lm.fit();
+    const ins = safeInsets(), k = lm.VW / (lm.cv.getBoundingClientRect().width || window.innerWidth);
+    lm.safe = { l: Math.round(ins.l * k), r: Math.round(ins.r * k), t: Math.round(ins.t * k), b: Math.round(ins.b * k) };
+  };
+  fitHandler = () => { for (const t of [60, 350, 900]) setTimeout(refit, t); };
   window.addEventListener('resize', fitHandler); window.addEventListener('orientationchange', fitHandler);
-  lm.fit();
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitHandler);
+  refit();
 }
 function exitMatchMode() {
   document.body.classList.remove('match-mode');
-  if (fitHandler) { window.removeEventListener('resize', fitHandler); window.removeEventListener('orientationchange', fitHandler); fitHandler = null; }
+  if (fitHandler) { window.removeEventListener('resize', fitHandler); window.removeEventListener('orientationchange', fitHandler); if (window.visualViewport) window.visualViewport.removeEventListener('resize', fitHandler); fitHandler = null; }
 }
 async function goFullscreen() {
   try {
