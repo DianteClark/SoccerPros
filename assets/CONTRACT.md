@@ -68,3 +68,16 @@ draw on top.
 `fx.png` is literal colour (not recoloured). New: actors get a soft ground shadow in the FX
 sheet (semi-transparent black, alpha 150, never overlapping actor pixels); the ball is shaded
 with new fixed colours (listed in `slots.json.fx`).
+
+## Other art sets (all generated; see each folder's json)
+* `assets/pitch/` - pitch.png / pitch_base.png / goal_left.png / goal_right.png + pitch.json (16x12 px/m, 70px margin, heights 20 px/m).
+* `assets/crests/` - 128 crests 32x32 (`crest_XXX.png`) + crests.json: own 4-base slot table (primary, secondary, emblem, metal) x 4 tones.
+* `assets/patterns/patterns.json` - 31 jersey patterns as JS expressions of (u, v, back); true = trim colour (same tone).
+* `assets/portraits/` - 64x64 UI busts: `bust_<face>.png` (+ `_uv`), `hair_XX_<name>.png` (row 0 front, row 1 back; same ids as sprite hair),
+  `beard_*.png`, `acc_*.png`. Order: hair back -> bust -> beard -> hair front -> accessory. Same slot colours as sprites.
+* `assets/stadium/` - crowd strips (tileable, 4 frames, idle/cheer, home/away), ad_boards.png (12 boards, one per row), dugout.png,
+  corner_flag.png (4 frames). stadium.json slot table: pixels with a slot rgb are recoloured (home, home2, away, away2, seat, board, board2);
+  all other pixels are final colours.
+* `assets/sprites/officials/` - ref_whistle, ref_card_yellow, ref_card_red, ref_point, ref_advantage, linesman_flag_up, linesman_run,
+  linesman_sidestep (one 'main' actor; props are in fx.png). Dress them with a referee look.
+* `assets/sprites/base/keeper_dive_{left,right}_{low,high}` - one actor 'main_keeper'.
