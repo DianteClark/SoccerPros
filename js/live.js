@@ -750,10 +750,11 @@ export class LiveMatch {
     if (pl.gk && L.ready && sp > 0.3 && sp < 2.6 && Math.abs(pl.vy) > Math.abs(pl.vx) * 1.4 && LV.set_shuffle) {
       const st = LV.set_shuffle.stride_m || 0.8;
       L.cyc2 = (L.cyc2 || 0) + sp * dt / st;
-      L.mode = 'shuffle'; L.modeA = LV.set_shuffle;
       L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W';
-      // facing E, 'right' is screen-down (+y)
-      L.rev = (E.dirOf(pl.side) > 0 ? 1 : -1) * pl.vy < 0;
+      // facing E, 'right' is screen-down (+y); NES3 has a sheet for each side
+      const toRight = (E.dirOf(pl.side) > 0 ? 1 : -1) * pl.vy > 0;
+      L.mode = 'shuffle'; L.modeA = !toRight && LV.set_shuffle_L ? LV.set_shuffle_L : LV.set_shuffle;
+      L.rev = !toRight && !LV.set_shuffle_L;
       return;
     }
     // defenders (and anyone drifting while watching the ball): face it and shuffle / backpedal instead of moonwalking
@@ -895,6 +896,11 @@ export class LiveMatch {
     const la = LIVE_ACT[name] && this.L && ((leftFoot && this.L[LIVE_ACT[name] + '_left']) || this.L[LIVE_ACT[name]]);
     if (la) {
       a = la;
+      if (name === 'parry') {                         // dive to the side the ball is on, high or low
+        const right = this.E.dirOf(pl.side) * (b.y - pl.y) > 0, hi = b.z > 1.3;
+        a = this.L[hi ? (right ? 'parry_high_R' : 'parry_high_L') : (right ? 'parry_side' : 'parry_side_L')] || la;
+        next = this.A[right ? 'gk_get_up_R' : 'gk_get_up_L'] || null;
+      }
       const bs = Math.hypot(b.vx, b.vy);
       if (BALL_DIR.has(name) && bs > 1) dir = dirFromVec(b.vx * PX, b.vy * PY);
       else if (FACE_BALL.has(name)) dir = dirFromVec((b.x - pl.x) * PX, (b.y - pl.y) * PY);
@@ -905,7 +911,7 @@ export class LiveMatch {
       let rate = 1;
       if (pk && cf) { const toC = a.durations.slice(0, cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.5, Math.min(2.5, toC / Math.max(0.05, pk.t))); }
       L.dir = dir;
-      L.act = { a, f: f0, ft: 0, dir, next: null, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
+      L.act = { a, f: f0, ft: 0, dir, next, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
       for (let f = 0; f < a.frames; f++) this.req(a, dir, f, L.cast);
       return;
     }

@@ -123,7 +123,8 @@ export const NES_LIVE = { driven_pass: 'driven_pass', through_pass: 'through_bal
   header_attack: 'header', header_defend: 'clear_header', chest_control: 'first_touch', intercept_stretch: 'intercept', poke_tackle: 'poke_steal', shoulder_charge_live: 'shoulder_charge', standing_block: 'block',
   clearance_kick: 'lofted_pass', stepover_live: 'stepover', body_feint: 'crossover', drag_back: 'drag_back', cruyff_turn: 'cruyff', skill_burst: 'burst_cut', catch_low: 'gk_catch_low', catch_chest: 'gk_catch_chest',
   catch_high: 'gk_catch_high', parry_side: 'gk_dive_low_R_parry', punch_clear: 'gk_punch', goal_kick: 'gk_goal_kick', roll_out: 'gk_roll_out', throw_overarm: 'gk_throw', smother: 'gk_smother', shield: 'shield', set_shuffle: 'gk_shuffle_R',
-  crossed: 'crossed_stumble', nutmeg: 'nutmeg', elastico: 'elastico' };
+  crossed: 'crossed_stumble', nutmeg: 'nutmeg', elastico: 'elastico',
+  parry_side_L: 'gk_dive_low_L_parry', parry_high_R: 'gk_dive_high_R_parry', parry_high_L: 'gk_dive_high_L_parry', set_shuffle_L: 'gk_shuffle_L' };
 
 // special move (data.js MOVE_UNLOCKS name + category) -> the NES3 move that plays it
 export function nesMoveFor(m, cat) {
