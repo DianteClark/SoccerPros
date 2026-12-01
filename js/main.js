@@ -490,7 +490,10 @@ async function screenMatch(s, { watch }) {
   const seed = (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0;
   const commit = res => { if (nf.cup) playCup(res); else playWeek(res); };
   if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true }); commit(res); return showResult(s, nf, res); }
-  const cv = el('canvas', { id: 'matchcanvas', onclick: () => view && view.skipReplay && view.skipReplay() });
+  const cv = el('canvas', { id: 'matchcanvas', onclick: () => {
+    if (mgrid.classList.contains('open')) { setDrawer(false); return; }        // tap the pitch to close the drawer
+    view && view.skipReplay && view.skipReplay();
+  } });
   const feed = el('div', { class: 'feed' });
   let finished = false;
   const finish = res => {
@@ -499,10 +502,17 @@ async function screenMatch(s, { watch }) {
   };
   const speedBtns = [1, 2, 4].map(k => el('button', { class: 'small' + (k === 1 ? ' on' : ''), onclick: e => {
     if (!view) return; view.speed = k; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }, `${k}x`));
-  const drawerBtn = el('button', { class: 'small', onclick: () => { mgrid.classList.toggle('open'); drawerBtn.classList.toggle('on', mgrid.classList.contains('open')); if (view) view.padR = mgrid.classList.contains('open') ? Math.round(mgrid.getBoundingClientRect().width * view.VW / view.cv.getBoundingClientRect().width) : 0; } }, '☰ Team');
+  const setDrawer = open => {
+    mgrid.classList.toggle('open', open); drawerBtn.classList.toggle('on', open);
+    if (view) view.padR = open ? Math.round(mgrid.getBoundingClientRect().width * view.VW / view.cv.getBoundingClientRect().width) : 0;
+  };
+  const drawerBtn = el('button', { class: 'small', onclick: () => setDrawer(!mgrid.classList.contains('open')) }, '☰ Team');
+  let paused = false;
+  const pauseBadge = el('div', { class: 'pausebadge', style: 'display:none' }, 'PAUSED');
+  const pauseBtn = el('button', { class: 'small', onclick: () => { if (!view) return; paused = !paused; view.paused = paused; pauseBtn.textContent = paused ? '▶' : '⏸'; pauseBadge.style.display = paused ? '' : 'none'; } }, '⏸');
   const fsBtn = el('button', { class: 'small', onclick: () => goFullscreen() }, '⛶');
   const bar = el('div', { class: 'row matchbar' },
-    drawerBtn, ...speedBtns,
+    drawerBtn, pauseBtn, ...speedBtns,
     el('button', { class: 'small', onclick: e => { if (!view) return; view.showNames = !view.showNames; e.target.classList.toggle('on', view.showNames); } }, 'Aa'),
     el('button', { class: 'small', id: 'mutebtn', onclick: e => { if (!view) return; const mt = !view.audio.muted; view.audio.setMuted(mt); e.target.textContent = mt ? '🔇' : '🔊'; } }, (() => { try { return localStorage.getItem('soccerpros-muted') === '1' ? '🔇' : '🔊'; } catch (e) { return '🔊'; } })()),
     fsBtn, el('button', { class: 'small', onclick: () => { if (view) { clearInterval(mgrTimer); const res = view.skip(); view = null; finish(res); } } }, '⏭'));
@@ -511,7 +521,8 @@ async function screenMatch(s, { watch }) {
   const mgr = el('div', { class: 'panel' });
   const mgrid = el('div', { class: 'grid2 matchgrid', style: 'display:none' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
   const ticker = el('div', { class: 'ticker' });
-  s.append(cv, bar, mgrid, ticker);
+  mgrid.prepend(el('button', { class: 'small drawerclose', onclick: () => setDrawer(false) }, '✕ Close'));
+  s.append(cv, bar, mgrid, ticker, pauseBadge);
   const SHOW = new Set(['clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     crests: [crest(nf.home, 32), crest(nf.away, 32)],

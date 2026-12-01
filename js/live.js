@@ -526,6 +526,7 @@ export class LiveMatch {
     if (this.statCard) { this.statCard.t += dt; if (this.statCard.t > this.statCard.dur) this.statCard = null; }
     if (this.card) { this.card.t += dt; if (this.card.t > this.card.dur) this.card = null; }
     this.excite = Math.max(0, this.excite - dt);
+    if (this.paused) { this.last = performance.now(); return; }
     if (this.cut) { this.updateCut(dt); return; }
     if (this.replay) {
       const R = this.replay;

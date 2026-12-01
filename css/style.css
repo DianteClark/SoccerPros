@@ -221,7 +221,8 @@ button.on { filter: brightness(1.25); }
 button.small { padding: 0 6px; font-size: 12px; border-width: 5px; }
 @keyframes pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18) drop-shadow(0 0 8px rgba(242,194,48,0.5)); } }
 /* screen transitions */
-#screen.enter > * { animation: enter 0.24s cubic-bezier(.2,.8,.2,1) both; }
+#screen.enter > * { animation: enter 0.24s cubic-bezier(.2,.8,.2,1) backwards; }
+body.match-mode #screen > * { animation: none !important; }
 #screen.enter > *:nth-child(2) { animation-delay: 0.04s; } #screen.enter > *:nth-child(3) { animation-delay: 0.08s; } #screen.enter > *:nth-child(4) { animation-delay: 0.12s; }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 /* hero cards */
@@ -246,3 +247,8 @@ body.match-mode #app { padding-left: 0; }
   .panel { border-width: 8px; border-image-width: 8px; }
 }
 @media (max-width: 600px) and (orientation: portrait) { #app { padding-left: 0; } #rail { display: none; } }
+
+body.match-mode .drawerclose { display: block; margin: 0 0 6px auto; }
+.drawerclose { display: none; }
+body.match-mode .pausebadge { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; font-size: 28px; font-weight: 900; letter-spacing: 3px;
+  color: #fff; background: rgba(11,15,20,0.8); padding: 10px 22px; border: 2px solid var(--accent2); pointer-events: none; }
