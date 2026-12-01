@@ -306,10 +306,12 @@ def draw_prop(fr, kind, X, Y, dx, dy, occl=None):
         put(X, Y - 1, ramp('W')[1]); put(X + 1, Y - 1, ramp('W')[2])
 
 
-def draw_ball(fr, d, x, h, z, spin, occluders):
+def draw_ball(fr, d, x, h, z, spin, occluders, dx=0.0):
     X, Y, D = P(cam0(d), x, h + BR, z)
+    X += dx
     if h > 2.5:
         Xs, Ys, _ = P(cam0(d), x, 0, z)
+        Xs += dx
         shadow(fr, Xs, Ys, 10)
     src = BALL[spin % len(BALL)]
     n = src.shape[0]
@@ -327,7 +329,47 @@ def draw_ball(fr, d, x, h, z, spin, occluders):
 
 
 # ---------------------------------------------------------------- one frame
-def render_parts(parts, d):
+def _ids(parts):
+    role_count = {}
+    out = []
+    for b in parts.get('body', []):
+        role = ROLE[b[4] if len(b) > 4 else None]
+        k = role_count.get(role, 0); role_count[role] = k + 1
+        out.append((role if role in ('main', 'main_keeper') else f'{role}{k + 1}', b))
+    return out
+
+
+def declutter(seq, d, gap=10.0):
+    """per-actor sideways screen shift (px) for actors that sit right behind/in front of the main
+    actor in this view (S/N crowding). Constant over the move so nothing jitters."""
+    c0 = cam0(d)
+    stats = {}
+    for parts, _ in seq:
+        ids = _ids(parts)
+        main = [b for i, b in ids if i in ('main', 'main_keeper')]
+        if not main:
+            continue
+        MX, MY, _ = P(c0, main[0][2], 0, main[0][3])
+        for i, b in ids:
+            if i in ('main', 'main_keeper'):
+                continue
+            X, Y, _ = P(c0, b[2], 0, b[3])
+            st = stats.setdefault(i, [])
+            st.append((X - MX, Y - MY))
+    shifts = {}
+    alt = 1
+    for i, st in sorted(stats.items()):
+        over = [dx for dx, dy in st if abs(dx) < gap and 2 < abs(dy) < 40]
+        if len(over) >= max(1, 0.4 * len(st)):
+            med = sorted(over)[len(over) // 2]
+            sgn = (1 if med > 0 else -1) if abs(med) > 1 else alt
+            alt = -alt
+            shifts[i] = sgn * (gap - abs(med))
+    return shifts
+
+
+def render_parts(parts, d, shifts=None):
+    shifts = shifts or {}
     fr = Frame()
     c0 = cam0(d)
     role_count = {}
@@ -339,8 +381,9 @@ def render_parts(parts, d):
         k = role_count.get(role, 0); role_count[role] = k + 1
         aid = role if role in ('main', 'main_keeper') else f'{role}{k + 1}'
         X, Y, D = P(c0, x, 0, z)
+        X += shifts.get(aid, 0.0)
         lay, anchor, held, _ = render_actor(pose, d, CW, CH, X, Y, turn)
-        drawn.append(dict(id=aid, layer=lay, anchor=anchor, depth=D, held=held, pose=pose, turn=turn, x=x, z=z))
+        drawn.append(dict(id=aid, layer=lay, anchor=anchor, depth=D, held=held, pose=pose, turn=turn, x=x, z=z, sx=shifts.get(aid, 0.0)))
         fr.occupied |= lay.c != '.'
         if role in ('main', 'main_keeper'):
             main_lay = lay
@@ -350,6 +393,7 @@ def render_parts(parts, d):
         p = a['pose']
         cb = Cam(DIRS[(DIRS.index(d) + a['turn']) % 8])
         Xa, Ya, _ = P(c0, a['x'], 0, a['z'])
+        Xa += a['sx']
         (Xs, Ys), _ = cb.proj(np.array([0.0, 0.0, p.get('dz', 0.0)]), Xa, Ya)
         lying = 'ground' in p and abs(p.get('torso', 0)) > 45
         rx, ry = (11.0, 3.2) if lying else (7.5, 2.6)
@@ -401,11 +445,22 @@ def render_parts(parts, d):
     ballpos = None
     if 'ball' in parts:
         bx, bh, bz, sp = parts['ball']
-        ballpos = draw_ball(fr, d, bx, bh, bz, sp, occl)
+        # a ball at a shifted actor's feet follows that actor (blend by distance)
+        bdx = 0.0
+        best = None
+        for a in drawn:
+            if a['sx']:
+                dist = math.hypot(a['x'] - bx, a['z'] - bz)
+                if dist < 8 and (best is None or dist < best[0]):
+                    best = (dist, a['sx'] * max(0.0, 1 - max(0.0, dist - 3) / 5))
+        if best:
+            bdx = best[1]
+        ballpos = draw_ball(fr, d, bx, bh, bz, sp, occl, bdx)
     for a in drawn:   # balls held in hands (base anims)
         if a['held'] is not None and a['held'][0] == 'prop':
             _, kind, hand, elbow = a['held']
             Xa, Ya, Da = P(c0, a['x'], 0, a['z'])
+            Xa += a['sx']
             cb = Cam(DIRS[(DIRS.index(d) + a['turn']) % 8])
             (Xh, Yh), Dh = cb.proj(hand, Xa, Ya)
             (Xe, Ye), _ = cb.proj(elbow, Xa, Ya)
@@ -414,6 +469,7 @@ def render_parts(parts, d):
         if a['held'] is not None:
             hx, hh, hz = a['held']
             Xa, Ya, Da = P(c0, a['x'], 0, a['z'])
+            Xa += a['sx']
             # held position is in the actor's own (turned) frame - project with the body camera
             cb = Cam(DIRS[(DIRS.index(d) + a['turn']) % 8])
             (Xh, Yh), Dh = cb.proj(a['held'], Xa, Ya)
@@ -525,7 +581,8 @@ def render_move(fn, d, smooth=True):
     seq = fn(d)
     if smooth:
         seq = inbetween(seq)
-    out = [(render_parts(parts, d), ms) for parts, ms in seq]
+    shifts = declutter(seq, d)
+    out = [(render_parts(parts, d, shifts), ms) for parts, ms in seq]
     # foot smears between consecutive frames (same actor id, big foot travel, no teleport)
     for k in range(1, len(out)):
         a_prev = {a['id']: a for a in out[k - 1][0].actors}
