@@ -9,7 +9,7 @@ import { MatchAudio } from './audio.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
 const VW = 960, VH = 540;
-const CELEB = ['knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip'];
+const CELEB = ['knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip', 'point_to_sky', 'shush', 'muscle_flex', 'knee_punch'];
 const sx = x => M + x * PX, sy = y => M + y * PY;
 const STEP = 1 / 60;
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
@@ -126,12 +126,15 @@ async function loadStadium(home, away) {
 }
 
 // art-team pitch (assets/pitch): base image + goal overlays layered with the players
-async function loadArtPitch(home, away, deco = true) {
+async function loadArtPitch(home, away, deco = true, weather = {}) {
   try {
     const meta = await (await fetch('assets/pitch/pitch.json')).json();
     if (meta.px_per_m_x !== PX || meta.px_per_m_y !== PY || meta.margin !== M) return null;
     const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/pitch/' + src; });
-    const base = await img(meta.base || meta.image);
+    const V = meta.base_variants || {};
+    const pick = weather.rain && V.wet ? V.wet : [null, V.checker, V.diagonal, V.rings][home.id % 4] || null;
+    let base;
+    try { base = await img(pick || meta.base || meta.image); } catch (e) { base = await img(meta.base || meta.image); }
     const c = document.createElement('canvas'); c.width = meta.width; c.height = meta.height;
     const g = c.getContext('2d'); g.drawImage(base, 0, 0);
     if (deco) decorate(g, home, away);
@@ -288,7 +291,7 @@ export class LiveMatch {
 
   async preload(progress) {
     const st = this.stadium = await loadStadium(this.home, this.away);
-    const art = await loadArtPitch(this.home, this.away, !st);
+    const art = await loadArtPitch(this.home, this.away, !st, this.E.weather);
     if (art) { this.pitch = art.canvas; this.goalArt = art.goals; }
     if (st) {
       // crowd strips (home fans left, away fans right) baked per frame into full-width canvases; boards in front
@@ -315,7 +318,8 @@ export class LiveMatch {
       this.flagF = st.meta.files['corner_flag.png'];
     }
     const A = this.A = {};
-    for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle', 'keeper_dive_left_low', 'keeper_dive_right_low', 'keeper_dive_left_high', 'keeper_dive_right_high']) A[m] = await atlas('base', m);
+    for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle', 'keeper_dive_left_low', 'keeper_dive_right_low', 'keeper_dive_left_high', 'keeper_dive_right_high', 'keeper_ready', 'keeper_jump_catch', 'walk', 'jog', 'pass', 'header', 'trap']) A[m] = await atlas('base', m);
+    if (A.keeper_jump_catch) A.keeper_jump_catch.noFx = true;       // its fx carries a ball; the engine ball is drawn instead
     A.throw_in = await atlas('set_pieces', 'throw_in');
     if (A.throw_in) A.throw_in.noFx = true;
     A.keeper_throw = await atlas('set_pieces', 'keeper_throw');
@@ -340,11 +344,13 @@ export class LiveMatch {
     // dress run + idle for everyone up front (so nobody pops in)
     const all = [...this.E.players.map(pl => this.lookOf(pl).cast), ...this.refs.map(o => o.look.cast)];
     let n = 0;
+    for (const pl of this.E.players.filter(p => p.gk)) if (A.keeper_ready) for (const d of ['E', 'W', 'SE', 'SW', 'NE', 'NW', 'S', 'N']) for (let f = 0; f < A.keeper_ready.frames; f++) this.load(A.keeper_ready, d, f, this.lookOf(pl).cast);
     for (const cast of all) {
       const jobs = [];
       for (const d of ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']) {
         for (let f = 0; f < A.run.frames; f++) jobs.push(this.load(A.run, d, f, cast));
         for (let f = 0; f < A.idle.frames; f++) jobs.push(this.load(A.idle, d, f, cast));
+        for (const g of [A.jog, A.walk]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
       }
       await Promise.all(jobs);
       progress && progress(++n / all.length);
@@ -557,6 +563,9 @@ export class LiveMatch {
       } else L.cand = null;
       // stride-synced run cycle: ~3.9 m per 8 frames at sprint, never slower than a jog cadence
       L.speed = sp;
+      L.ready = pl.gk && Math.abs(b.x - E.ownGoalX(pl.side)) < 35 && b.owner !== pl;
+      // gait-matched cycle: one full cycle per stride length (walk 1.5 m, jog 2.6 m, sprint 3.9 m)
+      L.cyc = (L.cyc || 0) + (sp > 0.35 ? sp * dt / (sp < 2.2 ? 1.5 : sp < 5.2 ? 2.6 : 3.9) : 0);
       L.phase += Math.max(sp, 3.2) * dt * (8 / 3.9) * (sp > 0.35 ? 1 : 0) + (sp <= 0.35 ? dt * 4 : 0);
     }
     // goal celebration
@@ -589,8 +598,12 @@ export class LiveMatch {
   startAct(pl, L, name) {
     const A = this.A, b = this.E.ball;
     let a = null, next = null, dir = L.dir;
-    if (name === 'kick' && this.speed <= 2) this.audio.kick(Math.min(1, 0.35 + Math.hypot(b.vx, b.vy) / 30));
+    if ((name === 'kick' || name === 'pass' || name === 'header') && this.speed <= 2) this.audio.kick(Math.min(1, (name === 'header' ? 0.2 : 0.35) + Math.hypot(b.vx, b.vy) / 30));
     if (name === 'kick') { a = A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
+    else if (name === 'pass') { a = A.pass || A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
+    else if (name === 'header') { a = A.header; }
+    else if (name === 'trap') { a = A.trap; }
+    else if (name === 'jumpcatch') { a = A.keeper_jump_catch; dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W'; }
     else if (name === 'keeperthrow') { a = A.keeper_throw || A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
     else if (name === 'throw') { a = A.throw_in && A.throw_in.actors.length === 1 ? A.throw_in : A.kick; dir = pl.y < WID / 2 ? 'S' : 'N'; }
     else if (name === 'slide_tackle') { a = A.slide_tackle; const s = Math.hypot(pl.vx, pl.vy); if (s > 0.5) dir = dirFromVec(pl.vx * PX, pl.vy * PY); }
@@ -703,8 +716,11 @@ export class LiveMatch {
       if (this.sprite(g, a, L.act.dir, f, L.cast, x, y, ox, oy)) return;
     }
     const moving = L.speed > 0.35;
-    const a = moving ? (L.runA || A.run) : A.idle;
-    const f = Math.floor(L.phase) % a.frames;
+    let a;
+    if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : A.idle;
+    else if (L.runA) a = L.runA;
+    else a = L.speed < 2.2 && A.walk ? A.walk : L.speed < 5.2 && A.jog ? A.jog : A.run;
+    const f = moving && L.cyc != null ? Math.floor(L.cyc * a.frames) % a.frames : Math.floor(L.phase) % a.frames;
     if (!this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy)) this.sprite(g, A.idle, L.dir, 0, L.cast, x, y, ox, oy);
   }
 

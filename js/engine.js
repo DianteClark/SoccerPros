@@ -341,7 +341,7 @@ export class Engine {
     b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.05; b.spin = spin;
     b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock, offside: this.offsideSet(pl, kind) };
     pl.cd = 0.5;
-    if (kind !== 'throw') this.anim(pl, 'kick');
+    if (kind !== 'throw') this.anim(pl, kind === 'ground' && d < 28 ? 'pass' : 'kick');
     this.stats.passes[pl.side]++;
   }
 
@@ -667,7 +667,7 @@ export class Engine {
     if (!best) return;
     const gx = this.goalX(best.side), dg = this.dirOf(best.side);
     const inBox = Math.abs(best.x - gx) < 16 && Math.abs(best.y - WID / 2) < 12;
-    best.cd = 0.5; b.pass = null;
+    best.cd = 0.5; b.pass = null; this.anim(best, 'header');
     if (inBox && b.last && b.last.side === best.side) {
       // attacking header at goal
       const ty = WID / 2 + (this.r() - 0.5) * (GOAL_W - 1), aim = Math.atan2(ty - b.y, gx - b.x) + ((1 - best.s.shoot / 100) * 0.3 + 0.06) * this.r.norm(0, 1);
@@ -725,6 +725,7 @@ export class Engine {
       if (mv.length && this.hlCooldown <= 0 && this.r() < 0.25) this.queueHighlight('defense', best, mv[mv.length - 1]);
       this.log('intercept', best.side, best, this.say(`${best.p.name} intercepts.`, `${best.p.name} reads it and steps in.`, `Cut out by ${best.p.name}.`));
     }
+    if (bs > 7 && !best.gk) this.anim(best, 'trap');
     b.owner = best; b.last = best; b.pass = null; b.shot = null; best.cd = 0.45 + this.r() * 0.55 - (best.s.pass + best.s.dribble) / 1000; best.dribble = null;
   }
 
@@ -936,6 +937,7 @@ export class Engine {
     if (P.hold) {
       b.vx = b.vy = b.vz = 0; b.z = 0;
       b.owner = gk; b.last = gk; gk.cd = 1.4; b.shot = null;
+      if (P.zAt > 1.5) this.anim(gk, 'jumpcatch');
       this.log('save', gk.side, gk, this.say(`Great save! ${gk.p.name} holds on.`, `${gk.p.name} gathers it safely.`, `Smothered by ${gk.p.name}!`, `What hands from ${gk.p.name}!`), { move: P.km });
     } else {
       const behind = this.r() < 0.4;
