@@ -221,7 +221,7 @@ export class Engine {
     this.scorers.push({ side, id: scorer && !own ? scorer.p.id : null, assist: assist ? assist.p.id : null, t: this.clock });
     this.log('goal', side, scorer, `GOAL! ${scorer ? scorer.p.name : 'Own goal'}${own ? ' (own goal)' : ''} — ${this.score[0]}-${this.score[1]}`,
       { score: [...this.score], assist: assist ? assist.p.id : null });
-    this.pendingGoal = { side, t: 3.2, scorer };
+    this.pendingGoal = { side, t: 4.6, t0: 4.6, scorer };
     b.vx *= 0.15; b.vy *= 0.15; b.vz = Math.min(b.vz, 0); b.owner = null; b.shot = null; b.dead = true; b.inNet = side;
     if (scorer && !own && this.hlCooldown <= 0) this.highlight = { kind: 'celebrate', player: scorer };
   }
@@ -480,8 +480,13 @@ export class Engine {
       if (R && R.kind === 'kickoff') { [tx, ty] = this.kickoffSpot(pl, R.side); urgency = 0.62; }
       else if (this.pendingGoal) {
         const pg = this.pendingGoal;
-        if (pl === pg.scorer) { tx = pl.x + pl.vx * 0.4; ty = pl.y + pl.vy * 0.4; urgency = 0.5; }   // the viewer plays a celebration
-        else { [tx, ty] = this.kickoffSpot(pl, 1 - pg.side); urgency = pl.side === pg.side ? 0.5 : 0.4; }
+        const sc = pg.scorer, mobbing = sc && pl.side === pg.side && sc.side === pg.side && !pl.gk && pg.t > 1.4 && hyp(pl.x - sc.x, pl.y - sc.y) < 35;
+        if (pl === sc) { tx = pl.x + pl.vx * 0.4; ty = pl.y + pl.vy * 0.4; urgency = 0.5; }   // the viewer plays a celebration
+        else if (mobbing) {                                   // team-mates sprint over to mob the scorer
+          const k = (pl.p.id % 6) / 6 * Math.PI * 2;
+          tx = sc.x + Math.cos(k) * 1.3; ty = sc.y + Math.sin(k) * 1.0; urgency = 1;
+        }
+        else { [tx, ty] = this.kickoffSpot(pl, 1 - pg.side); urgency = pl.side === pg.side ? 0.5 : 0.35; }
       }
       else if (R && pl === R.taker) { [tx, ty] = this.takerSpot(R); urgency = 0.85; }
       else if (R && R.kind !== 'kickoff' && this.setPieceSpot(pl, R)) { [tx, ty] = this.setPieceSpot(pl, R); urgency = 0.7; }
