@@ -134,7 +134,7 @@ async function loadArtPitch(home, away, deco = true, weather = {}) {
     if (meta.px_per_m_x !== PX || meta.px_per_m_y !== PY || meta.margin !== M) return null;
     const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/pitch/' + src; });
     const V = meta.base_variants || {};
-    const pick = weather.rain && V.wet ? V.wet : [null, V.checker, V.diagonal, V.rings][home.id % 4] || null;
+    const pick = weather.snow && V.snow ? V.snow : weather.rain && V.wet ? V.wet : [null, V.checker, V.diagonal, V.rings][home.id % 4] || null;
     let base;
     try { base = await img(pick || meta.base || meta.image); } catch (e) { base = await img(meta.base || meta.image); }
     const c = document.createElement('canvas'); c.width = meta.width; c.height = meta.height;
@@ -249,7 +249,7 @@ function official(id, skin, kitCol = 3) {
 
 // ---------------------------------------------------------------- the view
 export class LiveMatch {
-  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1, knockout = false } = {}) {
+  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1, knockout = false, week = null } = {}) {
     this.crests = crests || [];
     this.audio = new MatchAudio();
     // phones get a closer camera (fewer metres on screen, bigger players)
@@ -259,7 +259,7 @@ export class LiveMatch {
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
-    this.E = new Engine(home, away, seed, { human, knockout });
+    this.E = new Engine(home, away, seed, { human, knockout, week });
     this.pitch = drawPitch(home, away);
     this.crowd = [drawCrowd(home, away, 0), drawCrowd(home, away, 1)];
     this.ballF = ballFrames();
@@ -330,12 +330,24 @@ export class LiveMatch {
     for (const m of ['ref_whistle', 'ref_card_yellow', 'ref_card_red', 'ref_point', 'linesman_flag_up', 'linesman_run']) A[m] = await atlas('officials', m);
     for (const o of this.refs) o.look.runA = o.kind === 'ar' && A.linesman_run ? A.linesman_run : null;
     this.fxShadows = !!(A.run && A.run.fx);
+    if (this.E.weather.night) { try { this.glow = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/stadium/light_glow.png'; }); } catch (e) { this.glow = null; } }
     // art ball (8 px, 8 roll frames) + its shadow
     try {
       const bm = await (await fetch('assets/sprites/ball/ball.json')).json();
       const sz = bm.sizes.find(z => z.size === 8) || bm.sizes[0];
       const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/sprites/ball/' + src; });
       this.ballArt = { ...sz, img: await img(sz.file), sh: await img(sz.shadow) };
+      if (this.E.weather.snow) {                         // the orange winter ball
+        const bi = this.ballArt.img, c = document.createElement('canvas'); c.width = bi.width; c.height = bi.height;
+        const g = c.getContext('2d'); g.drawImage(bi, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height);
+        for (let i = 0; i < d.data.length; i += 4) {
+          if (!d.data[i + 3]) continue;
+          const l = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 3;
+          if (l > 120) { const k = l / 255; d.data[i] = 255 * k; d.data[i + 1] = 120 * k; d.data[i + 2] = 20 * k; }
+        }
+        g.putImageData(d, 0, 0); this.ballArt.img = c;
+      }
     } catch (e) { this.ballArt = null; }            // v3 exports carry a ground shadow in fx.png
     for (const c of CELEB) A[c] = await atlas('celebrations', c);
     // special-move atlases for everything the 22 players can do (json only; frames are dressed on demand)
@@ -456,7 +468,7 @@ export class LiveMatch {
       if (e.type === 'halftime' || e.type === 'fulltime') this.showCard(e.type === 'halftime' ? 'half_time' : 'full_time', null, { scale: 1, dur: this.statCard ? this.statCard.dur : 3, y: 20 });
       if (['halftime', 'fulltime', 'kickoff'].includes(e.type) && this.statCard && e.type !== 'kickoff') { /* card shows instead of banner */ }
       else if (['halftime', 'fulltime', 'kickoff'].includes(e.type)) {
-        const W = this.E.weather, cond = e.type === 'kickoff' ? [W.night ? 'Under the lights' : null, W.rain ? 'Rain' : W.overcast ? 'Overcast' : null].filter(Boolean).join(' · ') : '';
+        const W = this.E.weather, cond = e.type === 'kickoff' ? [W.night ? 'Under the lights' : null, W.snow ? 'Snow' : W.rain ? 'Rain' : W.overcast ? 'Overcast' : null].filter(Boolean).join(' · ') : '';
         this.banner = { text: e.text + (cond ? '  ·  ' + cond : ''), t: 0, dur: 2.6 };
       }
       else if (e.type === 'save' || e.type === 'post' || e.type === 'bar') this.excite = Math.max(this.excite, 1.5);
@@ -834,9 +846,25 @@ export class LiveMatch {
         g.fillStyle = gr; g.fillRect(0, 0, VWp, VHp);
       }
       g.restore();
+      // floodlight lamps glowing above the stands
+      if (this.glow && oy < M) {
+        g.save(); g.globalCompositeOperation = 'lighter';
+        for (const mx of [-4, LEN * 0.25, LEN * 0.75, LEN + 4]) { const X = sx(mx) - ox, Y = 8 - oy; g.drawImage(this.glow, Math.round(X - this.glow.width), Math.round(Y - this.glow.height), this.glow.width * 2, this.glow.height * 2); }
+        g.restore();
+      }
       // camera flashes in the stands
       if (oy < 70) for (let i = 0; i < 4; i++) if (Math.random() < 0.08 + this.excite * 0.1) { g.fillStyle = '#fff'; g.fillRect(Math.random() * VWp | 0, (Math.random() * (60 - oy)) | 0, 2, 2); }
     } else if (W.overcast) { g.fillStyle = 'rgba(40,52,66,0.14)'; g.fillRect(0, 0, VWp, VHp); }
+    if (W.snow) {
+      const D = this.flakes || (this.flakes = Array.from({ length: 160 }, () => ({ x: Math.random() * VWp, y: Math.random() * VHp, v: 30 + Math.random() * 40, ph: Math.random() * 6, s: Math.random() < 0.3 ? 2 : 1 })));
+      const dt = Math.min(0.05, this.t - (this.snowT ?? this.t)); this.snowT = this.t;
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      for (const d of D) {
+        d.y += d.v * dt; d.x += Math.sin(this.t * 1.3 + d.ph) * 12 * dt;
+        if (d.y > VHp) { d.y = -4; d.x = Math.random() * VWp; }
+        g.fillRect(d.x | 0, d.y | 0, d.s, d.s);
+      }
+    }
     if (W.rain) {
       g.fillStyle = 'rgba(30,45,80,0.10)'; g.fillRect(0, 0, VWp, VHp);
       const D = this.drops || (this.drops = Array.from({ length: 200 }, () => ({ x: Math.random() * VWp, y: Math.random() * VHp, v: 520 + Math.random() * 260, l: 3 + (Math.random() * 4 | 0) })));

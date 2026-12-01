@@ -432,7 +432,7 @@ async function screenMatch(s, { watch }) {
       while (feed.children.length > 60) feed.lastChild.remove();
     },
     onDone: res => { view = null; clearInterval(mgrTimer); setTimeout(() => finish(res), 400); },
-    human: mySide, knockout: !!nf.cup,
+    human: mySide, knockout: !!nf.cup, week: W.week,
   });
   // ---- touchline: live mentality + substitutions (made at the next stoppage)
   let subOut = null;
@@ -471,7 +471,7 @@ async function screenMatch(s, { watch }) {
   // ---- pre-match: line-ups, conditions and key men while the players are dressed
   cv.style.display = 'none'; bar.style.display = 'none';
   const Wx = lm.E.weather;
-  const cond = [Wx.night ? '🌙 Night, under the lights' : '☀️ Day', Wx.rain ? '🌧 Rain: the ball will skid' : Wx.overcast ? '☁️ Overcast' : 'Clear skies'].join(' · ');
+  const cond = [Wx.night ? '🌙 Night, under the lights' : '☀️ Day', Wx.snow ? '❄️ Snow: the ball holds up' : Wx.rain ? '🌧 Rain: the ball will skid' : Wx.overcast ? '☁️ Overcast' : 'Clear skies'].join(' · ');
   const kick = el('button', { class: 'primary', disabled: '', onclick: () => { pre.remove(); cv.style.display = ''; bar.style.display = ''; mgrid.style.display = ''; if (view === lm) lm.start(); } }, 'Kick off ▶');
   const side = t => {
     const ids = t.lineup.slice(0, 11), roles = formationRoles(t.formation);

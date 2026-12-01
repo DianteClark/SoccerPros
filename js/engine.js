@@ -20,8 +20,10 @@ export class Engine {
     this.tr = RNG((seed || 1) * 13 + 1);                 // commentary wording only (keeps play deterministic)
     // matchday conditions (deterministic per fixture): rain makes the ball skid on
     const wr = RNG((seed || 1) * 7 + 3), w1 = wr(), w2 = wr();
-    this.weather = { night: w1 < 0.3, rain: w2 < 0.18, overcast: w2 < 0.4 };
-    this.roll = ROLL * (this.weather.rain ? 0.72 : 1);
+    const winter = opts.week != null && opts.week >= 11 && opts.week <= 19;
+    const snow = winter && wr() < 0.4;
+    this.weather = { night: w1 < 0.3, rain: !snow && w2 < 0.18, overcast: snow || w2 < 0.4, snow };
+    this.roll = ROLL * (this.weather.rain ? 0.72 : snow ? 1.45 : 1);
     this.teams = [home, away];
     this.clock = 0;                      // match seconds
     this.score = [0, 0];
