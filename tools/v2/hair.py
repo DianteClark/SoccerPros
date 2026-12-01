@@ -80,8 +80,8 @@ STYLES = [
     S_('shaggy', (0.3, -0.45, -0.9), 1.15, 'spiky', tufts=[('fringe', 7, 1.1, 0.0), ('long', 2.4, 0.9)]),
     S_('curly_short', (0.4, -0.02, -0.5), 1.1, 'curly', tufts=[('curls', 22, 0.62, 1.08)]),
     S_('curly_top', (0.42, 0.38, -0.1), 1.12, 'curly', fade=True, tufts=[('curls', 18, 0.72, 1.16)]),
-    S_('afro', (0.32, -0.25, -0.6), 1.38, 'curly', lift=0.1, tufts=[('curls', 30, 0.85, 1.4)]),
-    S_('big_afro', (0.28, -0.35, -0.7), 1.58, 'curly', lift=0.16, tufts=[('curls', 40, 0.95, 1.62)]),
+    S_('afro', (0.48, -0.25, -0.6), 1.38, 'curly', lift=0.1, tufts=[('curls', 30, 0.85, 1.4)]),
+    S_('big_afro', (0.45, -0.35, -0.7), 1.58, 'curly', lift=0.16, tufts=[('curls', 40, 0.95, 1.62)]),
     S_('afro_puffs', (0.42, 0.1, -0.5), 1.04, 'rows', tufts=[('ball', (0.9, 0.62, -0.1), 1.45), ('ball', (-0.9, 0.62, -0.1), 1.45)], puffs=True),
     S_('cornrows', (0.45, 0.02, -0.55), 1.03, 'rows'),
     S_('cornrow_braids', (0.45, 0.02, -0.55), 1.03, 'rows', tufts=[('tail', (0.35, -0.3, -0.85), 4.5, 0.42, 0.3, 0.0, True),
@@ -226,10 +226,9 @@ def _tufts(style, rng_seed):
                 d = np.array([math.cos(el) * math.sin(ang), math.sin(el), math.cos(el) * math.cos(ang)])
                 if band is not None and abs(d[0]) > band:
                     continue
-                if d[2] > 0.55 and d[1] < 0.35:
+                if d[2] > 0.45 and d[1] < 0.55:
                     continue
-                out.append((_surf(d, cvol * 0.94, lift), rad * (0.85 + 0.3 * _h(i, 9)), g, 'curl'))
-                g += 1
+                out.append((_surf(d, cvol * 0.94, lift), rad * (0.85 + 0.3 * _h(i, 9)), 1, 'curl'))
         elif k == 'long':
             _, length, width = tf
             # curtain behind the head: a wide slab of spheres hanging from the back of the head
@@ -362,12 +361,13 @@ def _texture(style, q, lam, x, y):
             return down[base]
         return base
     if tex == 'curly' or tex == 'dreads':
-        # regular curl dots: one darker pixel per 3x3 cell (offset rows), lit cells get a light pixel
-        cx_, cy_ = x % 3, y % 3
-        row = (y // 3) % 2
-        if (cx_ + row) % 3 == 0 and cy_ == 0 and base != 'shade':
-            return down[base]
-        return 'mid' if base == 'hi' and cy_ == 2 else base
+        # sparse curl marks on a 4x4 grid (offset rows), only in the mid tone; keeps big shapes clean
+        row = (y // 4) % 2
+        if (x + row * 2) % 4 == 0 and y % 4 == 0 and base == 'mid':
+            return 'shade'
+        if (x + row * 2) % 4 == 1 and y % 4 == 3 and base == 'mid' and lam > 0.35:
+            return 'hi'
+        return base
     # strand clumps (straight / slick / spiky / wavy): highlight streaks + few clump notches
     n = {'slick': 9, 'spiky': 6, 'straight': 7, 'wavy': 6}.get(tex, 7)
     part = style.get('part')
