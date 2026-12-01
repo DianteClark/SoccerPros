@@ -28,3 +28,15 @@ v3 modules: `r3.py` (ray caster), `body3.py` (body primitives, head, shading, ou
 `ball.py`, `moves13.py` (keeper dives), `moves14.py` (officials), `moves15.py` (celebrations),
 `dev.py` / `hairdev.py` (preview sheets to /tmp). Other generators: `tools/pitch`, `tools/crests`,
 `tools/patterns`, `tools/stadium`. Contract: `assets/CONTRACT.md`.
+
+v3.3 modules:
+* `body3.ik_leg` / `ika` / `ik` / `hip` / `px` pose keys - two-bone IK for feet and hands, explicit hip height.
+* `moves16.py` - IK gait generator (run, jog, walk, backpedal, jockey; sprint_turn). Planted feet slide on screen exactly
+  opposite the game's travel per sprite row (`stride_m` in the atlas), so there is no foot sliding in any direction.
+* `kp.py` - key-pose DSL for one-actor moves (world-planted feet, eased in-betweens, `mirror_keys` for `_left` variants).
+* `moves17/18/19.py` - live offense / defense / keeper moves (`assets/sprites/live/`); `moves20.py` - A/S cut-ins;
+  `moves21.py` - run_start / run_stop / keeper_set.
+* Dev viewers: `vdev.py <move> [dirs] [scale]` (tight crop), `wdev.py moves16 <gait>` (world-space planting check),
+  `lookbook33.py` (locomotion GIF). Export a module: `python3 export2.py moves17 [names]`.
+* Other generators: `tools/fx/fx.py` (ability FX), `tools/ui/menu_ui.py` (icons/logo/9-slice/bg/splash),
+  `tools/ui/goal_card.py` (+ `stamps.py`, title cards and tier stamps).
