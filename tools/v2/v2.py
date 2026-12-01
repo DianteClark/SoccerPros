@@ -299,6 +299,7 @@ def render_actor(pose, d, W, H, ox, oy, turn=0):
     import body3
     out, (hx, hy), J = body3.render(P, cam, Cam(hd_dir), rot, W, H, ox, oy, Layer)
     anchor = dict(x=float(hx), y=float(hy), dir=hd_dir, rot=rot)
+    feet_px = J['feet_px']
     hands = J['hands']; shoulder_c = J['shoulder_c']; tv = J['tv']
 
     held = None
@@ -311,6 +312,7 @@ def render_actor(pose, d, W, H, ox, oy, turn=0):
         held = ('prop', P['prop'], J['hands'][1], J['elbows'][1])
     elif b == 'chest':
         held = shoulder_c - tv * 1.5 + _sag(P['torso'] + 90) * 2.4
+    out.feet_px = feet_px
     return out, anchor, held, cam
 
 

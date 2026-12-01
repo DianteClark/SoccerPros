@@ -496,8 +496,49 @@ def inbetween(seq, min_ms=130, min_delta=28):
     return out
 
 
+def leg_smear(fr, p0, p1, occl):
+    """motion smear for a fast foot: tapered white->grey ribbon from the old to the new foot position"""
+    (x0, y0), (x1, y1) = p0, p1
+    L = math.hypot(x1 - x0, y1 - y0)
+    if L < 7:
+        return
+    rm = ramp('W')
+    n = int(L * 2) + 1
+    # bow the path a little (feet swing in arcs)
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    nx, ny = -(y1 - y0) / L, (x1 - x0) / L
+    bow = min(4.0, L * 0.18)
+    cx, cy = mx + nx * bow, my + ny * bow
+    for k in range(n + 1):
+        t = k / n
+        x = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1
+        y = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y1
+        w = 0.5 + 2.2 * t                      # thin at the old end, wide at the foot
+        for yy in range(int(y - w), int(y + w) + 1):
+            for xx in range(int(x - w), int(x + w) + 1):
+                d = math.hypot(xx + 0.5 - x, yy + 0.5 - y)
+                if d < w and 0 <= xx < CW and 0 <= yy < CH and not occl[yy, xx] and fr.fx.c[yy, xx] == '.':
+                    fr.fx.c[yy, xx] = rm[0] if (d < w * 0.5 and t > 0.4) else (rm[1] if t > 0.25 else rm[2])
+
+
 def render_move(fn, d, smooth=True):
     seq = fn(d)
     if smooth:
         seq = inbetween(seq)
-    return [(render_parts(parts, d), ms) for parts, ms in seq]
+    out = [(render_parts(parts, d), ms) for parts, ms in seq]
+    # foot smears between consecutive frames (same actor id, big foot travel, no teleport)
+    for k in range(1, len(out)):
+        a_prev = {a['id']: a for a in out[k - 1][0].actors}
+        fr = out[k][0]
+        for a in fr.actors:
+            p = a_prev.get(a['id'])
+            if p is None or not hasattr(a['layer'], 'feet_px') or not hasattr(p['layer'], 'feet_px'):
+                continue
+            if abs(a['x'] - p['x']) + abs(a['z'] - p['z']) > 4 or a['turn'] != p['turn']:
+                continue
+            for side in (1, -1):
+                f0, f1 = p['layer'].feet_px[side], a['layer'].feet_px[side]
+                L = math.hypot(f1[0] - f0[0], f1[1] - f0[1])
+                if L > 9:
+                    leg_smear(fr, f0, f1, fr.occupied)
+    return out

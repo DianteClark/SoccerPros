@@ -167,6 +167,7 @@ def build(P, cam, ox, oy):
 
     hands = {}
     elbows = {}
+    feet = {}
     # ---- arms
     for side, (ka, ke) in ((1, ('fa', 'fe')), (-1, ('ba', 'be'))):
         base = shoulder_c + lat * SHOULDER_W * side
@@ -191,6 +192,7 @@ def build(P, cam, ox, oy):
         ank = knee + v2 * L_SHIN
         footang = P.get(kf, P[kk] - 90)
         fv = _sag(footang)
+        feet[side] = ank + fv * 1.1
         b, k, a = C(base), C(knee), C(ank)
         prims.extend(chain(b, k, 0.98, 0.78, 'S', G_THIGH[side]))
         prims.extend(chain(C(base - v1 * 0.3), k, 1.16, 1.1, 'H', G_THIGH[side], t0=0.0, t1=0.48))   # shorts leg
@@ -202,7 +204,7 @@ def build(P, cam, ox, oy):
         Fa = np.array([C(lat) - C(np.zeros(3)), C(up) - C(np.zeros(3)), C(fv) - C(np.zeros(3))])
         E(ank + fv * 0.75 - v2 * 0.25, (0.76, 0.64, 1.5), 'F', G_BOOT[side], 'boot', axes=Fa)
         E(ank - v2 * 0.1 - fv * 0.15, (0.7, 0.7, 0.75), 'F', G_BOOT[side], 'boot', axes=Fa)
-    J = dict(elbows=elbows, pelvis=pelvis, tv=tv, fwd=fwd, neck=neck, head_c=head_c, hands=hands, shoulder_c=shoulder_c, C=C)
+    J = dict(feet=feet, elbows=elbows, pelvis=pelvis, tv=tv, fwd=fwd, neck=neck, head_c=head_c, hands=hands, shoulder_c=shoulder_c, C=C)
     return prims, J
 
 
@@ -308,6 +310,11 @@ def render(P, cam, hd_cam, rot, W, H, ox, oy, Layer):
     lay.c = c; lay.uv = uv; lay.isuv = isuv & (c != '.')
     lay.depth = t
     lay.uvback = back
+
+    def scr(p):
+        q = J['C'](p)
+        return (ox + q[0] * S, oy + (-q[1] + cam.tilt * q[2]) * S)
+    J['feet_px'] = {k: scr(v) for k, v in J['feet'].items()}
     return lay, (hx, hy), J
 
 
