@@ -187,7 +187,7 @@ function screenSacked(s) {
 
 function screenSquad(s) {
   const t = me();
-  const tb = el('table', {}, el('tr', {}, ...['#', 'Name', 'Pos', 'Age', 'OVR', 'Rating', 'Fit', 'G', 'A', ''].map(h => el('th', {}, h))));
+  const tb = el('table', {}, el('tr', {}, ...['#', 'Name', 'Pos', 'Age', 'OVR', 'Rating', 'Fit', 'G', 'A', 'Avg', ''].map(h => el('th', {}, h))));
   const order = { GK: 0, DF: 1, MF: 2, FW: 3 };
   for (const p of t.players.slice().sort((a, b) => order[ROLE_GROUP[a.role]] - order[ROLE_GROUP[b.role]] || overall(b) - overall(a))) {
     const starting = t.lineup.includes(p.id);
@@ -195,7 +195,9 @@ function screenSquad(s) {
       el('td', {}, p.num), el('td', {}, p.name, p.look.armband ? ' (C)' : ''), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)),
       el('td', {}, p.age), el('td', {}, gradeEl(overall(p)), ' ', overall(p)), el('td', {}, rating(p)),
       el('td', {}, p.injured > 0 ? el('span', { class: 'inj' }, `✚ ${p.injured}w`) : el('div', { class: 'bar', style: 'width:60px' }, el('i', { style: `width:${p.fitness}%` }))),
-      el('td', {}, p.goals), el('td', {}, p.assists), el('td', { class: 'dim' }, starting ? 'XI' : '')));
+      el('td', {}, p.goals), el('td', {}, p.assists),
+      el('td', {}, p.ratings && p.ratings.length ? (r => el('span', { class: 'formchip r' + Math.floor(r) }, r.toFixed(1)))(p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length) : el('span', { class: 'dim' }, '–')),
+      el('td', { class: 'dim' }, starting ? 'XI' : '')));
   }
   s.append(el('div', { class: 'panel' }, el('h2', {}, `${t.name} — squad`), tb));
 }
@@ -351,7 +353,10 @@ function playWeek(myResult) {
   }
   if (myRes) boardReact(W, myRes.res, team(myRes.h), team(myRes.a), table(W).findIndex(r => r.id === W.myTeam) + 1);
   aiTransfers(W);
+  const before = new Map(me().players.map(p => [p.id, overall(p)]));
   weeklyUpdate(W, RNG(W.seed + W.week * 101), W.training || {});
+  const risers = me().players.filter(p => before.has(p.id) && overall(p) > before.get(p.id)).map(p => `${p.name} ${before.get(p.id)}→${overall(p)}`);
+  if (risers.length) W.news.push(`Training: ${risers.slice(0, 4).join(', ')}${risers.length > 4 ? ` +${risers.length - 4} more` : ''} improved.`);
   W.week++;
   save();
 }
