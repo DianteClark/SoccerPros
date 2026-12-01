@@ -77,9 +77,19 @@ def sphere(c, r, mat, grp, kind=None, tb=0.0):
     return Prim(c, np.eye(3), (r, r, r), mat, grp, kind, tb)
 
 
+SMOOTH_CHAINS = False     # portraits: one bone-aligned ellipsoid per segment instead of sphere chains
+
+
 def chain(p0, p1, r0, r1, mat, grp, n=None, kind=None, tb=0.0, t0=0.0, t1=1.0):
     """tapered capsule as a chain of spheres (from fraction t0 to t1 of p0->p1)."""
     p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+    if SMOOTH_CHAINS:
+        a, b = p0 + (p1 - p0) * t0, p0 + (p1 - p0) * t1
+        L = np.linalg.norm(b - a)
+        r = (r0 + r1) / 2
+        A = frame_from(b - a if L > 1e-6 else np.array([0, 1.0, 0]), np.array([1.0, 0, 0]))
+        return [Prim((a + b) / 2, A, (r, r, L / 2 + r * 0.55), mat, grp, kind, tb),
+                sphere(a, r0 * 0.97, mat, grp, kind, tb), sphere(b, r1 * 0.97, mat, grp, kind, tb)]
     L = np.linalg.norm(p1 - p0)
     if n is None:
         n = max(2, int(math.ceil(L * (t1 - t0) / (0.45 * min(r0, r1) + 1e-6))) + 1)

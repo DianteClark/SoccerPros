@@ -68,7 +68,7 @@ def paint_face(c, t, idx, n, pts, prims, A, hcen, face):
         if prims[idx[y, x]].grp != body3.G_HEAD:
             continue
         lam = float(n[y, x] @ LIGHT3)
-        tone = r3.tone_for(lam, 0.12)
+        tone = r3.tone_for(lam, 0.26)
         q = A @ (pts[y, x] - hcen) / np.array(body3.HEAD_R)       # (right, up, fwd) on the cranium scale
         b, cc, a = q
         ch = tch('S', tone)
@@ -115,6 +115,7 @@ def paint_face(c, t, idx, n, pts, prims, A, hcen, face):
 
 
 def render_bust(face_name, look_pose=None):
+    r3.SMOOTH_CHAINS = True
     face = FACES[face_name]
     cam = PCam()
     P = dict(torso=2, head=0, fa=178, fe=176, ba=182, be=184, fl=178, fk=182, bl=182, bk=178, aspread=10, lspread=4, lift=0.0)
@@ -124,9 +125,14 @@ def render_bust(face_name, look_pose=None):
     oy = HCY - (-hc[1] + PT * hc[2]) * PS
     hp, A = head_prims(cam, face, hc)
     prims = [p for p in prims if p.grp not in (body3.G_HEAD,)] + hp
+    # portrait torso: drop the sprite's deltoid balls / armband rings, add one smooth shoulder yoke
+    prims = [p for p in prims if not (p.mat == 'A' or (p.mat == 'U' and p.grp == body3.G_TORSO))]
+    C = J['C']; o = C(np.zeros(3))
+    Tc = np.array([C(np.array([1.0, 0, 0])) - o, C(J['fwd']) - o, C(J['tv']) - o])
+    prims.append(Prim(C(J['shoulder_c'] + J['tv'] * 0.15), Tc, (3.55, 1.4, 1.05), 'J', body3.G_TORSO, 'torso'))
     for p in prims:
-        if p.mat in ('U', 'A'):
-            p.r = p.r * 0.86
+        if p.mat == 'U':
+            p.r = p.r * 0.9
     t, idx, n, pts = r3.cast(prims, PW, PH, ox, oy, PS, PT)
     c, uv, isuv, grp, back = body3.shade_pixels(prims, idx, n, pts, J, cam)
     paint_face(c, t, idx, n, pts, prims, A, hc, face)
@@ -164,7 +170,7 @@ def render_beard(name, cam, face):
         tone = r3.tone_for(lam, 0.0)
         on = False
         mouth = abs(b) < 0.2 and abs(cc + 0.62) < 0.035
-        if kind in ('moustache', 'goatee', 'full') and a > 0.3 and abs(b) < 0.26 and -0.56 < cc < -0.44:
+        if kind in ('moustache', 'goatee', 'full') and a > 0.3 and abs(b) < 0.28 and -0.54 + 0.25 * b * b < cc < -0.47 + 0.25 * b * b:
             on = True
         if kind in ('goatee',) and a > 0.3 and abs(b) < 0.2 and cc < -0.7:
             on = True
