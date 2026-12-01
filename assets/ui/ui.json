@@ -1,0 +1,194 @@
+{
+ "icons": {
+  "names": [
+   "club",
+   "squad",
+   "tactics",
+   "league",
+   "cup",
+   "fixtures",
+   "training",
+   "transfers",
+   "kit",
+   "moves",
+   "play",
+   "settings",
+   "back",
+   "sound_on",
+   "sound_off",
+   "speed",
+   "drawer",
+   "fullscreen",
+   "skip"
+  ],
+  "24": {
+   "file": "icons_24.png",
+   "cell": 26,
+   "icon": 24,
+   "count": 19,
+   "note": "cell i at x = i*26; the 24px icon sits at (1,1) inside the cell with a 1px outline margin"
+  },
+  "48": {
+   "file": "icons_48.png",
+   "cell": 50,
+   "icon": 48,
+   "count": 19,
+   "note": "cell i at x = i*50; the 48px icon sits at (1,1) inside the cell with a 1px outline margin"
+  }
+ },
+ "logo": {
+  "file": "logo.png",
+  "file_2x": "logo_2x.png",
+  "w": 336,
+  "h": 44,
+  "note": "SOCCERPROS wordmark; final colours"
+ },
+ "frames": {
+  "panel": {
+   "file": "panel.png",
+   "w": 48,
+   "h": 48,
+   "slice": [
+    10,
+    10,
+    10,
+    10
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "panel_dark": {
+   "file": "panel_dark.png",
+   "w": 48,
+   "h": 48,
+   "slice": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "button": {
+   "file": "button.png",
+   "w": 48,
+   "h": 24,
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "button_hover": {
+   "file": "button_hover.png",
+   "w": 48,
+   "h": 24,
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "button_pressed": {
+   "file": "button_pressed.png",
+   "w": 48,
+   "h": 24,
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "button_primary": {
+   "file": "button_primary.png",
+   "w": 48,
+   "h": 24,
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "button_primary_hover": {
+   "file": "button_primary_hover.png",
+   "w": 48,
+   "h": 24,
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "button_primary_pressed": {
+   "file": "button_primary_pressed.png",
+   "w": 48,
+   "h": 24,
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "button_gold": {
+   "file": "button_gold.png",
+   "w": 48,
+   "h": 24,
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "tab": {
+   "file": "tab.png",
+   "w": 32,
+   "h": 20,
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  },
+  "tab_active": {
+   "file": "tab_active.png",
+   "w": 32,
+   "h": 20,
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "note": "slice = [top, right, bottom, left] insets in px (CSS border-image-slice); stretch or repeat the middle"
+  }
+ },
+ "background": {
+  "file": "menu_bg.png",
+  "w": 64,
+  "h": 64,
+  "tile": true,
+  "note": "seamless tile, very subtle; draw at 1x or 2x behind menus"
+ },
+ "splash": {
+  "file": "splash.png",
+  "file_2x": "splash_2x.png",
+  "w": 480,
+  "h": 270,
+  "note": "title screen illustration (dusk stadium), opaque"
+ }
+}

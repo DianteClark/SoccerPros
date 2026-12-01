@@ -186,3 +186,15 @@ body_feint use the opposite facing row's sheet flipped horizontally, or just use
   `locked_down` (LOCKED DOWN!), `clash` (CLASH!) - team-recolourable like the others (pass the ability colour as the
   team colour if you like). Tier stamps `tier_b`, `tier_a`, `tier_s`: `card_tier_<t>.png`, 56x56, 8 frames,
   `fixed_colours: true` (no recolour).
+
+### Menu UI art: `assets/ui/ui.json` (generator `tools/ui/menu_ui.py`)
+* Icons: `icons_24.png` (cells 26 px) and `icons_48.png` (cells 50 px), one row; icon `i` at x = i*cell, the icon sits at
+  (1,1) inside its cell with a 1px dark outline margin. Order (`ui.json.icons.names`): club, squad, tactics, league, cup,
+  fixtures, training, transfers, kit, moves, play, settings, back, sound_on, sound_off, speed, drawer, fullscreen, skip.
+  Final colours (light faces + coloured accents, dark outline) - readable on dark panels.
+* Logo: `logo.png` (336x44) and `logo_2x.png` (666x80, drawn natively at 2x - not an upscale). Final colours.
+* 9-slice frames (`ui.json.frames`, `slice` = [top,right,bottom,left] px, CSS `border-image-slice`):
+  `panel` (48x48, slice 10, gold rivets), `panel_dark` (8), `button`, `button_hover`, `button_pressed`, `button_primary`,
+  `button_primary_hover`, `button_primary_pressed`, `button_gold` (48x24, slice 6), `tab`, `tab_active` (32x20, slice 5).
+* `menu_bg.png` - 64x64 seamless, very subtle tile (pinstripes, seat dots, ghost centre-circle).
+* `splash.png` 480x270 (+ `splash_2x.png`) - original dusk stadium title illustration, opaque.
