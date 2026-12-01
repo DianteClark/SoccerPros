@@ -1158,42 +1158,146 @@ export class LiveMatch {
       this.showCard(h.result === 'break' ? 'breakthrough' : 'locked_down', null, { scale: 1, dur: 1.1, y: 70 });
       E.clearHighlight(); return;
     }
+    // one shared close-up: they run at each other, both moves play into the collision, the winner goes through
+    const A = this.A, L = this.L;
+    const fb = { pass: L[LIVE_ACT.pass], shot: L[LIVE_ACT.shot_power], dribble: L[LIVE_ACT.feint], defend: A.slide_tackle, keeper: A.keeper_dive_right_low };
     const side = (pl, ab, dir) => {
-      const a = this.moves[ab.move] || this.moves[FALLBACK_MOVE[ab.cat]];
       const t = this.kitTeam[pl.side];
-      return { pl, ab, a, dir, f: 0, ft: 0, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } };
+      return { pl, ab, a: this.moves[ab.move] || fb[ab.cat] || A.run, dir, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } };
     };
-    const A = side(h.player, h.ability, 'E'), D = side(h.other, h.dAbility, 'W');
-    if (!A.a || !D.a) { E.clearHighlight(); return; }
-    // the defender shows his stance while the attacker plays; his ball-winning move only plays if he wins
-    if (D.ab.cat === 'defend' && this.A.jockey) { D.winA = D.a; D.a = this.A.jockey; D.loop = true; }
+    const atkDir = E.dirOf(h.player.side) > 0 ? 'E' : 'W';
+    const S1 = side(h.player, h.ability, atkDir), S2 = side(h.other, h.dAbility, OPP_DIR[atkDir]);
+    const brk = h.result === 'break', keeper = S2.ab.cat === 'keeper';
+    // what each does after the collision
+    S1.post = brk ? (S1.ab.cat === 'dribble' ? A.run : null) : (S1.ab.cat === 'shot' || S1.ab.cat === 'pass' ? A.idle : (A.tackled || A.fall));
+    S2.pre = keeper ? (A.keeper_ready || A.idle) : (A.jockey || A.idle);
+    S2.post = keeper ? null : brk ? ((S1.ab.tier === 'S' && L.ankle_break) || A.crossed_stumble || A.stunned) : null;
+    S2.after = brk && !keeper ? A.stunned : null;
     const jobs = [];
-    for (const S of [A, D]) for (const a of [S.a, S.winA].filter(Boolean)) for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, S.dir, f, S.cast));
-    this.cut = { clash: true, A, D, result: h.result, t: 0, stage: 'load', tIn: 0 };
+    for (const S of [S1, S2]) for (const a of [S.a, S.pre, S.post, S.after, A.run].filter(Boolean)) for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, S.dir, f, S.cast));
+    this.cut = { clash: true, A: S1, D: S2, result: h.result, keeper, t: 0, stage: 'load', tIn: 0 };
     const cut = this.cut;
-    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; } });
+    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; cut.tIn = 0; } });
     this.audio.whistle('short');
   }
   updateClash(dt) {
     const c = this.cut;
     c.t += dt;
-    if (c.stage === 'load') { c.tIn = Math.min(0.25, c.tIn + dt); if (c.t > 1.8) this.endCut(); return; }
-    if (c.stage === 'in') { c.tIn += dt; if (c.tIn > 0.25) { c.stage = 'play'; c.tPlay = 0; } return; }
+    if (c.stage === 'load') { if (c.t > 1.8) this.endCut(); return; }
+    const next = (st) => { c.stage = st; c.ts = 0; };
+    c.ts = (c.ts || 0) + dt;
+    if (c.stage === 'in') { c.tIn += dt; if (c.tIn > 0.25) next('approach'); return; }
+    if (c.stage === 'approach') { if (c.ts > 0.7) { next('play'); c.tm = 0; } return; }
     if (c.stage === 'play') {
-      c.tPlay += dt;
-      for (const S of [c.A, c.D]) { S.ft += dt * 1000; while ((S.loop || S.f < S.a.frames - 1) && S.ft >= S.a.durations[S.f % S.a.frames]) { S.ft -= S.a.durations[S.f % S.a.frames]; S.f = S.loop ? (S.f + 1) % S.a.frames : S.f + 1; } }
-      if (c.tPlay > 1.5) {
-        c.stage = 'result'; c.tRes = 0; if (c.result === 'break') this.audio.roar(); else this.audio.ooh();
-        if (c.result !== 'break' && c.D.winA) { c.D.a = c.D.winA; c.D.f = 0; c.D.ft = 0; c.D.loop = false; }
-      }
+      // both moves run at 0.75x until the attacker's beat: then freeze on the collision
+      c.tm += dt * 0.75;
+      const beat = c.A.a.contactF ?? Math.floor(c.A.a.frames * 0.55);
+      if (this.frameAt(c.A.a, c.tm) >= beat) { next('impact'); c.tBeat = c.tm; this.audio.kick && this.audio.kick(1); }
       return;
     }
-    if (c.stage === 'result') {
-      c.tRes += dt;
-      const S = c.D; if (!S.loop) { S.ft += dt * 1000; while (S.f < S.a.frames - 1 && S.ft >= S.a.durations[S.f]) { S.ft -= S.a.durations[S.f]; S.f++; } }
-      if (c.tRes > 1.1) { c.stage = 'out'; c.tOut = 0; } return;
+    if (c.stage === 'impact') { if (c.ts > 0.55) { next('result'); if (c.result === 'break') this.audio.roar(); else this.audio.ooh(); } return; }
+    if (c.stage === 'result') { c.tm += dt * 0.75; if (c.ts > 1.5) next('out'); return; }
+    if (c.stage === 'out') { c.tm += dt * 0.75; if (c.ts > 0.35) this.endCut(); }
+  }
+  frameAt(a, secs) { let t = secs * 1000, f = 0; while (f < a.frames - 1 && t >= a.durations[f]) { t -= a.durations[f]; f++; } return f; }
+  // the clash face-off: one stage, both fighters, the collision, the verdict
+  drawClash(g) {
+    const c = this.cut, VW = this.VW, VH = this.VH, A = this.A, S1 = c.A, S2 = c.D;
+    if (c.stage === 'load') return;
+    const kin = Math.min(1, (c.tIn || 0) / 0.25), kout = c.stage === 'out' ? Math.min(1, c.ts / 0.35) : 0, vis = kin * (1 - kout);
+    const S = Math.max(3, Math.round(VH * 0.46 / 36)), dirx = S1.dir === 'E' ? 1 : -1, cx = VW / 2, gy = Math.round(VH * 0.72);
+    const shake = c.stage === 'impact' && c.ts < 0.3 ? Math.round((Math.random() - 0.5) * 6) : 0;
+    g.save(); g.globalAlpha = vis; g.translate(shake, 0);
+    // the grass where they meet, blown up; each half tinted with its fighter's type colour
+    const mx = (S1.pl.x + S2.pl.x) / 2, my = (S1.pl.y + S2.pl.y) / 2, w = VW / S, h = VH / S;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(this.pitch, Math.round(sx(mx) - w / 2), Math.round(sy(my) - h * 0.8), Math.ceil(w), Math.ceil(h), 0, 0, Math.ceil(w) * S, Math.ceil(h) * S);
+    const c1 = TYPES[S1.ab.type].col, c2 = TYPES[S2.ab.type].col;
+    // the power line: where the two auras meet (moves toward the loser after the collision)
+    const res = c.stage === 'result' || c.stage === 'out';
+    const push = res ? Math.min(1, c.ts / 0.4) * (c.result === 'break' ? 1 : -1) : c.stage === 'impact' ? Math.sin(c.ts * 40) * 0.05 : 0;
+    const seam = cx + dirx * push * VW * 0.45;
+    const gl = (x0, x1, col) => { const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(1, rgba(col, 0.32)); g.fillStyle = gr; g.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), VH); };
+    if (dirx > 0) { gl(0, seam, c1); gl(VW, seam, c2); } else { gl(VW, seam, c1); gl(0, seam, c2); }
+    for (let i = 0; i < 20; i++) { const y = (i * 37) % VH, len = 40 + (i * 53) % 140, sp = ((i * 97 + c.t * 700) % (VW / 2)); g.fillStyle = rgba(i % 2 ? c1 : c2, 0.35);
+      if (i % 2) g.fillRect(Math.round(dirx > 0 ? sp - len : VW - sp), y, len, 2); else g.fillRect(Math.round(dirx > 0 ? VW - sp : sp - len), y, len, 2); }
+    const vg = g.createRadialGradient(cx, gy - 60, 60, cx, gy - 60, VW * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,6,12,0.7)'); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
+    // positions: they close in during the approach; afterwards the winner drives through
+    const ap = c.stage === 'approach' ? Math.min(1, c.ts / 0.7) : 1;
+    const gap = c.keeper ? 7 - 2 * ap : 3.4 - 1.9 * ap;           // metres between them (a shot needs room to fly)
+    let x1 = cx - dirx * gap / 2 * PX * S, x2 = cx + dirx * gap / 2 * PX * S;
+    if (res && c.result === 'break' && S1.ab.cat === 'dribble') x1 += dirx * Math.min(3.2, c.ts * 3) * PX * S;
+    if (res && c.result !== 'break' && !c.keeper) x1 -= dirx * Math.min(0.7, c.ts * 1.2) * PX * S;   // knocked back off the ball
+    // keeper clashes: the goal behind him (side-on: near post, far post, crossbar, net)
+    const goalX = x2 + dirx * 1.6 * PX * S;
+    if (c.keeper) {
+      const H2 = 49 * S, dep = 34 * S, nx = goalX, ny = gy + 8 * S;
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
+      for (let k = 1; k < 8; k++) { g.beginPath(); g.moveTo(nx + dirx * k * 3 * S, ny - dep - H2); g.lineTo(nx + dirx * k * 3 * S, ny); g.stroke(); }
+      for (let k = 1; k < 8; k++) { g.beginPath(); g.moveTo(nx, ny - k * H2 / 8); g.lineTo(nx + dirx * 22 * S, ny - k * H2 / 8 - dep * 0.5); g.stroke(); }
+      g.fillStyle = '#f4f4f4';
+      g.fillRect(Math.round(nx - S), Math.round(ny - dep - H2), 2 * S, H2);                   // far post
+      g.fillRect(Math.round(nx - S), Math.round(ny - H2), 2 * S, H2);                         // near post
+      g.beginPath(); g.moveTo(nx - S, ny - H2); g.lineTo(nx + S, ny - H2); g.lineTo(nx + S, ny - dep - H2); g.lineTo(nx - S, ny - dep - H2); g.closePath(); g.fill();  // crossbar
     }
-    if (c.stage === 'out') { c.tOut += dt; if (c.tOut > 0.35) this.endCut(); }
+    const lane = res && c.result === 'break' && S1.ab.cat === 'dribble' ? Math.round(Math.min(1, c.ts * 2) * 9 * S) : 0;
+    const put = (atl, dir, f, cast, x, dy = 0) => { if (!atl) return; const img = this.req(atl, dir, Math.min(f, atl.frames - 1), cast); if (!img) return; const o = atl.origin[dir];
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(Math.round(x - 5 * S), gy + dy - S, 10 * S, 2 * S);
+      g.drawImage(img, Math.round(x - o[0] * S), Math.round(gy + dy - o[1] * S), atl.frame_w * S, atl.frame_h * S); };
+    // attacker
+    let a1 = S1.a, f1 = 0;
+    if (c.stage === 'approach' || c.stage === 'in') { a1 = A.run; f1 = Math.floor(c.t * 12) % A.run.frames; }
+    else if (c.stage === 'play' || c.stage === 'impact') f1 = this.frameAt(S1.a, c.stage === 'impact' ? c.tBeat : c.tm);
+    else { const tt = c.tm; f1 = this.frameAt(S1.a, tt); if (tt * 1000 > S1.a.durations.reduce((x, y) => x + y, 0) && S1.post) { a1 = S1.post; f1 = Math.floor(c.t * 12) % a1.frames; } }
+    // defender
+    let a2 = S2.pre, f2 = Math.floor(c.t * 8) % (S2.pre ? S2.pre.frames : 1);
+    if (c.stage === 'play' || c.stage === 'impact') { a2 = S2.a; f2 = this.frameAt(S2.a, c.stage === 'impact' ? c.tBeat : c.tm); }
+    else if (res) {
+      if (S2.post) { const tt = c.ts * 0.75; a2 = S2.post; f2 = this.frameAt(S2.post, tt); if (S2.after && tt * 1000 > S2.post.durations.reduce((x, y) => x + y, 0) + 150) { a2 = S2.after; f2 = Math.floor(c.t * 9) % a2.frames; } }
+      else { a2 = S2.a; f2 = this.frameAt(S2.a, c.tm); }
+    }
+    const order = lane > 0 ? [[a2, S2, f2, x2, 0], [a1, S1, f1, x1, lane]] : [[a1, S1, f1, x1, 0], [a2, S2, f2, x2, 0]];
+    for (const [atl, Sd, f, x, dy] of order) put(atl, (Sd === S1 && atl === A.run) ? S1.dir : Sd.dir, f, Sd.cast, x, dy);
+    // the ball: at the attacker's feet, or struck at the defender (shots/passes), or won by the defender
+    if (this.ballArt) {
+      const BA = this.ballArt, bf = Math.floor(c.t * 10) % 2; let bx = x1 + dirx * 0.6 * PX * S, by = gy + lane - 5 * S;
+      const struck = (S1.ab.cat === 'shot' || S1.ab.cat === 'pass') && (c.stage === 'impact' || res);
+      if (struck && c.keeper) {
+        // shot: flies at the keeper; through him into the net, or into his gloves
+        const k = c.stage === 'impact' ? 0.82 : Math.min(1, 0.82 + c.ts * 0.9);
+        const tx = c.result === 'break' ? goalX + dirx * 8 * S : x2 - dirx * 0.2 * PX * S, ty = c.result === 'break' ? gy - 30 * S : gy - 20 * S;
+        bx = x1 + dirx * 0.6 * PX * S + (tx - x1 - dirx * 0.6 * PX * S) * k; by = gy - 5 * S + (ty - gy + 5 * S) * k;
+      } else if (struck) { const k = c.stage === 'impact' ? 0.6 : c.result === 'break' ? 0.6 + c.ts * 1.6 : 0.55; bx = x1 + (x2 - x1) * Math.min(1.8, k); by = gy - (c.result === 'break' && res ? 18 + c.ts * 30 : 18) * S / 2; }
+      else if (res && c.result !== 'break') bx = x2 - dirx * 0.6 * PX * S;
+      g.drawImage(BA.img, bf * 5, 0, 5, 5, Math.round(bx - 2.5 * S), Math.round(by), 5 * S, 5 * S);
+    }
+    // the collision: white flash, a shock ring in both colours, sparks
+    if (c.stage === 'impact') {
+      const k = c.ts / 0.55, ix = (x1 + x2) / 2, iy = gy - 18 * S;
+      if (c.ts < 0.1) { g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(-10, 0, VW + 20, VH); }
+      for (const [col, r0] of [[c1, 0], [c2, 14]]) { g.strokeStyle = rgba(col, 1 - k); g.lineWidth = 3 * S / 3; g.beginPath(); g.ellipse(ix, iy, 20 + r0 + k * 160, 10 + r0 / 2 + k * 70, 0, 0, Math.PI * 2); g.stroke(); }
+      for (let i = 0; i < 16; i++) { const an = i / 16 * Math.PI * 2 + i, r = 10 + k * (60 + (i * 13) % 50); g.fillStyle = i % 2 ? rgb(c1) : rgb(c2); g.fillRect(Math.round(ix + Math.cos(an) * r * 1.6), Math.round(iy + Math.sin(an) * r * 0.7), S, S); }
+    }
+    if (res && S2.after) { const hy = gy - 34 * S; for (let i = 0; i < 4; i++) { const an = c.t * 5 + i * 1.57, x = Math.round(x2 + Math.cos(an) * 9 * S), y = Math.round(hy + Math.sin(an) * 2.5 * S); g.fillStyle = i % 2 ? '#f8b800' : '#fcfcfc'; g.fillRect(x - S, y, 3 * S, S); g.fillRect(x, y - S, S, 3 * S); } }
+    g.restore();
+    // name plates for both sides, then the verdict
+    g.save(); g.globalAlpha = vis;
+    const fs = VW < 700 ? 15 : 24; g.font = `${fs}px BoldPixels, ui-monospace, monospace`; g.textBaseline = 'middle';
+    const plate = (Sd, left) => {
+      const col = TYPES[Sd.ab.type].col, label = Sd.ab.name.toUpperCase(), w = g.measureText(label).width + 44, x = left ? 10 : VW - w - 10, y0 = VH - fs - 26;
+      g.fillStyle = rgb(col); g.fillRect(x, y0, w, fs + 14); g.fillStyle = '#000'; g.fillRect(x + 3, y0 + 3, w - 6, fs + 8);
+      g.fillStyle = '#fff'; g.fillText(label, x + 32, y0 + 7 + fs / 2); this.tierBadge(g, Sd.ab, x + 9, y0 + 7 + fs / 2 - 9, 18);
+      g.font = `${Math.round(fs * 0.7)}px BoldPixels, ui-monospace, monospace`; g.textAlign = left ? 'left' : 'right'; g.fillStyle = '#000'; g.fillText(Sd.pl.p.name, (left ? x : x + w) + 1, y0 - 9); g.fillStyle = '#fff'; g.fillText(Sd.pl.p.name, left ? x : x + w, y0 - 10); g.textAlign = 'left';
+      g.font = `${fs}px BoldPixels, ui-monospace, monospace`;
+    };
+    plate(S1, dirx > 0); plate(S2, dirx < 0);
+    if (c.stage === 'approach' || c.stage === 'play') { g.font = `${fs * 2}px BoldPixels, ui-monospace, monospace`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.globalAlpha = vis * (c.stage === 'approach' ? Math.min(1, c.ts * 3) : 1); g.fillText('VS', cx, VH * 0.22); g.textAlign = 'left'; }
+    if (res) {
+      const v = c.result === 'break' ? (c.keeper ? 'GOAL BOUND!' : 'BREAKTHROUGH!') : c.keeper ? 'DENIED!' : 'LOCKED DOWN!', col = c.result === 'break' ? c1 : c2, pop = Math.min(1, c.ts / 0.15);
+      g.globalAlpha = vis; g.font = `${Math.round(fs * 2 * (1.4 - 0.4 * pop))}px BoldPixels, ui-monospace, monospace`; g.textAlign = 'center';
+      g.fillStyle = '#000'; g.fillText(v, cx + 3, VH * 0.26 + 3); g.fillStyle = rgb(col); g.fillText(v, cx, VH * 0.26); g.textAlign = 'left';
+    }
+    g.restore();
   }
   updateCut(dt) {
     const c = this.cut;
@@ -1794,83 +1898,6 @@ export class LiveMatch {
     g.fillText(ab.tier, x + sz / 2, y + sz / 2 + 1);
     g.fillStyle = rgb(ty.col); g.fillRect(x + sz + 3, y, 4, sz);
     g.textAlign = 'left';
-  }
-  drawClash(g) {
-    const c = this.cut, W = this.VW, H = this.VH;
-    const kin = Math.min(1, (c.tIn || 0) / 0.25), kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.35) : 0, vis = kin * (1 - kout);
-    g.save();
-    g.fillStyle = `rgba(4,5,10,${0.6 * vis})`; g.fillRect(0, 0, W, H);
-    const bh = Math.min(H * 0.78, 300) * vis, cy = H / 2;
-    // two halves in each player's colours, a lightning seam down the middle
-    for (const [S, x0, x1] of [[c.A, 0, W / 2], [c.D, W / 2, W]]) {
-      const tc = KIT_COLOURS[this.kitTeam[S.pl.side].kit.jersey];
-      g.save(); g.beginPath(); g.rect(x0, cy - bh / 2, x1 - x0, bh); g.clip();
-      g.fillStyle = '#0b0f14'; g.fillRect(x0, cy - bh / 2, x1 - x0, bh);
-      const dirx = x0 === 0 ? 1 : -1;
-      for (let i = 0; i < 18; i++) {
-        const y = cy - bh / 2 + ((i * 41) % Math.max(1, bh)), len = 60 + (i * 37) % 140;
-        const x = x0 + ((((i * 97 + c.t * 900 * dirx) % (x1 - x0 + 200)) + (x1 - x0 + 200)) % (x1 - x0 + 200)) - 100;
-        g.fillStyle = i % 3 ? rgba(tc.map(v => v * 0.55), 1) : rgba(TYPES[S.ab.type].col, 0.9);
-        g.fillRect(Math.round(x), Math.round(y), len, i % 4 ? 2 : 3);
-      }
-      const img = this.req(S.a, S.dir, Math.min(S.f, S.a.frames - 1), S.cast);
-      if (img) {
-        const sc = Math.max(2, Math.min(5, Math.round(bh * 0.5 / 48))), o = S.a.origin[S.dir];
-        g.imageSmoothingEnabled = false;
-        g.drawImage(img, Math.round((x0 + x1) / 2 - o[0] * sc), Math.round(cy + bh * 0.36 - o[1] * sc), S.a.frame_w * sc, S.a.frame_h * sc);
-        if (S === c.A && !S.a.ball_in_sheet && this.ballArt && !(c.stage === 'result' && c.result !== 'break')) {
-          const BA = this.ballArt, bs = Math.max(1, sc - 1), fr = Math.floor(c.t * 10) % BA.frames;
-          g.drawImage(BA.img, fr * BA.frame, 0, BA.frame, BA.frame, Math.round((x0 + x1) / 2 + 9 * sc - BA.centre[0] * bs), Math.round(cy + bh * 0.36 - BA.frame * bs), BA.frame * bs, BA.frame * bs);
-        }
-      }
-      g.restore();
-    }
-    g.fillStyle = '#fff';
-    for (let y = cy - bh / 2; y < cy + bh / 2; y += 6) g.fillRect(Math.round(W / 2 + Math.sin(y * 0.3 + c.t * 30) * 3) - 1, Math.round(y), 3, 6);
-    // name plates with tier badges
-    const plate = (S, left) => {
-      g.font = `bold ${W < 700 ? 13 : 17}px ui-monospace, monospace`; g.textBaseline = 'middle';
-      const label = S.ab.name.toUpperCase(), w = g.measureText(label).width + 40;
-      const x = left ? 10 : W - w - 10, y = cy - bh / 2 + 8;
-      g.fillStyle = rgb(TYPES[S.ab.type].col); g.fillRect(x, y, w, 26); g.fillStyle = '#0b0f14'; g.fillRect(x + 2, y + 2, w - 4, 22);
-      this.tierBadge(g, S.ab, x + 6, y + 5, 16);
-      g.fillStyle = '#fff'; g.fillText(label, x + 32, y + 13);
-      g.font = '11px ui-monospace, monospace'; g.fillStyle = '#cbd5e1';
-      g.fillText(`${TYPES[S.ab.type].icon} ${S.pl.p.name}`, x + 4, y + 38);
-    };
-    plate(c.A, true); plate(c.D, false);
-    // VS, then the verdict
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    const typ = t => t === 'tech' ? 'technique' : t;
-    if (c.stage === 'play') {
-      const ci = this.fxImg(`clash_${typ(c.A.ab.type)}.png`);
-      if (ci) { const f = Math.min(7, Math.floor((c.tPlay || 0) * 1000 / 75) % 8), sc = W < 700 ? 2 : 3; g.drawImage(ci, f * 96, 0, 96, 72, Math.round(W / 2 - 48 * sc), Math.round(cy - 36 * sc), 96 * sc, 72 * sc); }
-    }
-    if (c.stage === 'result' || c.stage === 'out') {
-      const brk = c.result === 'break', S = brk ? c.A : c.D;
-      const fi = this.fxImg(`${brk ? 'breakthrough' : 'locked_down'}_${typ(S.ab.type)}.png`);
-      if (fi) { const f = Math.min(9, Math.floor((c.tRes ?? 1.3) * 1000 / 80)), sc = W < 700 ? 2 : 3; const X = brk ? W * 0.75 : W * 0.25; g.drawImage(fi, f * 96, 0, 96, 96, Math.round(X - 48 * sc), Math.round(cy - 48 * sc), 96 * sc, 96 * sc); }
-    }
-    if (c.stage === 'play' || c.stage === 'in' || c.stage === 'load') {
-      g.font = `bold ${W < 700 ? 26 : 34}px ui-monospace, monospace`; g.fillStyle = '#000'; g.fillText('VS', W / 2 + 2, cy + 2); g.fillStyle = '#f2c230'; g.fillText('VS', W / 2, cy);
-    }
-    if (c.stage === 'result' || c.stage === 'out') {
-      const brk = c.result === 'break', S = brk ? c.A : c.D;
-      const k = Math.min(1, (c.tRes ?? 1) / 0.15), sz = Math.round((W < 700 ? 40 : 56) * (1.6 - 0.6 * k));
-      const word = brk ? 'BREAKTHROUGH!' : 'LOCKED DOWN!';
-      const cardKey = brk ? 'breakthrough' : 'locked_down';
-      if (this.cardMeta && this.cardImgs && this.cardImgs[cardKey]) {
-        this.card = null; const M_ = this.cardMeta.cards[cardKey], img = this.cardCanvas(cardKey, S.pl.side);
-        if (img) { const sc = W < 700 ? 1 : 2, w = M_.frame_w * sc, h = M_.frame_h * sc, f = Math.min(M_.frames - 1, Math.floor((c.tRes || 0) * 12)); g.drawImage(img, f * M_.frame_w, 0, M_.frame_w, M_.frame_h, Math.round(W / 2 - w / 2), Math.round(cy - h / 2), w, h); }
-      } else {
-        g.font = `bold ${sz}px ui-monospace, monospace`;
-        g.fillStyle = '#000'; g.fillText(word, W / 2 + 3, cy + 3);
-        g.fillStyle = rgb(TYPES[S.ab.type].col); g.fillText(word, W / 2, cy);
-      }
-      g.font = '12px ui-monospace, monospace'; g.fillStyle = '#fff';
-      g.fillText(brk ? `${c.A.pl.p.name} beats ${c.D.pl.p.name}` : `${c.D.pl.p.name} shuts down ${c.A.pl.p.name}`, W / 2, cy + (W < 700 ? 36 : 48));
-    }
-    g.restore(); g.textAlign = 'left';
   }
   drawCut(g) {
     const c = this.cut;
