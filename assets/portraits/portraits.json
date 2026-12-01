@@ -2,8 +2,9 @@
  "cell": 64,
  "head_centre": [
   32,
-  25
+  27
  ],
+ "scale": 7.5,
  "faces": [
   {
    "name": "oval",

@@ -17,10 +17,10 @@ from r3 import tch, Prim, sphere, LIGHT3, TONE_OF
 from v2 import Layer, SLOTS, SLOT_BASE
 import export2 as X
 
-PS = 6.0            # px per world unit
+PS = 7.5            # px per world unit
 PT = 0.18           # gentle camera tilt for portraits
 PW, PH = 64, 64
-HCX, HCY = 32, 25   # head centre in the portrait
+HCX, HCY = 32, 27   # head centre in the portrait
 
 
 class PCam:
@@ -199,7 +199,7 @@ def main():
     for f in os.listdir(out):
         if f.endswith('.png'):
             os.remove(os.path.join(out, f))
-    meta = dict(cell=64, head_centre=[HCX, HCY], faces=[], hair=[], beards=[], accessories=[],
+    meta = dict(cell=64, head_centre=[HCX, HCY], scale=PS, faces=[], hair=[], beards=[], accessories=[],
                 order='hair back -> bust -> beard -> hair front -> accessory',
                 note='slot colours exactly as assets/sprites/slots.json (4 tones per base); bust UV sheet like actor UVs')
     face0 = None
