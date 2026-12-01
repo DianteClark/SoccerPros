@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Automated QA for NES3 sheets. Writes ../qa_report.txt and exits 1 on hard failures.
+
+Checks every frame of every direction, for the bare body and for every hair / headband / pattern combination:
+  gap      a colour pixel touching transparency (silhouette outline must be closed)        HARD
+  border   any pixel on the outer row/column of the frame (clipping risk)                   HARD
+  stray    a colour pixel with no 4-neighbour of the same colour family (hands, boot tips
+           and hair-spike tips are allowed)                                                 HARD if > 0
+  sliver   1-px colour runs squeezed between two outline pixels (muddy cluster metric)      reported
+  static   two consecutive frames with identical silhouettes (dead frame)                   HARD
+  contact  ball centre within 3.6 px of the touching toe on contact/touch frames                     HARD
+  slide    planted toe drift vs body travel on distance cycles (E row)                      HARD if > 1 px
+"""
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import rig3 as R  # noqa: E402
+
+RGB2ID = {tuple(v): i for i, v in enumerate(R.SLOTS.values())}
+ALLOW_LONE = {"skin", "boots", "hair", "headband", "forearm", "sleeve"}
+
+
+def slots(img):
+    a = np.array(img)
+    s = np.full(a.shape[:2], -1, int)
+    for rgb, i in RGB2ID.items():
+        s[np.all(a[:, :, :3] == rgb, axis=2) & (a[:, :, 3] == 255)] = i
+    return s
+
+
+def over(base, ov):
+    o = base.copy()
+    o[ov >= 0] = ov[ov >= 0]
+    return o
+
+
+def check_frame(s):
+    H, W = s.shape
+    f = s >= 0
+    col = f & (s != R.OUT)
+    pad = np.pad(f, 1)
+    nb_empty = ~pad[:-2, 1:-1] | ~pad[2:, 1:-1] | ~pad[1:-1, :-2] | ~pad[1:-1, 2:]
+    gap = int((col & nb_empty).sum())
+    border = int(f[0, :].sum() + f[-1, :].sum() + f[:, 0].sum() + f[:, -1].sum())
+    stray = 0
+    sliver = 0
+    for y in range(H):
+        for x in range(W):
+            v = s[y, x]
+            if v < 0 or v == R.OUT:
+                continue
+            nb = [s[y + dy, x + dx] if 0 <= y + dy < H and 0 <= x + dx < W else -1
+                  for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            if not any(n >= 0 and R.FAM[n] == R.FAM[v] for n in nb) and R.FAM[v] not in ALLOW_LONE:
+                stray += 1
+            if (nb[0] == R.OUT and nb[1] == R.OUT) and (nb[2] == R.OUT and nb[3] == R.OUT):
+                sliver += 1
+    return gap, border, stray, sliver
+
+
+def qa_move(name, lines):
+    at = json.load(open(os.path.join(ROOT, name, "atlas.json")))
+    meta = json.load(open(os.path.join(ROOT, name, ".qa_meta.json")))
+    fw, fh, n = at["frame_w"], at["frame_h"], at["frames"]
+    load = lambda k: slots(Image.open(os.path.join(ROOT, name, at["sheets"][k])).convert("RGBA"))  # noqa: E731
+    body = load("body")
+    layers = {k: load(k) for k in at["sheets"] if k != "body"}
+    hard = 0
+    tot = dict(gap=0, border=0, stray=0, sliver=0, static=0, contact=0, slide=0)
+    combos = [("bald", None, None)] + [(h, None, None) for h in R.HAIRS] + [(h, "band", None) for h in R.HAIRS + ["bald"]] \
+        + [(h, None, p) for p in R.PATTERNS for h in R.HAIRS + ["bald"]]
+    for r, d in enumerate(R.DIRS):
+        prev = None
+        for c in range(n):
+            box = (slice(r * fh, (r + 1) * fh), slice(c * fw, (c + 1) * fw))
+            b = body[box]
+            for h, band, pat in combos:
+                s = b
+                if h != "bald":
+                    s = over(s, layers["hair_" + h][box])
+                if band:
+                    s = over(s, layers["headband_" + h][box])
+                if pat:
+                    p = layers[f"pattern_{pat}_{h}"][box]
+                    m = (p >= 0) & np.isin(s, [R.ID["jersey"], R.ID["jersey_s"]])
+                    s = s.copy()
+                    s[m] = p[m]
+                g, bo, st, sl = check_frame(s)
+                tot["gap"] += g
+                tot["border"] += bo
+                tot["stray"] += st
+                tot["sliver"] += sl
+                if g or bo or st:
+                    lines.append(f"  {name} {d} f{c} hair={h} band={bool(band)} pat={pat}: gap={g} border={bo} stray={st}")
+            sil = b >= 0
+            if prev is not None and np.array_equal(sil, prev):
+                tot["static"] += 1
+                lines.append(f"  {name} {d} f{c}: identical silhouette to f{c - 1}")
+            prev = sil
+    # ball contact
+    ev = at.get("events", {})
+    checks = []
+    if "contact" in ev:
+        checks.append((ev["contact"], 0))
+    for k, leg in (("touch_R", 0), ("receive_R", 0), ("touch_L", 1), ("receive_L", 1)):
+        for f in ev.get(k, []):
+            checks.append((f, leg))
+    if "ball" in at:
+        x0, y0 = meta["bbox"][:2]
+        ox, oy = at["origin"]["E"]
+        for d in R.DIRS:
+            for f, leg in checks:
+                bl = at["ball"][d][f]
+                if bl is None:
+                    continue
+                toe = meta["toes"][d][f][leg]
+                tx, ty = toe[0] - x0 - ox, toe[1] - y0 - oy
+                dist = ((bl[0] - tx) ** 2 + (bl[1] - bl[2] - 2 - ty) ** 2) ** 0.5  # ball centre vs toe
+                if dist > 3.6:
+                    tot["contact"] += 1
+                    lines.append(f"  {name} {d} f{f}: ball {dist:.1f}px from the toe")
+    # foot slide on distance cycles (E row): planted toe x + body travel must stay constant
+    if at.get("cycle") == "distance":
+        mv = json.load(open(os.path.join(ROOT, "moves", name + ".json")))
+        tr = mv["body_travel_px_per_frame"]
+        for leg, key in ((0, "R"), (1, "L")):
+            planted = [f for f, p in enumerate(mv["frames"]) if abs(p[key]["foot"][2] - R.ANKLE_Z) < 0.05]
+            for a, b in zip(planted, planted[1:]):
+                if b != a + 1:
+                    continue
+                xa = meta["toes"]["E"][a][leg][0] + a * tr
+                xb = meta["toes"]["E"][b][leg][0] + b * tr
+                if abs(xa - xb) > 1.01:
+                    tot["slide"] += 1
+                    lines.append(f"  {name} E {key} f{a}->f{b}: planted toe drifts {xb - xa:+.1f}px")
+    for k in ("gap", "border", "stray", "static", "contact", "slide"):
+        if tot[k]:
+            hard += 1
+    return tot, hard
+
+
+def main():
+    names = sys.argv[1:] or [n[:-5] for n in sorted(os.listdir(os.path.join(ROOT, "moves"))) if n.endswith(".json")]
+    lines, summary, hard = [], [], 0
+    for nm in names:
+        detail = []
+        tot, h = qa_move(nm, detail)
+        hard += h
+        summary.append(f"{nm:10s} " + " ".join(f"{k}={v}" for k, v in tot.items()) + ("  OK" if not h else "  FAIL"))
+        lines += detail[:60]
+    txt = "NES3 QA (every dir x frame x 30 hair/headband/pattern combos)\n" + "\n".join(summary) + "\n\n" + "\n".join(lines)
+    open(os.path.join(ROOT, "qa_report.txt"), "w").write(txt + "\n")
+    print(txt[:3000])
+    sys.exit(1 if hard else 0)
+
+
+if __name__ == "__main__":
+    main()

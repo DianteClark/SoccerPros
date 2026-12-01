@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""NES3 previews: <move>_8dir GIFs (4x2 grid, 3x), moves_showcase.gif (SE, 2 kits, 4x), preview_ingame.png (2x).
+The preview plays the engine's part too: blob shadow, root motion for one-shots, ball after contact."""
+import math
+import os
+import sys
+
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import recolor3 as RC  # noqa: E402
+
+DIRS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]
+GRASS, GRASS2, LINE = (72, 152, 60), (64, 140, 54), (236, 240, 230)
+SHADOW = Image.open(os.path.join(ROOT, "shadow.png")).convert("RGBA")
+BALL = Image.open(os.path.join(ROOT, "ball.png")).convert("RGBA")
+
+KIT_A = dict(jersey="#d8312c", jersey2="#ffffff", shorts="#ffffff", socks="#d8312c", boots="#24222c")
+KIT_B = dict(jersey="#1f8a4c", jersey2="#f4f4f0", pattern="stripes", shorts="#1c2230", socks="#f4f4f0", boots="#f0f0f0")
+LOOK_A = dict(KIT_A, skin="light", hair_shape="short", hair="dark", headband="#ffffff")
+LOOK_B = dict(KIT_B, skin="dark", hair_shape="afro", hair="black", sleeves="long")
+
+
+def draw_ball(canvas, x, y, h, roll, streak=0, ang=0.0):
+    sh = SHADOW.resize((5, 2), Image.NEAREST)
+    canvas.alpha_composite(sh, (int(x) - 2, int(y) - 1))
+    cx, cy = x, y - h - 2
+    if streak:
+        d = ImageDraw.Draw(canvas)
+        dx, dy = math.cos(ang), math.sin(ang) * 0.75
+        n = math.hypot(dx, dy)
+        dx, dy = dx / n, dy / n
+        for i in range(int(streak)):
+            t = i + 3
+            a = int(220 * (1 - i / streak))
+            px, py = cx - dx * t, cy - dy * t
+            d.point((px, py), fill=(255, 255, 240, a))
+            if i < streak * 0.5:
+                d.point((px, py + 1), fill=(255, 255, 240, a))
+    canvas.alpha_composite(BALL.crop(((roll % 2) * 5, 0, (roll % 2) * 5 + 5, 5)), (int(round(cx - 2)), int(round(cy - 2))))
+
+
+class Player:
+    def __init__(self, look):
+        self.look = look
+        self.cache = {}
+
+    def get(self, anim):
+        if anim not in self.cache:
+            at = RC.atlas(anim)
+            body = RC.make(anim, self.look)
+            fx = Image.open(os.path.join(ROOT, anim, at["fx"])) if "fx" in at else None
+            self.cache[anim] = (at, body, fx)
+        return self.cache[anim]
+
+    def draw(self, canvas, anim, d, f, gx, gy, ball=True, flight=None):
+        at, body, fx = self.get(anim)
+        fw, fh = at["frame_w"], at["frame_h"]
+        r = at["dirs"].index(d)
+        ox, oy = at["origin"][d]
+        box = (f * fw, r * fh, (f + 1) * fw, (r + 1) * fh)
+        sx, sy, sw = at["shadow"][d][f]
+        canvas.alpha_composite(SHADOW.resize((sw, 4), Image.NEAREST), (gx + sx - sw // 2, gy + sy - 2))
+        if fx is not None:
+            canvas.alpha_composite(fx.crop(box), (gx - ox, gy - oy))
+        b = at.get("ball", {}).get(d, [None] * at["frames"])[f] if ball else None
+        if b and not b[3]:
+            draw_ball(canvas, gx + b[0], gy + b[1], b[2], f)
+        canvas.alpha_composite(body.crop(box), (gx - ox, gy - oy))
+        if b and b[3]:
+            draw_ball(canvas, gx + b[0], gy + b[1], b[2], f)
+        if flight:  # engine-owned ball after contact
+            draw_ball(canvas, *flight)
+
+
+def grass(W, H, band=16):
+    im = Image.new("RGBA", (W, H), GRASS + (255,))
+    d = ImageDraw.Draw(im)
+    for x in range(0, W, band):
+        if (x // band) % 2:
+            d.rectangle((x, 0, x + band - 1, H), fill=GRASS2 + (255,))
+    return im
+
+
+def up(im, k):
+    return im.resize((im.width * k, im.height * k), Image.NEAREST)
+
+
+def save_gif(frames, durs, name):
+    pal = [f.convert("RGB").quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+           for f in frames]
+    pal[0].save(os.path.join(ROOT, name), save_all=True, append_images=pal[1:], duration=durs, loop=0, disposal=1)
+    print(name, frames[0].size, len(frames))
+
+
+def timeline(at, d, f):
+    """cumulative root motion (px) before frame f, and engine ball after contact"""
+    rx = ry = 0.0
+    if "root_px" in at:
+        for i in range(f):
+            rx += at["root_px"][d][i][0]
+            ry += at["root_px"][d][i][1]
+    flight = None
+    c = at.get("events", {}).get("contact")
+    if c is not None and "ball" in at and f > c:
+        bx, by, bh, _ = at["ball"][d][c]
+        ang = math.radians(DIRS.index(d) * 45)
+        k = f - c
+        dist = 16 * k + 4
+        flight = (bx + dist * math.cos(ang), by + dist * math.sin(ang) * 0.75, 2 + 3 * k, f, 14 + 4 * k, ang)
+    return rx, ry, flight
+
+
+CELLS = {"run": (40, 44), "crossover": (44, 44), "tackle": (100, 72), "powershot": (100, 76)}
+
+
+def grid_gif(anim, look=LOOK_A, k=3):
+    p = Player(look)
+    at = p.get(anim)[0]
+    cw, ch = CELLS[anim]
+    loops = 2 if at.get("loop") else 1
+    seq = [(f, at["durations"][f]) for _ in range(loops) for f in range(at["frames"])]
+    if not at.get("loop"):
+        seq.append((at["frames"] - 1, 500))
+    frames, durs = [], []
+    for f, ms in seq:
+        im = grass(cw * 4, ch * 2)
+        for i, d in enumerate(DIRS):
+            cell = Image.new("RGBA", (cw, ch))
+            ang = math.radians(i * 45)
+            tot = sum(m for m in at.get("root_m", [0])) * 16
+            gx = int(cw / 2 - math.cos(ang) * tot * 0.45)
+            gy = int(ch * 0.62 - math.sin(ang) * tot * 0.75 * 0.45)
+            if anim == "powershot":
+                gx = int(cw / 2 - math.cos(ang) * 26)
+                gy = int(ch * 0.58 - math.sin(ang) * 16)
+            rx, ry, fl = timeline(at, d, f)
+            if fl:
+                fl = (gx + int(rx) + fl[0], gy + int(ry) + fl[1]) + fl[2:]
+            p.draw(cell, anim, d, f, gx + int(round(rx)), gy + int(round(ry)), flight=fl)
+            im.alpha_composite(cell, ((i % 4) * cw, (i // 4) * ch))
+        frames.append(up(im, k))
+        durs.append(ms)
+    save_gif(frames, durs, f"{anim}_8dir.gif")
+
+
+def showcase_gif(k=4):
+    ps = [Player(LOOK_A), Player(LOOK_B)]
+    cw, ch = 96, 64
+    seq = []
+    for anim, reps in (("run", 2), ("crossover", 2), ("powershot", 1), ("tackle", 1)):
+        at = ps[0].get(anim)[0]
+        for _ in range(reps):
+            for f in range(at["frames"]):
+                seq.append((anim, f, at["durations"][f]))
+        if not at.get("loop"):
+            seq.append((anim, at["frames"] - 1, 450))
+    frames, durs = [], []
+    for anim, f, ms in seq:
+        im = grass(cw * 2, ch)
+        at = ps[0].get(anim)[0]
+        for i, p in enumerate(ps):
+            cell = Image.new("RGBA", (cw, ch))
+            gx, gy = 30, 30
+            rx, ry, fl = timeline(at, "SE", f)
+            if fl:
+                fl = (gx + int(rx) + fl[0], gy + int(ry) + fl[1]) + fl[2:]
+            p.draw(cell, anim, "SE", f, gx + int(round(rx)), gy + int(round(ry)), flight=fl)
+            im.alpha_composite(cell, (i * cw, 0))
+        frames.append(up(im, k))
+        durs.append(ms)
+    save_gif(frames, durs, "moves_showcase.gif")
+
+
+def ingame(k=2):
+    W, H = 858 // k, 396 // k
+    im = grass(W, H, band=27)
+    dr = ImageDraw.Draw(im)
+    cx, cy = W // 2, H // 2
+    dr.line((cx, 0, cx, H), fill=LINE)
+    rx, ry = int(9.15 * 16), int(9.15 * 12)
+    dr.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), outline=LINE)
+    dr.rectangle((cx - 1, cy - 1, cx, cy), fill=LINE)
+    A = [dict(KIT_A, skin=s, hair_shape=h, hair=c, headband=b) for s, h, c, b in [
+        ("light", "short", "dark", "#ffffff"), ("dark", "afro", "black", None), ("tan", "spiky", "black", None),
+        ("pale", "long", "ginger", None), ("brown", "bald", "black", None)]]
+    B = [dict(KIT_B, skin=s, hair_shape=h, hair=c, headband=b, sleeves=sl) for s, h, c, b, sl in [
+        ("dark", "afro", "black", None, "long"), ("light", "long", "blonde", "#1f8a4c", "short"),
+        ("brown", "short", "black", None, "short"), ("tan", "spiky", "dark", "#ffffff", "short"),
+        ("pale", "bald", "grey", None, "long")]]
+    spots = [
+        (A[0], "crossover", "E", 1, 196, 104, True), (A[1], "run", "SE", 5, 150, 150, False),
+        (A[2], "run", "E", 2, 70, 80, False), (A[3], "run", "NE", 6, 130, 46, False),
+        (A[4], "powershot", "W", 3, 96, 176, True),
+        (B[0], "tackle", "W", 4, 238, 114, False), (B[1], "run", "W", 3, 300, 60, False),
+        (B[2], "run", "SW", 1, 330, 160, False), (B[3], "run", "W", 6, 380, 110, False),
+        (B[4], "run", "S", 4, 262, 176, False),
+    ]
+    spots.sort(key=lambda s: s[5])
+    for look, anim, d, f, x, y, ball in spots:
+        Player(look).draw(im, anim, d, f, x, y, ball=ball)
+    up(im, k).convert("RGB").save(os.path.join(ROOT, "preview_ingame.png"))
+    print("preview_ingame.png", (W * k, H * k))
+
+
+if __name__ == "__main__":
+    which = sys.argv[1:] or ["grids", "showcase", "ingame"]
+    if "grids" in which:
+        for a in ("run", "tackle", "crossover", "powershot"):
+            grid_gif(a)
+    if "showcase" in which:
+        showcase_gif()
+    if "ingame" in which:
+        ingame()
