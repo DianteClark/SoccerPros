@@ -92,7 +92,7 @@ function decorate(g, home, away) {
 }
 
 // art-team stadium (assets/stadium): crowd strips, ad boards, corner flags, recoloured per club
-async function loadStadium(home, away) {
+async function loadStadium(home, away, night = false) {
   try {
     const meta = await (await fetch('assets/stadium/stadium.json')).json();
     const map = {}; for (const v of Object.values(meta.slots)) map[v.rgb.join(',')] = v;
@@ -115,13 +115,15 @@ async function loadStadium(home, away) {
     };
     const bases = { home: H, home2: H2, away: A, away2: A2, seat: [44, 50, 62], board: H, board2: [245, 245, 240] };
     const crowd = {};
-    for (const k of ['home_idle', 'home_cheer', 'away_idle', 'away_cheer']) crowd[k] = await recolour(`crowd_${k}.png`, bases);
-    const boardsA = await recolour('ad_boards.png', bases);
-    const boardsB = await recolour('ad_boards.png', { ...bases, board: A, board2: [20, 22, 28] });
+    const nf = night && meta.files['crowd_home_idle_night.png'] ? '_night' : '';
+    for (const k of ['home_idle', 'home_cheer', 'away_idle', 'away_cheer']) crowd[k] = await recolour(`crowd_${k}${nf}.png`, bases);
+    const bfile = night && meta.files['ad_boards_night.png'] ? 'ad_boards_night.png' : 'ad_boards.png';
+    const boardsA = await recolour(bfile, bases);
+    const boardsB = await recolour(bfile, { ...bases, board: A, board2: [20, 22, 28] });
     const flag = await recolour('corner_flag.png', bases);
     let track = null;
     try { track = { h: await recolour('track_h.png', { ...bases, track: [186, 78, 58] }), v: await recolour('track_v.png', { ...bases, track: [186, 78, 58] }) }; } catch (e) { /* optional */ }
-    return { meta, crowd, boards: [boardsA, boardsB], flag, track };
+    return { meta, crowd, boards: [boardsA, boardsB], flag, track, night: !!nf };
   } catch (e) { return null; }
 }
 
@@ -290,7 +292,8 @@ export class LiveMatch {
   }
 
   async preload(progress) {
-    const st = this.stadium = await loadStadium(this.home, this.away);
+    const st = this.stadium = await loadStadium(this.home, this.away, !!this.E.weather.night);
+    await this.loadCards();
     const art = await loadArtPitch(this.home, this.away, !st, this.E.weather);
     if (art) { this.pitch = art.canvas; this.goalArt = art.goals; }
     if (st) {
@@ -437,14 +440,20 @@ export class LiveMatch {
       else if (e.type === 'shot' && e.move && this.speed <= 2) au.cheer(0.18);
       if (e.type === 'foul') this.officialAct(ref, 'ref_whistle');
       else if (e.type === 'yellow' || e.type === 'red') { if (ref.look.act) ref.look.act.next = this.A['ref_card_' + e.type]; else this.officialAct(ref, 'ref_card_' + e.type); }
-      else if (e.type === 'pen') { this.banner = { text: e.scored ? 'SCORED!' : 'MISSED!', sub: e.text, t: 0, dur: 1.4, big: true }; if (e.scored) this.excite = 2; }
+      else if (e.type === 'pen') { if (!(e.scored ? this.showCard('goal', e.team, { sub: e.text, dur: 1.5 }) : this.showCard('save', 1 - e.team, { sub: e.text, dur: 1.5 }))) this.banner = { text: e.scored ? 'SCORED!' : 'MISSED!', sub: e.text, t: 0, dur: 1.4, big: true }; if (e.scored) this.excite = 2; }
       else if (e.type === 'goal') { this.officialAct(ref, 'ref_point', null, LEN / 2, WID / 2); this.clipPending = 50; this.lastGoalText = `${e.min}'  ${e.text}`; }
       else if (['throw', 'corner', 'goalkick'].includes(e.type)) {
         const b = this.E.ball, ar = this.refs.slice(1).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
         this.officialAct(ar, 'linesman_flag_up');
       }
-      if (e.type === 'goal') { this.banner = { text: 'GOAL!', sub: e.text.replace(/^GOAL! /, ''), t: 0, dur: 2.6, big: true }; this.excite = 4; }
+      if (e.type === 'goal') { if (!this.showCard('goal', e.team, { sub: e.text.replace(/^GOAL! /, ''), dur: 2.8 })) this.banner = { text: 'GOAL!', sub: e.text.replace(/^GOAL! /, ''), t: 0, dur: 2.6, big: true }; this.excite = 4; }
+      else if (e.type === 'penalty' && this.speed <= 2) this.showCard('penalty', e.team, { dur: 2 });
+      else if (e.type === 'offside' && this.speed <= 2) this.showCard('offside', null, { scale: 1, dur: 1.6, y: 60 });
+      else if (e.type === 'save' && e.move && this.speed <= 2) this.showCard('save', e.team, { scale: 1, dur: 1.5, y: 60 });
       if ((e.type === 'halftime' || e.type === 'fulltime') && !this.E.so) this.statCard = { t: 0, dur: e.type === 'halftime' ? 4 : 5, title: e.type === 'halftime' ? 'HALF-TIME' : 'FULL-TIME' };
+      if (['halftime', 'fulltime', 'kickoff'].includes(e.type) && this.statCard && e.type !== 'kickoff') { /* card shows instead of banner */ }
+      if (e.type === 'kickoff') this.showCard('kick_off', null, { scale: 1, dur: 1.8, y: 96 });
+      if (e.type === 'halftime' || e.type === 'fulltime') this.showCard(e.type === 'halftime' ? 'half_time' : 'full_time', null, { scale: 1, dur: this.statCard ? this.statCard.dur : 3, y: 20 });
       if (['halftime', 'fulltime', 'kickoff'].includes(e.type) && this.statCard && e.type !== 'kickoff') { /* card shows instead of banner */ }
       else if (['halftime', 'fulltime', 'kickoff'].includes(e.type)) {
         const W = this.E.weather, cond = e.type === 'kickoff' ? [W.night ? 'Under the lights' : null, W.rain ? 'Rain' : W.overcast ? 'Overcast' : null].filter(Boolean).join(' · ') : '';
@@ -460,6 +469,7 @@ export class LiveMatch {
     const E = this.E;
     if (this.banner) { this.banner.t += dt; if (this.banner.t > this.banner.dur) this.banner = null; }
     if (this.statCard) { this.statCard.t += dt; if (this.statCard.t > this.statCard.dur) this.statCard = null; }
+    if (this.card) { this.card.t += dt; if (this.card.t > this.card.dur) this.card = null; }
     this.excite = Math.max(0, this.excite - dt);
     if (this.cut) { this.updateCut(dt); return; }
     if (this.replay) {
@@ -742,11 +752,80 @@ export class LiveMatch {
     }
     this.drawScene();
   }
+  drawStands(g, ox, oy, cf = 0) {
+    if (this.stadium) {
+      const f = Math.floor(this.t * (this.excite > 0 ? 8 : 5)) % 4;
+      g.drawImage(this.crowd[(this.excite > 0 ? 4 : 0) + f], -ox, -oy - 2);
+      if (oy < 80) {
+        const B = this.stadium.meta.files['ad_boards.png'];
+        for (let i = 0, x = sx(-4); x < sx(LEN + 4); i++, x += B.board_w) if (x - ox > -B.board_w && x - ox < this.VW) g.drawImage(this.stadium.boards[i % 2], 0, (i % B.count) * B.board_h, B.board_w, B.board_h, x - ox, this.boardTop - oy, B.board_w, B.board_h);
+      }
+      const F = this.flagF, ff = Math.floor(this.t * 1000 / F.ms) % F.frames;
+      for (const fx of [0, LEN]) for (const fy of [0, WID]) g.drawImage(this.stadium.flag, ff * F.frame_w, 0, F.frame_w, F.frame_h, Math.round(sx(fx) - ox - F.pole_foot[0]), Math.round(sy(fy) - oy - F.pole_foot[1]), F.frame_w, F.frame_h);
+    } else g.drawImage(this.crowd[cf], -ox, -oy);
+  }
+
+  // ---------------------------------------------------------------- pixel title cards (assets/ui)
+  async loadCards() {
+    try {
+      const meta = await (await fetch('assets/ui/goal_card.json')).json();
+      const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/ui/' + src; });
+      this.cardMeta = meta; this.cardImgs = {};
+      for (const [k, c] of Object.entries(meta.cards)) this.cardImgs[k] = await img(c.file);
+      this.cardCache = new Map();
+    } catch (e) { this.cardMeta = null; }
+  }
+  cardCanvas(kind, side) {
+    const key = kind + ':' + side;
+    if (this.cardCache.has(key)) return this.cardCache.get(key);
+    const im = this.cardImgs[kind]; if (!im) return null;
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), map = {};
+    for (const [slot, tones] of Object.entries(this.cardMeta.slots)) for (const [tone, rgbv] of Object.entries(tones)) map[rgbv.join(',')] = [slot, tone];
+    const kt = side == null ? null : this.kitTeam[side].kit;
+    const light = c3 => 0.3 * c3[0] + 0.59 * c3[1] + 0.11 * c3[2];
+    let main = kt ? KIT_COLOURS[kt.jersey] : [242, 194, 48], sec = kt ? KIT_COLOURS[kt.trim] : [70, 50, 20];
+    if (kt && light(main) < 60) [main, sec] = [sec, main];
+    const bases = { team: main, team2: light(sec) > light(main) - 20 && Math.abs(light(sec) - light(main)) < 40 ? main.map(v => v * 0.5) : sec };
+    for (let i = 0; i < d.data.length; i += 4) {
+      if (!d.data[i + 3]) continue;
+      const hit = map[`${d.data[i]},${d.data[i + 1]},${d.data[i + 2]}`];
+      if (!hit) continue;
+      const v = toneRGB(hit[0], hit[1], bases);
+      d.data[i] = v[0]; d.data[i + 1] = v[1]; d.data[i + 2] = v[2];
+    }
+    g.putImageData(d, 0, 0);
+    this.cardCache.set(key, c);
+    return c;
+  }
+  showCard(kind, side = null, { scale = 2, dur = 2.4, y = null, sub = '' } = {}) {
+    if (!this.cardMeta || !this.cardImgs[kind]) return false;
+    this.card = { kind, side, scale: this.VW < 700 ? Math.max(1, scale - 1) : scale, dur, t: 0, y, sub };
+    return true;
+  }
+  drawCard(g) {
+    const C = this.card, M_ = this.cardMeta.cards[C.kind], img = this.cardCanvas(C.kind, C.side);
+    if (!img) return;
+    let ms = C.t * 1000, f = 0;
+    const tot = M_.durations.reduce((a, b) => a + b, 0);
+    if (ms < tot) { while (f < M_.frames - 1 && ms >= M_.durations[f]) { ms -= M_.durations[f]; f++; } }
+    else { const lp = M_.durations.slice(M_.loop_from).reduce((a, b) => a + b, 0); ms = (ms - tot) % lp; f = M_.loop_from; while (f < M_.frames - 1 && ms >= M_.durations[f]) { ms -= M_.durations[f]; f++; } }
+    const out = Math.max(0, (C.t - C.dur + 0.25) / 0.25);
+    const w = M_.frame_w * C.scale, h = M_.frame_h * C.scale, x = Math.round((this.VW - w) / 2), y = Math.round(C.y ?? (this.VH / 2 - h / 2 - 10));
+    g.save(); g.globalAlpha = 1 - Math.min(1, out); g.imageSmoothingEnabled = false;
+    if (C.scale >= 2) { g.fillStyle = 'rgba(11,15,20,0.55)'; g.fillRect(0, y + h * 0.12, this.VW, h * 0.76); }
+    g.drawImage(img, f * M_.frame_w, 0, M_.frame_w, M_.frame_h, x, y, w, h);
+    if (C.sub) { g.font = 'bold 15px ui-monospace, monospace'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(C.sub, this.VW / 2 + 1, y + h + 9); g.fillStyle = '#fff'; g.fillText(C.sub, this.VW / 2, y + h + 8); g.textAlign = 'left'; }
+    g.restore();
+  }
+
   // ---------------------------------------------------------------- weather + floodlights
   drawAtmosphere(g, ox, oy) {
     const W = this.E.weather, VWp = this.VW, VHp = this.VH;
     if (W.night) {
       g.fillStyle = 'rgba(4,8,30,0.55)'; g.fillRect(0, 0, VWp, VHp);
+      if (this.stadium && this.stadium.night && oy < M) { g.save(); g.beginPath(); g.rect(0, 0, VWp, M - oy - 2); g.clip(); this.drawStands(g, ox, oy); g.restore(); }
       g.save(); g.globalCompositeOperation = 'lighter';
       for (const [mx, my] of [[-6, -8], [LEN + 6, -8], [-6, WID + 8], [LEN + 6, WID + 8], [LEN / 2, -10]]) {
         const X = sx(mx) - ox, Y = sy(my) - oy, R = 760;
@@ -808,16 +887,7 @@ export class LiveMatch {
     const oy = Math.round(Math.max(0, Math.min(this.pitch.height - this.VH, sy(this.cam.y) - this.VH / 2)));
     g.drawImage(this.pitch, -ox, -oy);
     const cf = this.excite > 0 ? (Math.floor(this.t * 8) & 1) : Math.floor(this.t * 1.3 + 0.5) % 7 === 0 ? 1 : 0;
-    if (this.stadium) {
-      const f = Math.floor(this.t * (this.excite > 0 ? 8 : 5)) % 4;
-      g.drawImage(this.crowd[(this.excite > 0 ? 4 : 0) + f], -ox, -oy - 2);
-      if (oy < 80) {
-        const B = this.stadium.meta.files['ad_boards.png'];
-        for (let i = 0, x = sx(-4); x < sx(LEN + 4); i++, x += B.board_w) if (x - ox > -B.board_w && x - ox < this.VW) g.drawImage(this.stadium.boards[i % 2], 0, (i % B.count) * B.board_h, B.board_w, B.board_h, x - ox, this.boardTop - oy, B.board_w, B.board_h);
-      }
-      const F = this.flagF, ff = Math.floor(this.t * 1000 / F.ms) % F.frames;
-      for (const fx of [0, LEN]) for (const fy of [0, WID]) g.drawImage(this.stadium.flag, ff * F.frame_w, 0, F.frame_w, F.frame_h, Math.round(sx(fx) - ox - F.pole_foot[0]), Math.round(sy(fy) - oy - F.pole_foot[1]), F.frame_w, F.frame_h);
-    } else g.drawImage(this.crowd[cf], -ox, -oy);
+    this.drawStands(g, ox, oy, cf);
     // depth-sorted scene: players, officials, ball, near goal frames
     const items = [];
     for (const pl of E.players) items.push({ y: pl.y, pl });
@@ -915,6 +985,7 @@ export class LiveMatch {
       g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[1].kit.jersey]); g.fillRect(13 + Math.round(234 * ph), 45, 234 - Math.round(234 * ph), 4);
     }
     if (this.statCard) this.drawStatCard(g);
+    if (this.card && this.cardMeta) this.drawCard(g);
     // radar
     {
       const RW = this.VW < 700 ? 96 : 132, RH = Math.round(RW * WID / LEN), X0 = this.VW - RW - 12, Y0 = this.VH - RH - 12;
