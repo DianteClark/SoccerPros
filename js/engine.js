@@ -809,16 +809,27 @@ export class Engine {
 
   move(pl, dt, urgency) {
     const slow = (pl.stun > 0 ? 0.35 : 1) * (0.84 + 0.16 * pl.stamina);
-    const dx = pl.tx - pl.x, dy = pl.ty - pl.y, d = hyp(dx, dy);
+    // off-ball targets are low-passed (no dithering when the shape shifts every think) and players settle instead of creeping
+    const calm = urgency < 0.9 && !(this.ball.owner === pl);
+    if (calm) { const k = 1 - Math.exp(-dt / 0.3); pl.stx = (pl.stx ?? pl.tx) + (pl.tx - (pl.stx ?? pl.tx)) * k; pl.sty = (pl.sty ?? pl.ty) + (pl.ty - (pl.sty ?? pl.ty)) * k; }
+    else { pl.stx = pl.tx; pl.sty = pl.ty; }
+    const dx = pl.stx - pl.x, dy = pl.sty - pl.y, d = hyp(dx, dy);
+    if (calm) { if (pl.settled && d < 1.3) { pl.vx *= 0.8; pl.vy *= 0.8; if (hyp(pl.vx, pl.vy) < 0.15) pl.vx = pl.vy = 0; this.drift(pl, dt); return; } pl.settled = d < 0.45; }
+    else pl.settled = false;
     if (pl.boost) { pl.boost.t -= dt; if (pl.boost.t <= 0) pl.boost = null; }
     const vmax = pl.vmax * urgency * slow * (this.ball.owner === pl ? 0.86 : 1) * (pl.boost ? pl.boost.k : 1);
-    const want = d > 0.05 ? Math.min(vmax, d * 2.2) : 0;           // arrive smoothly
+    const want = d > 0.05 ? Math.min(vmax, Math.max(d * 2.2, d > 0.6 ? 1.6 : 0)) : 0;   // arrive smoothly, but walk with purpose
     const wx = d > 0.05 ? dx / d * want : 0, wy = d > 0.05 ? dy / d * want : 0;
     const ax = wx - pl.vx, ay = wy - pl.vy, al = hyp(ax, ay), amax = pl.acc * dt;
     if (al > amax) { pl.vx += ax / al * amax; pl.vy += ay / al * amax; } else { pl.vx = wx; pl.vy = wy; }
     pl.x = clamp(pl.x + pl.vx * dt, -2, LEN + 2); pl.y = clamp(pl.y + pl.vy * dt, -2, WID + 2);
     const v = hyp(pl.vx, pl.vy);
     pl.stamina = clamp(pl.stamina - (0.00055 + Math.max(0, v - 4) * 0.00035) * (pl.gk ? 0.3 : 1) * dt * TIME_SCALE / 12 * (1.12 - pl.s.speed / 600), 0.3, 1);
+  }
+
+  // a settled player still moves his position (stamina/clamps) without walking
+  drift(pl, dt) {
+    pl.x = clamp(pl.x + pl.vx * dt, -2, LEN + 2); pl.y = clamp(pl.y + pl.vy * dt, -2, WID + 2);
   }
 
   separate(dt) {
@@ -1046,8 +1057,9 @@ export class Engine {
 
   // support play: from the shape spot, drift to a nearby point that is open and has a clear lane from the carrier
   findSpace(pl, tx, ty, carrier) {
-    if (pl.spaceT && this.clock - pl.spaceT < 7 && pl.space) return pl.space;
-    pl.spaceT = this.clock + this.r() * 3;
+    if (pl.spaceT && this.clock - pl.spaceT < 5 && pl.space) return [clamp(tx + pl.space[0], 2, LEN - 2), clamp(ty + pl.space[1], 2, WID - 2)];
+    pl.spaceT = this.clock + this.r() * 2;
+    const mates = this.mates(pl).filter(m => m !== pl && m !== carrier && !m.gk);
     let best = [tx, ty], bs = -1e9;
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2, r = i === 0 ? 0 : 3 + (i % 3) * 2;
@@ -1062,11 +1074,13 @@ export class Engine {
         const dd = hyp(o.x - (carrier.x + (cx - carrier.x) * t), o.y - (carrier.y + (cy - carrier.y) * t));
         lane += Math.exp(-(dd * dd) / 2);
       }
-      const prog = (cx - carrier.x) * this.dirOf(pl.side) / 30;
-      const sc = open * 0.4 - lane * 1.2 + prog * 0.6 - r * 0.06 - (L < 6 ? 1 : 0) - (L > 35 ? 0.8 : 0);
+      const prog = (cx - carrier.x) * this.dirOf(pl.side) / 22;
+      let crowd = 0;
+      for (const m of mates) { const dm = hyp((m.stx ?? m.x) - cx, (m.sty ?? m.y) - cy); if (dm < 6) crowd += (6 - dm) / 6; }
+      const sc = open * 0.4 - lane * 1.2 + prog * 0.6 - r * 0.06 - crowd * 0.9 - (L < 5 ? 1 : 0) - (L > 28 ? 0.8 : 0);
       if (sc > bs) { bs = sc; best = [cx, cy]; }
     }
-    pl.space = best;
+    pl.space = [best[0] - tx, best[1] - ty];
     return best;
   }
 

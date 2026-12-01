@@ -634,24 +634,35 @@ export class LiveMatch {
           }
         }
       }
-      const sp = Math.hypot(pl.vx, pl.vy);
-      // facing: velocity when moving, ball when standing; a new facing must persist before we switch
-      let want;
-      // defenders jockeying near the ball face it while they shuffle; everyone else faces where they run
+      // smoothed velocity: the AI re-targets every few frames, raw velocity jitters
+      const kv = 1 - Math.exp(-dt / 0.1);
+      L.svx = (L.svx ?? pl.vx) + (pl.vx - (L.svx ?? pl.vx)) * kv; L.svy = (L.svy ?? pl.vy) + (pl.vy - (L.svy ?? pl.vy)) * kv;
+      const sp = Math.hypot(L.svx, L.svy);
+      // facing: where he runs; the ball when standing, jockeying or drifting slowly into position
       const jockey = pl.jockey && sp < 4.5 && Math.hypot(b.x - pl.x, b.y - pl.y) < 7;
-      if (sp > 0.9 && !jockey) want = dirFromVec(pl.vx * PX, pl.vy * PY);
-      else want = dirFromVec((b.x - pl.x) * PX, (b.y - pl.y) * PY);
-      if (want !== L.dir) {
-        if (want === L.cand) L.candT += dt; else { L.cand = want; L.candT = 0; }
-        const hold = sp > 0.9 ? 0.09 : 0.35;
-        if (L.candT > hold) { L.dir = want; L.cand = null; }
-      } else L.cand = null;
+      L.faceBall = jockey || sp < 1.3 || (b.owner && b.owner !== pl && sp < 2.4 && b.owner.side !== pl.side && Math.hypot(b.x - pl.x, b.y - pl.y) < 12);
+      const fvx = L.faceBall ? (b.x - pl.x) * PX : L.svx * PX, fvy = L.faceBall ? (b.y - pl.y) * PY : L.svy * PY;
+      if (Math.hypot(fvx, fvy) > 1e-3) {
+        // angular hysteresis: only turn once the heading is clearly in the next sector (stops N/NE/N flicker)
+        const want = dirFromVec(fvx, fvy), cur = DIRS8.indexOf(L.dir) * Math.PI / 4;
+        let da = Math.atan2(fvy, fvx) - cur; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+        if (want !== L.dir && Math.abs(da) > Math.PI / 8 + 0.14) {
+          if (want === L.cand) L.candT += dt; else { L.cand = want; L.candT = 0; }
+          const hold = L.faceBall ? (Math.abs(da) > 2 ? 0.12 : 0.28) : Math.abs(da) > 1.9 ? 0 : sp > 3 ? 0.04 : 0.1;
+          if (L.candT > hold) { L.dir = want; L.cand = null; }
+        } else L.cand = null;
+      }
       // stride-synced run cycle: ~3.9 m per 8 frames at sprint, never slower than a jog cadence
       L.speed = sp;
+      // gait with hysteresis so players near a threshold don't flip walk/jog/run every frame
+      const gt = L.gait || 'walk';
+      L.gait = gt === 'walk' ? (sp > 2.5 ? (sp > 5.4 ? 'run' : 'jog') : 'walk')
+        : gt === 'jog' ? (sp < 1.9 ? 'walk' : sp > 5.5 ? 'run' : 'jog')
+        : (sp < 4.8 ? (sp < 1.9 ? 'walk' : 'jog') : 'run');
       L.ready = pl.gk && Math.abs(b.x - E.ownGoalX(pl.side)) < 35 && b.owner !== pl;
       this.locoMode(pl, L, sp, dt);
       // gait-matched cycle: one full cycle per stride length (walk 1.5 m, jog 2.6 m, sprint 3.9 m)
-      L.cyc = (L.cyc || 0) + (sp > 0.35 ? sp * dt / this.stride(sp) : 0);
+      this._gait = L.gait; L.cyc = (L.cyc || 0) + (sp > 0.35 ? sp * dt / this.stride(sp) : 0); this._gait = null;
       L.phase += Math.max(sp, 3.2) * dt * (8 / 3.9) * (sp > 0.35 ? 1 : 0) + (sp <= 0.35 ? dt * 4 : 0);
     }
     // goal celebration
@@ -669,7 +680,7 @@ export class LiveMatch {
     const E = this.E, b = E.ball, A = this.A, LV = this.L || {};
     L.mode = null; L.modeA = null; L.rev = false;
     if (L.act) return;
-    const fxs = pl.vx * PX, fys = pl.vy * PY;
+    const fxs = (L.svx ?? pl.vx) * PX, fys = (L.svy ?? pl.vy) * PY;
     // sharp cuts at speed
     const head = Math.atan2(fys, fxs);
     if (sp > 4.8 && L.lastHead != null && (L.turnCd || 0) <= 0) {
@@ -701,11 +712,11 @@ export class LiveMatch {
       L.rev = (E.dirOf(pl.side) > 0 ? 1 : -1) * pl.vy < 0;
       return;
     }
-    // defenders: face the ball and shuffle / backpedal instead of turning their backs
-    if (pl.jockey && sp > 0.3 && sp < 4.6 && db < 8 && (A.jockey || A.backpedal)) {
+    // defenders (and anyone drifting while watching the ball): face it and shuffle / backpedal instead of moonwalking
+    if (((pl.jockey && sp < 4.6 && db < 8) || (L.faceBall && sp < 2.6)) && sp > 0.3 && (A.jockey || A.backpedal)) {
       const fx = (b.x - pl.x) * PX, fy = (b.y - pl.y) * PY, fl = Math.hypot(fx, fy) || 1, vl = Math.hypot(fxs, fys) || 1;
       const cos = (fx * fxs + fy * fys) / (fl * vl);
-      L.dir = dirFromVec(fx, fy); L.cand = null;
+      if (pl.jockey) { L.dir = dirFromVec(fx, fy); L.cand = null; }
       if (cos < -0.55 && A.backpedal) { L.mode = 'back'; L.modeA = A.backpedal; L.cyc2 = (L.cyc2 || 0) + sp * dt / (A.backpedal.stride_m || 1.1); return; }
       if (cos < 0.55 && A.jockey) {
         L.mode = 'jockey'; L.modeA = A.jockey; L.cyc2 = (L.cyc2 || 0) + sp * dt / (A.jockey.stride_m || 0.9);
@@ -718,8 +729,9 @@ export class LiveMatch {
   // metres travelled per full gait cycle (atlas stride_m when the art provides it)
   stride(sp) {
     const A = this.A;
-    if (sp < 2.2) return (A.walk && A.walk.stride_m) || 1.15;
-    if (sp < 5.2) return (A.jog && A.jog.stride_m) || 1.9;
+    const gt = this._gait;
+    if (gt ? gt === 'walk' : sp < 2.2) return (A.walk && A.walk.stride_m) || 1.15;
+    if (gt ? gt === 'jog' : sp < 5.2) return (A.jog && A.jog.stride_m) || 1.9;
     return (A.run && A.run.stride_m) || 2.8;
   }
   advanceAct(L, dt) {
@@ -786,13 +798,11 @@ export class LiveMatch {
     const E = this.E, b = E.ball;
     for (const o of this.refs) {
       let tx, ty;
-      if (o.kind === 'ref') { tx = b.x - 7 * Math.sign(b.x - LEN / 2 || 1) * 0.6; ty = b.y + (b.y < WID / 2 ? 9 : -9); }
+      if (o.kind === 'ref') { tx = b.x - 7 * Math.sign(b.x - LEN / 2 || 1) * 0.6; ty = b.y + (b.y < WID / 2 ? 6 : -6); }
       else {
         // follow the second-last defender of the side defending this AR's half
-        const half = o.top ? 1 : 0, defSide = o.top ? 1 : 0;
-        const xs = E.players.filter(p => p.side === defSide).map(p => p.x).sort((a, c) => defSide ? c - a : a - c);
-        const line = xs[1] ?? (half ? LEN * 0.75 : LEN * 0.25);
-        tx = o.top ? Math.max(LEN / 2, Math.max(line, b.x)) : Math.min(LEN / 2, Math.min(line, b.x));
+        // 8v8 has no offside: linesmen just shadow play in their half
+        tx = o.top ? Math.max(LEN / 2, b.x) : Math.min(LEN / 2, b.x);
         ty = o.top ? -1.4 : WID + 1.4;
       }
       const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy);
@@ -939,7 +949,7 @@ export class LiveMatch {
     }
     else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : A.idle;
     else if (L.runA) a = L.runA;
-    else a = L.speed < 2.2 && A.walk ? A.walk : L.speed < 5.2 && A.jog ? A.jog : A.run;
+    else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : A.run;
     if (f == null) f = moving && L.cyc != null ? Math.floor(L.cyc * a.frames) % a.frames : Math.floor(L.phase) % a.frames;
     if (!this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy)) this.sprite(g, A.idle, L.dir, 0, L.cast, x, y, ox, oy);
   }
