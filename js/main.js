@@ -178,7 +178,7 @@ function screenSquad(s) {
     tb.append(el('tr', { class: 'click', onclick: () => show('player', p.id) },
       el('td', {}, p.num), el('td', {}, p.name, p.look.armband ? ' (C)' : ''), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)),
       el('td', {}, p.age), el('td', {}, gradeEl(overall(p)), ' ', overall(p)), el('td', {}, rating(p)),
-      el('td', {}, el('div', { class: 'bar', style: 'width:60px' }, el('i', { style: `width:${p.fitness}%` }))),
+      el('td', {}, p.injured > 0 ? el('span', { class: 'inj' }, `✚ ${p.injured}w`) : el('div', { class: 'bar', style: 'width:60px' }, el('i', { style: `width:${p.fitness}%` }))),
       el('td', {}, p.goals), el('td', {}, p.assists), el('td', { class: 'dim' }, starting ? 'XI' : '')));
   }
   s.append(el('div', { class: 'panel' }, el('h2', {}, `${t.name} — squad`), tb));
@@ -319,6 +319,14 @@ function playWeek(myResult) {
     const isMine = h === W.myTeam || a === W.myTeam;
     for (const t of [team(h), team(a)]) if (t.id !== W.myTeam) autoLineup(t);
     const res = isMine && myResult ? myResult : simulate(team(h), team(a), (W.seed * 1000 + W.week * 37 + h * 7 + a) >>> 0, { detail: false });
+    if (!(isMine && myResult && myResult.live)) {
+      const ir = RNG(W.seed * 3 + W.week * 977 + h * 13 + a);
+      for (const t of [team(h), team(a)]) if (ir() < 0.14) {
+        const xi = t.lineup.map(id => t.players.find(p => p.id === id)).filter(p => p && !(p.injured > 0));
+        const p = xi[Math.floor(ir() * xi.length)];
+        if (p) { p.injured = 1 + Math.floor(ir() * 3); if (t.id === W.myTeam) W.news.push(`Injury: ${p.name} is out for ${p.injured} week${p.injured > 1 ? 's' : ''}.`); }
+      }
+    }
     W.results.push({ week: W.week, home: h, away: a, hg: res.hg, ag: res.ag });
     if (isMine) W.news.push(`Week ${W.week + 1}: ${team(h).name} ${res.hg}-${res.ag} ${team(a).name}`);
   }
@@ -342,14 +350,28 @@ function newSeason() {
 // apply a live-engine result to player records (sim.js does this itself for quick sims)
 function applyLive(res, home, away) {
   const byId = id => home.players.find(p => p.id === id) || away.players.find(p => p.id === id);
+  for (const inj of res.injuries || []) { const p = byId(inj.id); if (p) { p.injured = inj.weeks; if (home.players.includes(p) && home.id === W.myTeam || away.players.includes(p) && away.id === W.myTeam) W.news.push(`Injury: ${p.name} is out for ${inj.weeks} week${inj.weeks > 1 ? 's' : ''}.`); } }
   for (const g of res.scorers) { if (g.id != null) byId(g.id).goals++; if (g.assist != null) byId(g.assist).assists++; }
   const r = RNG(W.seed + W.week * 13);
   for (const ids of res.lineups) for (const id of ids) { const p = byId(id); p.apps++; if (res.ratings && res.ratings[id]) p.ratings = (p.ratings || []).slice(-9).concat(res.ratings[id]); p.fitness = Math.max(55, p.fitness - 18 - Math.floor(r() * 8)); }
 }
 
+// the assistant swaps injured players out of your XI (keeps the rest of your picks)
+function coverInjuries(t) {
+  const roles = formationRoles(t.formation);
+  t.lineup.forEach((id, i) => {
+    const p = t.players.find(x => x.id === id);
+    if (!p || !(p.injured > 0)) return;
+    const pool = t.players.filter(x => !t.lineup.includes(x.id) && !(x.injured > 0) && (x.role === 'GK') === (roles[i] === 'GK'));
+    const sub = pool.sort((a, b) => rating({ ...b, role: roles[i] }) - rating({ ...a, role: roles[i] }))[0];
+    if (sub) { t.lineup[i] = sub.id; W.news.push(`Assistant: ${sub.name} starts in place of the injured ${p.name}.`); }
+  });
+}
+
 async function screenMatch(s, { watch }) {
   const nf = nextFixture();
   if (!nf) return show('hub');
+  coverInjuries(me());
   for (const t of [nf.home, nf.away]) if (t.id !== W.myTeam) autoLineup(t);
   const seed = (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0;
   const commit = res => { if (nf.cup) playCup(res); else playWeek(res); };
@@ -371,7 +393,7 @@ async function screenMatch(s, { watch }) {
   const mgr = el('div', { class: 'panel' });
   const mgrid = el('div', { class: 'grid2 matchgrid', style: 'display:none' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
   s.append(cv, bar, mgrid);
-  const SHOW = new Set(['pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
+  const SHOW = new Set(['injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
@@ -401,7 +423,7 @@ async function screenMatch(s, { watch }) {
       const isQ = queued.some(q => q.outId === pl.p.id);
       tb.append(el('tr', { class: subOut === pl.p.id ? 'sel' : '' },
         el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[pl.role] }, pl.role)),
-        el('td', {}, pl.p.name, pl.yellow ? el('span', { class: 'ycard' }) : ''),
+        el('td', {}, pl.p.name, pl.yellow ? el('span', { class: 'ycard' }) : '', pl.injured ? el('span', { class: 'inj' }, ' ✚ hurt') : ''),
         el('td', {}, el('div', { class: 'stam' }, el('div', { style: `width:${st}%;background:${st > 70 ? '#3ecf6e' : st > 50 ? '#f2c230' : '#e5484d'}` }))),
         el('td', {}, isQ ? el('span', { class: 'dim' }, 'off next') : (E.subsUsed[mySide] + queued.length < 5 ? el('button', { class: 'small', onclick: () => { subOut = subOut === pl.p.id ? null : pl.p.id; drawMgr(); } }, subOut === pl.p.id ? 'cancel' : 'sub') : ''))));
     }

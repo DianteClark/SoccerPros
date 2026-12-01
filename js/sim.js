@@ -104,6 +104,7 @@ export function simulate(home, away, seed, { detail = true } = {}) {
 export function weeklyUpdate(world, r, focus = {}) {
   for (const t of world.teams) for (const p of t.players) {
     p.fitness = Math.min(100, p.fitness + 22);
+    if (p.injured > 0) p.injured--;
     const youth = p.age < 24 ? 1 : p.age < 29 ? 0.5 : 0.15;
     const keys = Object.keys(p.stats);
     const f = focus[t.id];

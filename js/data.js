@@ -187,7 +187,8 @@ export function autoLineup(t) {
   const roles = formationRoles(t.formation);
   const taken = new Set();
   t.lineup = roles.map(role => {
-    const pool = t.players.filter(p => !taken.has(p.id));
+    let pool = t.players.filter(p => !taken.has(p.id) && !(p.injured > 0));
+    if (!pool.some(p => (role === 'GK') === (p.role === 'GK'))) pool = t.players.filter(p => !taken.has(p.id));
     let best = null, bs = -1;
     for (const p of pool) {
       const fit = (p.role === role ? 6 : ROLE_GROUP[p.role] === ROLE_GROUP[role] ? 0 : -25) + (role === 'GK' ? (p.role === 'GK' ? 0 : -99) : (p.role === 'GK' ? -99 : 0));

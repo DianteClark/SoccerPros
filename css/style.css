@@ -96,3 +96,5 @@ tr.top td:first-child { color: var(--accent2); } tr.bottom td:first-child { colo
 .xip { text-align: center; font-size: 11px; background: #0b0f14; border: 1px solid var(--line); border-radius: 4px; padding: 4px 2px; }
 .xip canvas { display: block; margin: 0 auto 2px; }
 .xin { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.inj { color: #e5484d; font-size: 11px; font-weight: bold; }

@@ -30,6 +30,7 @@ export class Engine {
     this.stats = { shots: [0, 0], onTarget: [0, 0], poss: [0, 0], passes: [0, 0], corners: [0, 0], fouls: [0, 0], yellows: [0, 0], reds: [0, 0] };
     this.ment = [home, away].map(t => ({ defensive: -1, balanced: 0, attacking: 1 })[t.mentality] || 0);
     this.cards = [];
+    this.injuries = [];
     this.players = [];
     for (const side of [0, 1]) {
       const t = this.teams[side], F = FORMATIONS[t.formation];
@@ -92,7 +93,14 @@ export class Engine {
   // the computer manager: tired or booked players come off from the hour mark
   aiSubs() {
     for (const side of [0, 1]) {
-      if (side === this.human || this.subsUsed[side] >= 3 || this.clock < 3600) continue;
+      if (side === this.human) continue;
+      const hurt = this.players.find(p => p.side === side && p.injured && !this.subQueue.some(q => q.outId === p.p.id));
+      if (hurt && this.subsUsed[side] < 5) {
+        const opts = this.bench(side).filter(p => (p.role === 'GK') === hurt.gk && !this.subQueue.some(q => q.inId === p.id));
+        const pick = opts.filter(p => ROLE_GROUP[p.role] === ROLE_GROUP[hurt.role]).sort((a, c) => overall(c) - overall(a))[0] || opts[0];
+        if (pick) { this.requestSub(side, hurt.p.id, pick.id); continue; }
+      }
+      if (this.subsUsed[side] >= 3 || this.clock < 3600) continue;
       const due = Math.floor((this.clock - 3600) / 600) + 1;            // up to one per 10 minutes
       if (this.subsUsed[side] + this.subQueue.filter(q => q.side === side).length >= Math.min(3, due)) continue;
       const tired = this.players.filter(p => p.side === side && !p.gk && !this.subQueue.some(q => q.outId === p.p.id))
@@ -430,7 +438,7 @@ export class Engine {
     if (pl.y < 4) ay += (4 - pl.y) * 0.4; if (pl.y > WID - 4) ay -= (pl.y - WID + 4) * 0.4;
     const l2 = hyp(ax, ay) || 1;
     pl.dribble = [ax / l2, ay / l2];
-    pl.cd = 0.35;
+    pl.cd = 0.45 + this.r() * 0.2;
   }
 
   // ---------------------------------------------------------------- per-step AI + movement
@@ -640,7 +648,7 @@ export class Engine {
       if (mv.length && this.hlCooldown <= 0 && this.r() < 0.25) this.queueHighlight('defense', best, mv[mv.length - 1]);
       this.log('intercept', best.side, best, this.say(`${best.p.name} intercepts.`, `${best.p.name} reads it and steps in.`, `Cut out by ${best.p.name}.`));
     }
-    b.owner = best; b.last = best; b.pass = null; b.shot = null; best.cd = 0.25 + this.r() * 0.25; best.dribble = null;
+    b.owner = best; b.last = best; b.pass = null; b.shot = null; best.cd = 0.45 + this.r() * 0.55 - (best.s.pass + best.s.dribble) / 1000; best.dribble = null;
   }
 
   tackles(dt) {
@@ -786,6 +794,11 @@ export class Engine {
     const cr = this.r();
     if (cr < 0.007 && !pl.gk) this.card(pl, 'red');
     else if (cr < 0.2 + (inBox ? 0.15 : 0)) this.card(pl, 'yellow');
+    if (this.r() < 0.035 && !o.injured) {
+      o.injured = 1 + Math.floor(this.r() * 4); o.stamina = Math.min(o.stamina, 0.3);
+      this.injuries.push({ id: o.p.id, weeks: o.injured });
+      this.log('injury', o.side, o, `${o.p.name} is hurt and is struggling to continue.`);
+    }
     if (inBox) this.setRestart('penalty', o.side, 0, 0, o);
     else this.setRestart('freekick', o.side, o.x, o.y, o);
     return true;
@@ -818,7 +831,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.98 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (1.03 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1);
     const save = this.r() < p;
     const hold = save && this.r() < (st.catch || 60) / 130 && zAt < 2;
@@ -882,7 +895,7 @@ export class Engine {
   result() {
     const tp = this.stats.poss[0] + this.stats.poss[1] || 1;
     for (const sd of [0, 1]) this.stats.onTarget[sd] = this.events.filter(e => (e.type === 'goal' && e.team === sd) || (e.type === 'save' && e.team === 1 - sd)).length;
-    return { hg: this.score[0], ag: this.score[1], events: this.events, scorers: this.scorers, cards: this.cards, live: true, pens: this.pens || null,
+    return { hg: this.score[0], ag: this.score[1], events: this.events, scorers: this.scorers, cards: this.cards, injuries: this.injuries, live: true, pens: this.pens || null,
       lineups: this.teams.map((t, i) => this.players.concat(this.offPitch || []).filter(p => p.side === i).map(p => p.p.id)),
       ratings: this.ratings(),
       stats: { possession: [Math.round(100 * this.stats.poss[0] / tp), Math.round(100 * this.stats.poss[1] / tp)], shots: this.stats.shots, onTarget: this.stats.onTarget,
