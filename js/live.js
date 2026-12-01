@@ -133,7 +133,29 @@ async function loadArtPitch(home, away, deco = true) {
     const g = c.getContext('2d'); g.drawImage(base, 0, 0);
     if (deco) decorate(g, home, away);
     const goals = [];
-    for (const [k, side] of [['left', 0], ['right', 1]]) { const G = meta.goals[k]; goals.push({ side, img: await img(G.file), x: G.x, y: G.y }); }
+    for (const [k, side] of [['left', 0], ['right', 1]]) {
+      const G = meta.goals[k];
+      let im = await img(G.file);
+      // team-coloured nets: each goal wears the colour of the side defending it
+      if (G.team_file && meta.net_slot) {
+        try {
+          const tim = await img(G.team_file), cc = document.createElement('canvas'); cc.width = tim.width; cc.height = tim.height;
+          const cg = cc.getContext('2d'); cg.drawImage(tim, 0, 0);
+          const d = cg.getImageData(0, 0, cc.width, cc.height), slot = {};
+          for (const [tone, rgb] of Object.entries(meta.net_slot)) slot[rgb.join(',')] = tone;
+          const t = side ? away : home, jc = KIT_COLOURS[t.kit.jersey], col = (0.3 * jc[0] + 0.59 * jc[1] + 0.11 * jc[2]) < 50 ? KIT_COLOURS[t.kit.trim] : jc;
+          for (let i = 0; i < d.data.length; i += 4) {
+            if (!d.data[i + 3]) continue;
+            const tone = slot[`${d.data[i]},${d.data[i + 1]},${d.data[i + 2]}`];
+            if (!tone) continue;
+            const c = toneRGB('net', tone, { net: col });
+            d.data[i] = c[0]; d.data[i + 1] = c[1]; d.data[i + 2] = c[2];
+          }
+          cg.putImageData(d, 0, 0); im = cc;
+        } catch (e) { /* plain net */ }
+      }
+      goals.push({ side, img: im, x: G.x, y: G.y });
+    }
     return { canvas: c, goals };
   } catch (e) { return null; }
 }
