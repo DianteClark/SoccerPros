@@ -174,3 +174,19 @@ export function seasonRollover(W) {
     autoLineup(t);
   }
 }
+
+// AI clubs do business too (a couple of deals every few weeks)
+export function aiTransfers(W) {
+  if (W.week % 4 !== 2) return;
+  const r = RNG(W.seed * 17 + W.season * 101 + W.week);
+  const ai = W.teams.filter(t => t.id !== W.myTeam);
+  for (let k = 0; k < 2; k++) {
+    const buyer = ai.filter(t => t.players.length < 26).sort((a, b) => b.budget - a.budget)[Math.floor(r() * 4)];
+    if (!buyer) continue;
+    const opts = market(W, buyer.id, { max: buyer.budget }).filter(x => x.t.id !== W.myTeam && x.t !== buyer && overall(x.p) > teamStrength(buyer) - 4);
+    if (!opts.length) continue;
+    const pick = opts[Math.floor(r() * Math.min(6, opts.length))];
+    buy(W, buyer.id, pick);
+    autoLineup(buyer);
+  }
+}

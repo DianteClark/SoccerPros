@@ -4,7 +4,7 @@ import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STAT
 import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
-import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover } from './career.js';
+import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover, aiTransfers } from './career.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -322,6 +322,7 @@ function playWeek(myResult) {
     W.results.push({ week: W.week, home: h, away: a, hg: res.hg, ag: res.ag });
     if (isMine) W.news.push(`Week ${W.week + 1}: ${team(h).name} ${res.hg}-${res.ag} ${team(a).name}`);
   }
+  aiTransfers(W);
   weeklyUpdate(W, RNG(W.seed + W.week * 101), W.training || {});
   W.week++;
   save();
