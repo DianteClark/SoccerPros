@@ -1,6 +1,6 @@
 {
  "size": 32,
- "count": 128,
+ "count": 192,
  "slots": {
   "primary_hi": {
    "base": "primary",
@@ -1238,6 +1238,561 @@
    "charge": "flame",
    "k": 1,
    "charge_slot": "metal"
+  },
+  {
+   "id": 128,
+   "file": "crest_128.png",
+   "shape": "diamond",
+   "division": "stripes",
+   "charge": "wheel",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 129,
+   "file": "crest_129.png",
+   "shape": "diamond",
+   "division": "sash",
+   "charge": "mountain",
+   "k": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 130,
+   "file": "crest_130.png",
+   "shape": "banner",
+   "division": "chief",
+   "charge": "tower",
+   "k": 1,
+   "stars": 2
+  },
+  {
+   "id": 131,
+   "file": "crest_131.png",
+   "shape": "diamond",
+   "division": "quarters",
+   "charge": "lion",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 132,
+   "file": "crest_132.png",
+   "shape": "hex",
+   "division": "quarters",
+   "charge": "eagle",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 133,
+   "file": "crest_133.png",
+   "shape": "hex",
+   "division": "bend",
+   "charge": "hammers",
+   "k": 2
+  },
+  {
+   "id": 134,
+   "file": "crest_134.png",
+   "shape": "banner",
+   "division": "cross",
+   "charge": "rose",
+   "k": 1
+  },
+  {
+   "id": 135,
+   "file": "crest_135.png",
+   "shape": "banner",
+   "division": "quarters",
+   "charge": "crown",
+   "k": 0
+  },
+  {
+   "id": 136,
+   "file": "crest_136.png",
+   "shape": "roundel",
+   "division": "bend",
+   "charge": "rose",
+   "k": 2,
+   "ring_dots": 8
+  },
+  {
+   "id": 137,
+   "file": "crest_137.png",
+   "shape": "roundel",
+   "division": "quarters",
+   "charge": "eagle",
+   "k": 2,
+   "ring_dots": 10
+  },
+  {
+   "id": 138,
+   "file": "crest_138.png",
+   "shape": "roundel",
+   "division": "sash",
+   "charge": "lion",
+   "k": 2,
+   "ring_dots": 6,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 139,
+   "file": "crest_139.png",
+   "shape": "heater",
+   "division": "quarters",
+   "charge": "mountain",
+   "k": 2,
+   "stars": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 140,
+   "file": "crest_140.png",
+   "shape": "heater",
+   "division": "plain",
+   "charge": "lion",
+   "k": 0
+  },
+  {
+   "id": 141,
+   "file": "crest_141.png",
+   "shape": "heater",
+   "division": "chief",
+   "charge": "star",
+   "k": 0
+  },
+  {
+   "id": 142,
+   "file": "crest_142.png",
+   "shape": "heater",
+   "division": "hoops",
+   "charge": "rose",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 143,
+   "file": "crest_143.png",
+   "shape": "heater",
+   "division": "pale",
+   "charge": "tower",
+   "k": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 144,
+   "file": "crest_144.png",
+   "shape": "round",
+   "division": "pale",
+   "charge": "rose",
+   "k": 0
+  },
+  {
+   "id": 145,
+   "file": "crest_145.png",
+   "shape": "oval",
+   "division": "halves",
+   "charge": "tower",
+   "k": 2
+  },
+  {
+   "id": 146,
+   "file": "crest_146.png",
+   "shape": "peaked",
+   "division": "halves",
+   "charge": "horse",
+   "k": 2,
+   "stars": 3
+  },
+  {
+   "id": 147,
+   "file": "crest_147.png",
+   "shape": "peaked",
+   "division": "halves",
+   "charge": "eagle",
+   "k": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 148,
+   "file": "crest_148.png",
+   "shape": "peaked",
+   "division": "quarters",
+   "charge": "hammers",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 149,
+   "file": "crest_149.png",
+   "shape": "round",
+   "division": "quarters",
+   "charge": "horse",
+   "k": 1
+  },
+  {
+   "id": 150,
+   "file": "crest_150.png",
+   "shape": "heater",
+   "division": "chief",
+   "charge": "wheel",
+   "k": 1,
+   "stars": 1
+  },
+  {
+   "id": 151,
+   "file": "crest_151.png",
+   "shape": "banner",
+   "division": "quarters",
+   "charge": "eagle",
+   "k": 2
+  },
+  {
+   "id": 152,
+   "file": "crest_152.png",
+   "shape": "banner",
+   "division": "plain",
+   "charge": "heart",
+   "k": 0
+  },
+  {
+   "id": 153,
+   "file": "crest_153.png",
+   "shape": "banner",
+   "division": "hoops",
+   "charge": "eagle",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 154,
+   "file": "crest_154.png",
+   "shape": "heater",
+   "division": "chief",
+   "charge": "heart",
+   "k": 0
+  },
+  {
+   "id": 155,
+   "file": "crest_155.png",
+   "shape": "banner",
+   "division": "pale",
+   "charge": "hammers",
+   "k": 0,
+   "stars": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 156,
+   "file": "crest_156.png",
+   "shape": "oval",
+   "division": "stripes",
+   "charge": "tower",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 157,
+   "file": "crest_157.png",
+   "shape": "oval",
+   "division": "stripes",
+   "charge": "hammers",
+   "k": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 158,
+   "file": "crest_158.png",
+   "shape": "peaked",
+   "division": "halves",
+   "charge": "tower",
+   "k": 1
+  },
+  {
+   "id": 159,
+   "file": "crest_159.png",
+   "shape": "modern",
+   "division": "cross",
+   "charge": "wheel",
+   "k": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 160,
+   "file": "crest_160.png",
+   "shape": "modern",
+   "division": "stripes",
+   "charge": "bird",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 161,
+   "file": "crest_161.png",
+   "shape": "peaked",
+   "division": "chief",
+   "charge": "wheel",
+   "k": 2,
+   "stars": 3,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 162,
+   "file": "crest_162.png",
+   "shape": "peaked",
+   "division": "pale",
+   "charge": "lion",
+   "k": 1
+  },
+  {
+   "id": 163,
+   "file": "crest_163.png",
+   "shape": "peaked",
+   "division": "bend",
+   "charge": "bird",
+   "k": 2
+  },
+  {
+   "id": 164,
+   "file": "crest_164.png",
+   "shape": "diamond",
+   "division": "pale",
+   "charge": "rose",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 165,
+   "file": "crest_165.png",
+   "shape": "oval",
+   "division": "quarters",
+   "charge": "lion",
+   "k": 0
+  },
+  {
+   "id": 166,
+   "file": "crest_166.png",
+   "shape": "oval",
+   "division": "chevron",
+   "charge": "lion",
+   "k": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 167,
+   "file": "crest_167.png",
+   "shape": "diamond",
+   "division": "halves",
+   "charge": "hammers",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 168,
+   "file": "crest_168.png",
+   "shape": "oval",
+   "division": "pale",
+   "charge": "tower",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 169,
+   "file": "crest_169.png",
+   "shape": "modern",
+   "division": "plain",
+   "charge": "eagle",
+   "k": 0
+  },
+  {
+   "id": 170,
+   "file": "crest_170.png",
+   "shape": "roundel",
+   "division": "plain",
+   "charge": "hammers",
+   "k": 2,
+   "ring_dots": 8
+  },
+  {
+   "id": 171,
+   "file": "crest_171.png",
+   "shape": "round",
+   "division": "halves",
+   "charge": "bird",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 172,
+   "file": "crest_172.png",
+   "shape": "modern",
+   "division": "hoops",
+   "charge": "rose",
+   "k": 1
+  },
+  {
+   "id": 173,
+   "file": "crest_173.png",
+   "shape": "peaked",
+   "division": "hoops",
+   "charge": "star",
+   "k": 1,
+   "stars": 2
+  },
+  {
+   "id": 174,
+   "file": "crest_174.png",
+   "shape": "heater",
+   "division": "plain",
+   "charge": "star",
+   "k": 1,
+   "stars": 1,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 175,
+   "file": "crest_175.png",
+   "shape": "diamond",
+   "division": "chief",
+   "charge": "mountain",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 176,
+   "file": "crest_176.png",
+   "shape": "peaked",
+   "division": "halves",
+   "charge": "bird",
+   "k": 2,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 177,
+   "file": "crest_177.png",
+   "shape": "heater",
+   "division": "chief",
+   "charge": "crown",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 178,
+   "file": "crest_178.png",
+   "shape": "heater",
+   "division": "saltire",
+   "charge": "hammers",
+   "k": 2
+  },
+  {
+   "id": 179,
+   "file": "crest_179.png",
+   "shape": "roundel",
+   "division": "chevron",
+   "charge": "lion",
+   "k": 2,
+   "ring_dots": 6
+  },
+  {
+   "id": 180,
+   "file": "crest_180.png",
+   "shape": "oval",
+   "division": "halves",
+   "charge": "wheel",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 181,
+   "file": "crest_181.png",
+   "shape": "oval",
+   "division": "plain",
+   "charge": "mountain",
+   "k": 0
+  },
+  {
+   "id": 182,
+   "file": "crest_182.png",
+   "shape": "modern",
+   "division": "saltire",
+   "charge": "lion",
+   "k": 2,
+   "stars": 2
+  },
+  {
+   "id": 183,
+   "file": "crest_183.png",
+   "shape": "roundel",
+   "division": "stripes",
+   "charge": "eagle",
+   "k": 1,
+   "ring_dots": 6
+  },
+  {
+   "id": 184,
+   "file": "crest_184.png",
+   "shape": "modern",
+   "division": "plain",
+   "charge": "hammers",
+   "k": 1
+  },
+  {
+   "id": 185,
+   "file": "crest_185.png",
+   "shape": "diamond",
+   "division": "plain",
+   "charge": "lion",
+   "k": 1
+  },
+  {
+   "id": 186,
+   "file": "crest_186.png",
+   "shape": "peaked",
+   "division": "hoops",
+   "charge": "rose",
+   "k": 0,
+   "charge_slot": "metal"
+  },
+  {
+   "id": 187,
+   "file": "crest_187.png",
+   "shape": "diamond",
+   "division": "hoops",
+   "charge": "tower",
+   "k": 0
+  },
+  {
+   "id": 188,
+   "file": "crest_188.png",
+   "shape": "modern",
+   "division": "bend",
+   "charge": "tower",
+   "k": 0
+  },
+  {
+   "id": 189,
+   "file": "crest_189.png",
+   "shape": "peaked",
+   "division": "halves",
+   "charge": "wheel",
+   "k": 0
+  },
+  {
+   "id": 190,
+   "file": "crest_190.png",
+   "shape": "banner",
+   "division": "halves",
+   "charge": "tower",
+   "k": 0
+  },
+  {
+   "id": 191,
+   "file": "crest_191.png",
+   "shape": "modern",
+   "division": "bend",
+   "charge": "eagle",
+   "k": 1
   }
  ],
  "tones": "same ramp as assets/sprites (CONTRACT.md): hi/mid/shade/deep from the base colour; outline fixed",
@@ -1262,7 +1817,15 @@
   "key",
   "star",
   "ball",
-  "sun"
+  "sun",
+  "horse",
+  "bird",
+  "rose",
+  "tower",
+  "hammers",
+  "wheel",
+  "mountain",
+  "heart"
  ],
  "shapes": [
   "heater",
