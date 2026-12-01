@@ -1,6 +1,6 @@
 {
  "file": "goal_card.png",
- "frame_w": 220,
+ "frame_w": 224,
  "frame_h": 72,
  "frames": 8,
  "durations": [
@@ -14,6 +14,170 @@
   300
  ],
  "loop_from": 4,
+ "cards": {
+  "goal": {
+   "word": "GOAL!",
+   "file": "card_goal.png",
+   "frame_w": 224,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "save": {
+   "word": "SAVE!",
+   "file": "card_save.png",
+   "frame_w": 224,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "foul": {
+   "word": "FOUL!",
+   "file": "card_foul.png",
+   "frame_w": 224,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "offside": {
+   "word": "OFFSIDE",
+   "file": "card_offside.png",
+   "frame_w": 344,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "penalty": {
+   "word": "PENALTY",
+   "file": "card_penalty.png",
+   "frame_w": 362,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "kick_off": {
+   "word": "KICK OFF",
+   "file": "card_kick_off.png",
+   "frame_w": 368,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "half_time": {
+   "word": "HALF TIME",
+   "file": "card_half_time.png",
+   "frame_w": 434,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "full_time": {
+   "word": "FULL TIME",
+   "file": "card_full_time.png",
+   "frame_w": 434,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "win": {
+   "word": "WIN!",
+   "file": "card_win.png",
+   "frame_w": 182,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  }
+ },
  "slots": {
   "team": {
    "hi": [

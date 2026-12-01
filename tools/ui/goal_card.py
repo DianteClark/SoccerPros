@@ -17,9 +17,29 @@ FONT = {   # 7 wide x 9 tall block letters
     'A': ["...#...", "..###..", ".##.##.", "##...##", "##...##", "#######", "##...##", "##...##", "##...##"],
     'L': ["##.....", "##.....", "##.....", "##.....", "##.....", "##.....", "##.....", "##....#", "#######"],
     '!': ["##", "##", "##", "##", "##", "##", "..", "##", "##"],
+    'S': [".#####.", "##...##", "##.....", ".###...", "..####.", ".....##", ".....##", "##...##", ".#####."],
+    'V': ["##...##", "##...##", "##...##", "##...##", "##...##", ".##.##.", ".##.##.", "..###..", "...#..."],
+    'E': ["#######", "##.....", "##.....", "##.....", "######.", "##.....", "##.....", "##.....", "#######"],
+    'F': ["#######", "##.....", "##.....", "##.....", "######.", "##.....", "##.....", "##.....", "##....."],
+    'U': ["##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "##...##", ".#####."],
+    'I': ["######", "..##..", "..##..", "..##..", "..##..", "..##..", "..##..", "..##..", "######"],
+    'D': ["#####..", "##..##.", "##...##", "##...##", "##...##", "##...##", "##...##", "##..##.", "#####.."],
+    'H': ["##...##", "##...##", "##...##", "##...##", "#######", "##...##", "##...##", "##...##", "##...##"],
+    'T': ["########", "...##...", "...##...", "...##...", "...##...", "...##...", "...##...", "...##...", "...##..."],
+    'M': ["##.....##", "###...###", "####.####", "##.###.##", "##..#..##", "##.....##", "##.....##", "##.....##", "##.....##"],
+    'P': ["######.", "##...##", "##...##", "##...##", "######.", "##.....", "##.....", "##.....", "##....."],
+    'N': ["##...##", "###..##", "####.##", "##.####", "##..###", "##...##", "##...##", "##...##", "##...##"],
+    'Y': ["##....##", ".##..##.", "..####..", "...##...", "...##...", "...##...", "...##...", "...##...", "...##..."],
+    'K': ["##...##", "##..##.", "##.##..", "####...", "###....", "####...", "##.##..", "##..##.", "##...##"],
+    'C': ["..#####", ".##...#", "##.....", "##.....", "##.....", "##.....", "##.....", ".##...#", "..#####"],
+    'W': ["##.....##", "##.....##", "##.....##", "##..#..##", "##.###.##", "####.####", "###...###", "##.....##", "#.......#"],
+    'R': ["######.", "##...##", "##...##", "##...##", "######.", "##.##..", "##..##.", "##...##", "##...##"],
+    ' ': ["...", "...", "...", "...", "...", "...", "...", "...", "..."],
 }
 WORD = 'GOAL!'
 FW, FH = 220, 72
+CARDS = {'goal': 'GOAL!', 'save': 'SAVE!', 'foul': 'FOUL!', 'offside': 'OFFSIDE', 'penalty': 'PENALTY', 'kick_off': 'KICK OFF',
+         'half_time': 'HALF TIME', 'full_time': 'FULL TIME', 'win': 'WIN!'}
 
 
 def mask(block):
@@ -40,6 +60,8 @@ def mask(block):
 
 
 def render(block, shine_x=None, wobble=0):
+    global FW
+
     big, small = mask(block)
     h, w = big.shape
     ext = max(2, block // 2 + 1)               # extrusion depth (down-right)
@@ -93,22 +115,44 @@ def sparkle(img, x, y, r):
                 img[yy, xx] = (255, 255, 255, 255) if abs(k) < r else (255, 240, 160, 255)
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
+def make(word, name):
+    global WORD, FW
+    WORD = word
+    _, w = mask(1)[0].shape
+    FW = w * 6 + 20                      # fits the biggest pop frame
+    B = 5
     frames = [render(2), render(4), render(6, wobble=-2), render(5, wobble=1), render(5),
-              render(5, shine_x=10), render(5, shine_x=60), render(5, shine_x=110)]
-    _, w = mask(5)[0].shape
+              render(5, shine_x=10), render(5, shine_x=w * B * 0.5 + 10), render(5, shine_x=w * B + 10)]
     sparkle(frames[5], 18, 12, 3); sparkle(frames[6], FW - 30, 14, 4); sparkle(frames[7], 40, FH - 12, 3); sparkle(frames[7], FW - 18, 40, 2)
     durs = [50, 50, 60, 60, 120, 70, 70, 300]
-    sheet = np.concatenate(frames, axis=1)
-    Image.fromarray(sheet, 'RGBA').save(os.path.join(OUT, 'goal_card.png'))
-    meta = dict(file='goal_card.png', frame_w=FW, frame_h=FH, frames=len(frames), durations=durs, loop_from=4,
+    Image.fromarray(np.concatenate(frames, axis=1), 'RGBA').save(os.path.join(OUT, f'card_{name}.png'))
+    return frames, dict(word=word, file=f'card_{name}.png', frame_w=FW, frame_h=FH, frames=len(frames), durations=durs, loop_from=4)
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    global FW
+    cards = {}
+    allf = {}
+    for name, word in CARDS.items():
+        fr, info = make(word, name)
+        cards[name] = info; allf[name] = fr
+    # keep the original goal_card.png name/size for compatibility (220 px frames)
+    frames = allf['goal']
+    FW = cards['goal']['frame_w']
+    Image.fromarray(np.concatenate(frames, axis=1), 'RGBA').save(os.path.join(OUT, 'goal_card.png'))
+    durs = cards['goal']['durations']
+    meta = dict(file='goal_card.png', frame_w=FW, frame_h=FH, frames=len(frames), durations=durs, loop_from=4, cards=cards,
                 slots={'team': {t: list(c) for t, c in SLOT.items()}, 'team2': {t: list(c) for t, c in TRIM.items()}},
                 note='Recolour: pixels with a team/team2 slot rgb -> tone(team main / team 2nd colour) using the sprite tone ramp. '
                      'Outline, shine and sparkles are final colours. Frames 0-4 pop in, 5-7 shine; hold the last frame or loop 4-7.')
     with open(os.path.join(OUT, 'goal_card.json'), 'w') as f:
         json.dump(meta, f, indent=1)
-    prev = Image.new('RGBA', (FW * 2 + 8, FH * 4 + 8), (30, 34, 46, 255))
+    frames = [allf[n][-1] for n in CARDS] 
+    FW = max(f.shape[1] for f in frames)
+    frames = [np.pad(f, ((0, 0), (0, FW - f.shape[1]), (0, 0))) for f in frames]
+    frames += [np.zeros_like(frames[0])] * (len(frames) % 2)
+    prev = Image.new('RGBA', (FW * 2 + 8, (FH + 2) * ((len(frames) + 1) // 2) + 8), (30, 34, 46, 255))
     import sys
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'v2'))
     from v2 import tone_rgb

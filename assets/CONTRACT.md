@@ -93,7 +93,8 @@ with new fixed colours (listed in `slots.json.fx`).
 * `assets/stadium/` also: floodlight.png (day/night), light_glow.png, track_h/v/corner.png (slot `track`).
 
 ## v3.2 additions
-* `assets/ui/goal_card.png` + goal_card.json - 'GOAL!' title card, 8 frames 220x72 (pop-in + shine, loop_from 4).
+* `assets/ui/goal_card.png` + goal_card.json - 'GOAL!' title card, 8 frames (frame_w from the json, 72 high; pop-in + shine, loop_from 4).
+  More cards in the same format: `card_<name>.png` for goal, save, foul, offside, penalty, kick_off, half_time, full_time, win (json `cards`).
   Pixels with `team` slot colours -> tone(team main colour); `team2` -> tone(team 2nd colour); rest final.
 * `assets/stadium/crowd_<side>_<mood>_night.png` - night crowd strips (same layout/slots as the day strips; phone lights + flashes).
   Crowd strips now have solid riser walls between tiers (no transparent gaps).
