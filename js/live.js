@@ -2,10 +2,11 @@
 // Players are steered by the engine; this file only decides how they look: facing (with hysteresis so
 // nobody flickers between directions), stride-synced run cycles, one-shot actions (kick, slide, fall,
 // throw-in, celebrations) and anime cut-ins for special moves.
-import { atlas, composeFrame, dirFromVec, toneRGB } from './sprites.js';
+import { dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
+import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, NES_BASE, NES_LIVE } from './nes3.js';
 import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
@@ -15,7 +16,7 @@ const sx = x => M + x * PX, sy = y => M + y * PY;
 const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // cut-in art for abilities without their own move (B tier) in clashes
 // engine action -> live one-actor animation (assets/sprites/live), and the frame to start on so the foot meets the ball
-const LIVE_ACT = { pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
+const LIVE_ACT = { crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
   poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
@@ -355,25 +356,19 @@ export class LiveMatch {
     }
     const A = this.A = {};
     this.L = {};
-    const liveNames = [...new Set(Object.values(LIVE_ACT)), 'shield', 'set_shuffle'];
-    await Promise.all(liveNames.concat(liveNames.map(n => n + '_left')).map(async m => { this.L[m] = await atlas('live', m); }));
-    for (const m of ['backpedal', 'jockey', 'sprint_turn', 'sprint_turn_right', 'run_start', 'run_stop', 'keeper_set']) A[m] = await atlas('base', m);
-    for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle', 'keeper_dive_left_low', 'keeper_dive_right_low', 'keeper_dive_left_high', 'keeper_dive_right_high', 'keeper_ready', 'keeper_jump_catch', 'walk', 'jog', 'pass', 'header', 'trap']) A[m] = await atlas('base', m);
-    if (A.keeper_jump_catch) A.keeper_jump_catch.noFx = true;       // its fx carries a ball; the engine ball is drawn instead
-    A.throw_in = await atlas('set_pieces', 'throw_in');
-    if (A.throw_in) A.throw_in.noFx = true;
-    A.keeper_throw = await atlas('set_pieces', 'keeper_throw');
-    if (A.keeper_throw) A.keeper_throw.noFx = true;            // its fx layer carries a ball; the live ball is drawn by the engine
-    for (const m of ['ref_whistle', 'ref_card_yellow', 'ref_card_red', 'ref_point', 'linesman_flag_up', 'linesman_run']) A[m] = await atlas('officials', m);
+    // NES3 art is the only moveset: engine animation names map onto NES3 moves
+    if (!(await nesReady())) throw new Error('sprites failed to load');
+    this.nes = true;
+    await Promise.all(Object.entries(NES_BASE).map(async ([k, v]) => { const a = await nesAtlas(v); if (a) A[k] = a; }));
+    await Promise.all(Object.entries(NES_LIVE).map(async ([k, v]) => { const a = await nesAtlas(v); if (a) this.L[k] = a; }));
+    if (A.ref_card_red) A.ref_card_red = { ...A.ref_card_red, base: A.ref_card_red.base + ':red', cardCol: [228, 0, 88] };
     for (const o of this.refs) o.look.runA = o.kind === 'ar' && A.linesman_run ? A.linesman_run : null;
-    this.fxShadows = !!(A.run && A.run.fx);
+    this.fxShadows = false;
     if (this.E.weather.night) { try { this.glow = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/stadium/light_glow.png'; }); } catch (e) { this.glow = null; } }
-    // art ball (8 px, 8 roll frames) + its shadow
+    // NES3 ball (5 px, 2 roll frames) + its shadow
     try {
-      const bm = await (await fetch('assets/sprites/ball/ball.json')).json();
-      const sz = bm.sizes.find(z => z.size === 8) || bm.sizes[0];
-      const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/sprites/ball/' + src; });
-      this.ballArt = { ...sz, img: await img(sz.file), sh: await img(sz.shadow) };
+      const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/sprites_nes3/' + src; });
+      this.ballArt = { frame: 5, frames: 2, centre: [2.5, 2.5], img: await img('ball.png'), sh: await img('shadow.png') };
       if (this.E.weather.snow) {                         // the orange winter ball
         const bi = this.ballArt.img, c = document.createElement('canvas'); c.width = bi.width; c.height = bi.height;
         const g = c.getContext('2d'); g.drawImage(bi, 0, 0);
@@ -385,8 +380,7 @@ export class LiveMatch {
         }
         g.putImageData(d, 0, 0); this.ballArt.img = c;
       }
-    } catch (e) { this.ballArt = null; }            // v3 exports carry a ground shadow in fx.png
-    for (const c of CELEB) A[c] = await atlas('celebrations', c);
+    } catch (e) { this.ballArt = null; }
     // special-move atlases for everything the 22 players can do (json only; frames are dressed on demand)
     this.moves = {};
     const want = new Set();
@@ -395,11 +389,11 @@ export class LiveMatch {
     for (const pl of this.E.players) for (const a of pl.ab || []) {
       if (a.move) want.add(a.move);
       const typ = a.type === 'tech' ? 'technique' : a.type;
-      for (const L_ of ['back', 'front']) { this.fxImg(`aura_${a.tier.toLowerCase()}_${L_}_${typ}.png`); this.fxImg(`aura_b_${L_}_${typ}.png`); }
       for (const e_ of ['clash', 'breakthrough', 'locked_down']) this.fxImg(`${e_}_${typ}.png`);
     }
     for (const m of Object.values(FALLBACK_MOVE)) want.add(m);
-    await Promise.all([...want].map(async m => { const cat = MOVE_CAT[m]; if (cat) this.moves[m] = await atlas(cat, m); }));
+    // cut-ins: with NES3 art every special maps onto the matching NES3 move
+    await Promise.all([...want].map(async m => { const cat = MOVE_CAT[m]; if (!cat) return; const n = nesMoveFor(m, cat); if (n) this.moves[m] = await nesAtlas(n); }));
     // dress run + idle for everyone up front (so nobody pops in)
     const all = [...this.E.players.map(pl => this.lookOf(pl).cast), ...this.refs.map(o => o.look.cast)];
     let n = 0;
@@ -430,7 +424,7 @@ export class LiveMatch {
     }
     this.fitCss = [cssW, cssH];
     const dpr = window.devicePixelRatio || 1;
-    const z = Math.max(1, Math.round(cssH * dpr / 410));
+    const z = Math.max(1, Math.round(cssH * dpr / 320));
     const VW = Math.max(480, Math.floor(cssW * dpr / z)), VH = Math.max(300, Math.floor(cssH * dpr / z));
     this.VW = Math.min(VW, 1400); this.VH = Math.min(VH, 700);
     const c = this.cv; c.width = this.VW; c.height = this.VH;
@@ -467,7 +461,10 @@ export class LiveMatch {
   key(a, d, f, cast) { return `${a.base}|${d}|${f}|` + Object.entries(cast).map(([k, v]) => k + ':' + v.player.id + ':' + v.team.id).join(','); }
   load(a, d, f, cast) {
     const k = this.key(a, d, f, cast);
-    if (!this.promises.has(k)) this.promises.set(k, composeFrame(a, d, f, cast, { fx: !a.noFx }).then(c => { this.ready.set(k, c); return c; }).catch(() => null));
+    if (!this.promises.has(k)) {
+      const job = nesFrame(a, d, f, nesLook(cast.main.player, cast.main.team, { card: a.cardCol }));
+      this.promises.set(k, job.then(c => { this.ready.set(k, c); return c; }).catch(() => null));
+    }
     return this.promises.get(k);
   }
   req(a, d, f, cast) {
@@ -671,7 +668,7 @@ export class LiveMatch {
       const L = this.lookOf(pl);
       if (pl.actN !== L.seenAct) { L.seenAct = pl.actN; this.startAct(pl, L, pl.act); }
       if (L.act) {
-        L.act.ft += dt * 1000;
+        L.act.ft += dt * 1000 * (L.act.rate || 1);
         while (L.act && L.act.ft >= L.act.a.durations[L.act.f]) {
           L.act.ft -= L.act.a.durations[L.act.f]; L.act.f++;
           if (L.act.f >= L.act.a.frames) {
@@ -699,7 +696,7 @@ export class LiveMatch {
         } else L.cand = null;
       }
       // stride-synced run cycle: ~3.9 m per 8 frames at sprint, never slower than a jog cadence
-      L.speed = sp;
+      L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.carrier = E.ball.owner === pl;
       // gait with hysteresis so players near a threshold don't flip walk/jog/run every frame
       const gt = L.gait || 'walk';
       L.gait = gt === 'walk' ? (sp > 2.5 ? (sp > 5.4 ? 'run' : 'jog') : 'walk')
@@ -726,6 +723,7 @@ export class LiveMatch {
     const E = this.E, b = E.ball, A = this.A, LV = this.L || {};
     L.mode = null; L.modeA = null; L.rev = false;
     if (L.act) return;
+    if (pl.stun > 0 && pl.crossed > E.clock && A.stunned) { L.mode = 'stunned'; L.modeA = A.stunned; return; }
     const fxs = (L.svx ?? pl.vx) * PX, fys = (L.svy ?? pl.vy) * PY;
     // sharp cuts at speed
     const head = Math.atan2(fys, fxs);
@@ -826,16 +824,10 @@ export class LiveMatch {
       }
       this.zonesFX = this.zonesFX.filter(z => z.t < 1.4);
     }
-    // dizzy stars over a defender whose ankles just went
-    for (const pl of E.players) {
-      if (!(pl.crossed > E.clock && pl.stun > 0)) continue;
-      const X = sx(pl.x) - ox, Y = sy(pl.y) - oy - 34;
-      for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.09, x = Math.round(X + Math.cos(a) * 7), y = Math.round(Y + Math.sin(a) * 2.5); g.fillStyle = i ? '#f8b800' : '#fcfcfc'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); }
-    }
     // rising text pops
     if (this.textPops) {
       for (const p of this.textPops) {
-        p.t += 1 / 60; const a = Math.max(0, 1 - p.t / 1.1), X = Math.round(sx(p.pl.x) - ox), Y = Math.round(sy(p.pl.y) - oy - 44 - p.t * 14);
+        p.t += 1 / 60; const a = Math.max(0, 1 - p.t / 1.1), X = Math.round(sx(p.pl.x) - ox), Y = Math.round(sy(p.pl.y) - oy - 34 - p.t * 14);
         g.save(); g.globalAlpha = a; g.font = '16px BoldPixels, ui-monospace, monospace'; g.textAlign = 'center';
         g.fillStyle = '#000'; g.fillText(p.text, X + 1, Y + 1); g.fillStyle = rgb(p.col); g.fillText(p.text, X, Y); g.restore();
       }
@@ -878,7 +870,7 @@ export class LiveMatch {
   }
   advanceAct(L, dt) {
     if (!L.act) return;
-    L.act.ft += dt * 1000;
+    L.act.ft += dt * 1000 * (L.act.rate || 1);
     while (L.act && L.act.ft >= L.act.a.durations[L.act.f]) {
       L.act.ft -= L.act.a.durations[L.act.f]; L.act.f++;
       if (L.act.f >= L.act.a.frames) L.act = L.act.next ? { a: L.act.next, f: 0, ft: 0, dir: L.act.dir, next: L.act.then || null } : null;
@@ -908,9 +900,12 @@ export class LiveMatch {
       else if (FACE_BALL.has(name)) dir = dirFromVec((b.x - pl.x) * PX, (b.y - pl.y) * PY);
       else if (name.startsWith('catch') || name === 'parry' || name === 'punch' || name === 'smother') dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
       if (name.startsWith('header') && pl.face && !(bs > 1)) dir = dirFromVec(pl.face[0] * PX, pl.face[1] * PY);
-      const f0 = Math.min(a.frames - 1, CONTACT[name] ? CONTACT[name] - 1 : 0);
+      const pk = pl.pendingKick, cf = a.contactF ?? (CONTACT[name] ? CONTACT[name] : 0);
+      const f0 = pk ? 0 : Math.min(a.frames - 1, cf ? cf - 1 : 0);
+      let rate = 1;
+      if (pk && cf) { const toC = a.durations.slice(0, cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.5, Math.min(2.5, toC / Math.max(0.05, pk.t))); }
       L.dir = dir;
-      L.act = { a, f: f0, ft: 0, dir, next: null, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0 };
+      L.act = { a, f: f0, ft: 0, dir, next: null, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
       for (let f = 0; f < a.frames; f++) this.req(a, dir, f, L.cast);
       return;
     }
@@ -922,13 +917,13 @@ export class LiveMatch {
     else if (name === 'keeperthrow') { a = A.keeper_throw || A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
     else if (name === 'throw') { a = A.throw_in && A.throw_in.actors.length === 1 ? A.throw_in : A.kick; dir = pl.y < WID / 2 ? 'S' : 'N'; }
     else if (name === 'slide_tackle') { a = A.slide_tackle; const s = Math.hypot(pl.vx, pl.vy); if (s > 0.5) dir = dirFromVec(pl.vx * PX, pl.vy * PY); }
-    else if (name === 'fall') { a = A.fall; next = A.get_up; }
+    else if (name === 'fall') { a = A.tackled || A.fall; next = A.get_up; }
     else if (name === 'dive') {
       // dives are relative to the keeper's facing (E for home, W for away): facing E, 'right' is screen-down
       dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
       const right = this.E.dirOf(pl.side) * pl.diveDir > 0;
       a = A[`keeper_dive_${right ? 'right' : 'left'}_${pl.diveHigh ? 'high' : 'low'}`];
-      if (!a) { a = A.fall; next = A.get_up; dir = pl.diveDir > 0 ? 'S' : 'N'; } else next = A.get_up;
+      if (!a) { a = A.fall; next = A.get_up; dir = pl.diveDir > 0 ? 'S' : 'N'; } else next = A[right ? 'gk_get_up_R' : 'gk_get_up_L'] || A.get_up;
     }
     if (!a) return;
     L.dir = dir;
@@ -1043,9 +1038,7 @@ export class LiveMatch {
   portrait(pl) {
     const L = this.lookOf(pl), a = this.A.idle; if (!a) return null;
     const img = this.req(a, 'S', 0, L.cast); if (!img) return null;
-    const cell = a.cells && a.cells.S && a.cells.S[0] && a.cells.S[0].find(c => c.id === 'main');
-    const hx = cell ? cell.head.x : a.frame_w / 2, hy = cell ? cell.head.y : a.frame_h * 0.4;
-    return { img, sx: Math.round(hx - 13), sy: Math.round(hy - 19), w: 26, h: 28 };
+    return { img, sx: 2, sy: 0, w: 18, h: 20 };
   }
   drawPortrait(g, pl, cx, cy, h, flip = false) {
     const P = pl && this.portrait(pl); if (!P) return;
@@ -1179,11 +1172,11 @@ export class LiveMatch {
     if (L.mode && L.modeA) {
       a = L.modeA;
       const n = a.frames, k = Math.floor((L.cyc2 || 0) * n) % n;
-      f = L.mode === 'shield' ? Math.floor(this.t * 9) % n : L.rev ? (n - 1 - k) : k;
+      f = L.mode === 'shield' || L.mode === 'stunned' ? Math.floor(this.t * 9) % n : L.rev ? (n - 1 - k) : k;
     }
     else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : A.idle;
     else if (L.runA) a = L.runA;
-    else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : A.run;
+    else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : (L.boosted && A.sprint ? A.sprint : L.carrier && A.dribble ? A.dribble : A.run);
     if (f == null) f = moving && L.cyc != null ? Math.floor(L.cyc * a.frames) % a.frames : Math.floor(L.phase) % a.frames;
     if (!this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy)) this.sprite(g, A.idle, L.dir, 0, L.cast, x, y, ox, oy);
   }
@@ -1226,17 +1219,10 @@ export class LiveMatch {
     if (pl.zone && layer === 'back') {
       const X = Math.round(sx(pl.x) - ox), Y = Math.round(sy(pl.y) - oy), col = this.typeCol(pl), k = (Math.sin(this.t * 8) + 1) / 2;
       g.save(); g.globalCompositeOperation = 'lighter';
-      g.fillStyle = rgba(col, 0.18 + k * 0.12); g.beginPath(); g.ellipse(X, Y - 18, 13 + k * 3, 26 + k * 4, 0, 0, Math.PI * 2); g.fill();
-      for (let i = 0; i < 5; i++) { const ph = (this.t * 1.6 + i / 5) % 1; g.fillStyle = rgba(col, 1 - ph); g.fillRect(X - 10 + ((i * 7) % 20), Y - 6 - ph * 44, 2, 3); }
+      g.fillStyle = rgba(col, 0.18 + k * 0.12); g.beginPath(); g.ellipse(X, Y - 12, 9 + k * 2, 16 + k * 3, 0, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 5; i++) { const ph = (this.t * 1.6 + i / 5) % 1; g.fillStyle = rgba(col, 1 - ph); g.fillRect(X - 7 + ((i * 7) % 14), Y - 4 - ph * 28, 1, 2); }
       g.restore();
     }
-    const au = this.auraFor(pl); if (!au) return;
-    const typ = au.type === 'tech' ? 'technique' : au.type;
-    const img = this.fxImg(`aura_${au.tier.toLowerCase()}_${layer}_${typ}.png`); if (!img) return;
-    const f = Math.floor(this.t * 1000 / 90) % 8;
-    g.save(); g.globalAlpha = au.alpha;
-    g.drawImage(img, f * 72, 0, 72, 88, Math.round(sx(pl.x) - ox - 36), Math.round(sy(pl.y) - oy - 76), 72, 88);
-    g.restore();
   }
   // ability popups (rising name + tier badge) and auras (ring at the feet, sparks for S tier)
   drawAbilityFX(g, ox, oy) {
@@ -1247,15 +1233,15 @@ export class LiveMatch {
         const ab = p.ab, col = TYPES[ab.type].col, X = Math.round(sx(p.pl.x) - ox), Y = Math.round(sy(p.pl.y) - oy);
         const k = Math.min(1, p.t / 0.2), fade = Math.max(0, 1 - Math.max(0, p.t - 1.2) / 0.4);
         // aura ring (fallback when the aura art isn't loaded)
-        g.save(); g.globalAlpha = (this.fxCache && this.fxCache[`aura_${ab.tier.toLowerCase()}_back_${ab.type === 'tech' ? 'technique' : ab.type}.png`] ? 0 : 0.85) * fade;
+        g.save(); g.globalAlpha = 0.85 * fade;
         g.strokeStyle = rgb(col); g.lineWidth = ab.tier === 'S' ? 3 : 2;
         g.beginPath(); g.ellipse(X, Y, 10 + 8 * k + (ab.tier === 'S' ? Math.sin(this.t * 20) * 2 : 0), 4 + 3 * k, 0, 0, Math.PI * 2); g.stroke();
-        if (ab.tier !== 'B') { g.globalAlpha = 0.35 * fade; g.fillStyle = rgb(col); g.fillRect(X - 9, Y - 52, 18, 50); }
-        if (ab.tier === 'S') for (let i = 0; i < 6; i++) { const a = this.t * 6 + i; g.fillStyle = '#fff'; g.fillRect(Math.round(X + Math.cos(a) * 14), Math.round(Y - 26 + Math.sin(a * 1.7) * 22), 2, 2); }
+        if (ab.tier !== 'B') { g.globalAlpha = 0.35 * fade; g.fillStyle = rgb(col); g.fillRect(X - 6, Y - 30, 12, 28); }
+        if (ab.tier === 'S') for (let i = 0; i < 6; i++) { const a = this.t * 6 + i; g.fillStyle = '#fff'; g.fillRect(Math.round(X + Math.cos(a) * 14), Math.round(Y - 16 + Math.sin(a * 1.7) * 13), 2, 2); }
         // label
         g.globalAlpha = fade;
         g.font = 'bold 10px ui-monospace, monospace'; g.textBaseline = 'middle';
-        const label = ab.name.toUpperCase(), w = g.measureText(label).width + 24, lx = Math.round(X - w / 2), ly = Math.round(Y - 66 - p.t * 10);
+        const label = ab.name.toUpperCase(), w = g.measureText(label).width + 24, lx = Math.round(X - w / 2), ly = Math.round(Y - 46 - p.t * 10);
         g.fillStyle = '#0b0f14e0'; g.fillRect(lx, ly, w, 14);
         g.fillStyle = rgb(col); g.fillRect(lx, ly + 13, w, 1);
         g.fillStyle = rgb(TIERS[ab.tier].col); g.fillRect(lx + 2, ly + 2, 10, 10);
@@ -1265,7 +1251,7 @@ export class LiveMatch {
       }
     }
     // S-tier players glow faintly while their signature is charged (fallback when no aura art)
-    if (!this.replay && !(this.fxCache && Object.values(this.fxCache).some(Boolean))) for (const pl of this.E.players) {
+    if (!this.replay) for (const pl of this.E.players) {
       const s = pl.ab && pl.ab.find(a => a.tier === 'S');
       if (!s || pl.spirit < TIERS.S.cost) continue;
       const X = Math.round(sx(pl.x) - ox), Y = Math.round(sy(pl.y) - oy), col = TYPES[s.type].col;

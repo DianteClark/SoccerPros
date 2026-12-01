@@ -40,10 +40,8 @@ Engine tuning: `node tools/game/tune.js 20` runs 20 headless matches and prints 
 | Path | What |
 |---|---|
 | `tools/v1/` | Python generators for the first sprite set (16x24 players, NES palette). Archived reference. |
-| `assets/v1_archive/` | Exported v1 sprite batches (zips: strips, 8-direction sheets, preview GIFs). |
-| `tools/v2/` | Generators for the v2 sprite set (32x48 players, slot colours, customisation layers). |
-| `assets/sprites/` | v2 sprite sheets + JSON atlases used by the game. |
-| `assets/pitch`, `assets/stadium`, `assets/crests`, `assets/portraits`, `assets/patterns` | Pitch, stands and ad boards, 128 crests, UI busts, 31 jersey patterns (see `assets/CONTRACT.md`). |
+| `assets/sprites_nes3/` | The NES-style moveset (78 moves, 8 directions, slot-colour layers). Keyframes in `moves/`, build tools in `tools/`, see `INTEGRATION.md`. |
+| `assets/pitch`, `assets/stadium`, `assets/crests`, `assets/patterns` | Pitch, stands and ad boards, 128 crests, jersey patterns. |
 | `index.html`, `js/`, `css/` | The game (ES modules, runs straight from GitHub Pages). |
 | `js/engine.js` / `js/live.js` | Live match physics + AI / renderer. |
 | `js/career.js` | Transfers, cup, prize money. |
@@ -56,4 +54,4 @@ headbands / accessories as separate overlays using per-frame head anchors. That 
 any combination of kit, skin tone, hairstyle and accessory possible without baking
 millions of sheets.
 
-Regenerate sprites: see `tools/v2/README.md`.
+Regenerate sprites: see `assets/sprites_nes3/README.md` (preview GIFs are rebuilt by its tools and not kept in the repo).

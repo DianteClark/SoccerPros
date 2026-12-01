@@ -207,16 +207,16 @@ body.no-rail #rail { display: none; }
 #topbar .logo { height: 22px; image-rendering: pixelated; }
 .brand { display: none; }
 /* 9-slice pixel frames */
-.panel { border: 10px solid transparent; border-image: url(../assets/ui/panel.png) 10 fill stretch; background: none; border-radius: 0; image-rendering: pixelated; padding: 6px 8px; }
-.panel .panel { border-image-source: url(../assets/ui/panel_dark.png); border-image-slice: 8 fill; border-width: 8px; }
-button { border: 6px solid transparent; border-image: url(../assets/ui/button.png) 6 fill stretch; background: none; border-radius: 0; padding: 2px 10px; image-rendering: pixelated;
+.panel { border: 10px solid transparent; background: none; border-radius: 0; image-rendering: pixelated; padding: 6px 8px; }
+.panel .panel { border-width: 8px; }
+button { border: 6px solid transparent; background: none; border-radius: 0; padding: 2px 10px; image-rendering: pixelated;
   transition: transform 0.08s, filter 0.15s; }
-button:hover { border-image-source: url(../assets/ui/button_hover.png); border-color: transparent; }
-button:active { border-image-source: url(../assets/ui/button_pressed.png); transform: translateY(1px); }
-button.primary { border-image-source: url(../assets/ui/button_primary.png); background: none; color: #08110b; }
-button.primary:hover { border-image-source: url(../assets/ui/button_primary_hover.png); }
-button.primary:active { border-image-source: url(../assets/ui/button_primary_pressed.png); }
-button.gold { border-image-source: url(../assets/ui/button_gold.png); color: #1a1205; font-weight: 900; }
+button:hover { border-color: transparent; }
+button:active { transform: translateY(1px); }
+button.primary { background: none; color: #08110b; }
+button.primary:hover { }
+button.primary:active { }
+button.gold { color: #1a1205; font-weight: 900; }
 button.big { font-size: 16px; padding: 6px 18px; letter-spacing: 1px; animation: pulse 1.8s ease-in-out infinite; }
 button.on { filter: brightness(1.25); }
 button.small { padding: 0 6px; font-size: 12px; border-width: 5px; }
@@ -229,6 +229,7 @@ body.match-mode #screen > * { animation: none !important; }
 /* hero cards */
 .hero.splash { position: relative; margin-bottom: 10px; border: 2px solid var(--line); overflow: hidden; }
 .splashimg { display: block; width: 100%; max-height: 300px; object-fit: cover; image-rendering: pixelated; }
+.splashrun { position: absolute; left: 0; bottom: 4%; width: 100%; height: auto; image-rendering: pixelated; pointer-events: none; }
 .herotext { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px; text-align: center; background: linear-gradient(transparent, rgba(5,7,12,0.9)); font-size: 13px; }
 .logo.big { height: 44px; image-rendering: pixelated; display: block; margin: 0 auto 6px; }
 .matchhero { background: linear-gradient(100deg, color-mix(in srgb, var(--home) 22%, transparent), transparent 45%, transparent 55%, color-mix(in srgb, var(--away) 22%, transparent)); }

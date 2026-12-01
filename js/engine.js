@@ -389,8 +389,26 @@ export class Engine {
   }
 
   // ---------------------------------------------------------------- kicking
+  // wind-up: the ball stays at the kicker's feet until the strike, so the full kick plays out (and can be blocked)
+  windup(pl, secs, anim, fn) {
+    const b = this.ball;
+    if (this.noWindup || b.owner !== pl || b.z > 0.4 || !secs) return fn();
+    pl.pendingKick = { t: secs, t0: secs, fn }; pl.cd = secs + 0.1;
+    if (anim) { this.anim(pl, anim); pl.preAnim = true; }
+  }
+  kickAnimName(pl, kind, tx, ty, abx) {
+    const d = hyp(tx - this.ball.x, ty - this.ball.y);
+    return kind === 'cross' ? 'cross' : kind === 'long' ? (pl.gk ? 'goal_kick' : 'lofted') : abx && abx.ab.fx.through ? 'through' : d > 22 ? 'lofted' : 'pass';
+  }
   kickTo(pl, tx, ty, kind, target = null, abx = null) {
+    if (kind === 'throw' || pl.pendingKick) return this.kickNow(pl, tx, ty, kind, target, abx);
+    const an = this.kickAnimName(pl, kind, tx, ty, abx);
+    const secs = { pass: 0.24, through: 0.26, lofted: 0.36, cross: 0.38, goal_kick: 0.4 }[an] || 0.26;
+    this.windup(pl, secs, an, () => this.kickNow(pl, tx, ty, kind, target, abx));
+  }
+  kickNow(pl, tx, ty, kind, target = null, abx = null) {
     const b = this.ball, st = pl.s, fx = abx ? abx.ab.fx : {};
+    if (b.owner && b.owner !== pl) return;                       // dispossessed during the wind-up
     const pass = (st.pass || st.coaching || 60) / 100;
     const dx = tx - b.x, dy = ty - b.y, d = Math.max(0.5, hyp(dx, dy));
     const err = (1 - pass) * (kind === 'long' || kind === 'cross' ? 0.13 : 0.07) * this.r.norm(0, 1) * (fx.acc || 1);
@@ -412,7 +430,8 @@ export class Engine {
     b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock, offside: null };   // 8v8: no offside
     if (abx) { b.pass.untouchable = !!fx.untouchable || abx.result === 'break'; b.pass.lockBy = abx.result === 'lock' ? abx.by : null; }
     pl.cd = 0.5;
-    if (kind !== 'throw') this.anim(pl, kind === 'cross' ? 'cross' : kind === 'long' ? (pl.gk ? 'goal_kick' : 'lofted') : abx && abx.ab.fx.through ? 'through' : d > 22 ? 'lofted' : 'pass');
+    if (kind !== 'throw' && !pl.preAnim) this.anim(pl, kind === 'cross' ? 'cross' : kind === 'long' ? (pl.gk ? 'goal_kick' : 'lofted') : abx && abx.ab.fx.through ? 'through' : d > 22 ? 'lofted' : 'pass');
+    pl.preAnim = false;
     this.stats.passes[pl.side]++;
   }
 
@@ -444,7 +463,10 @@ export class Engine {
       return;
     }
     if (cutMove) this.queueHighlight('shot', pl, cutMove);
-    this.launchShot(pl, setPiece, move);
+    {
+      const gd = hyp(this.goalX(pl.side) - pl.x, WID / 2 - pl.y), placed = gd < 12, an = this.ball.z > 0.45 ? null : placed ? 'shot_placed' : 'shot_power';
+      this.windup(pl, an ? (placed ? 0.32 : 0.5) : 0, an, () => this.launchShot(pl, setPiece, move));
+    }
   }
   launchShot(pl, setPiece, move, abx = null) {
     const b = this.ball, st = pl.s;
@@ -477,7 +499,8 @@ export class Engine {
     if (setPiece === 'penalty') b.shot.pen = true;
     if (abx) { b.shot.abKeeper = fx.keeper || 1; b.shot.result = abx.result || null; b.shot.clashBy = abx.by || null; }
     pl.cd = 0.6;
-    this.anim(pl, b.z > 0.45 ? 'volley' : (fx.acc && fx.acc < 0.7) || fx.curve || d < 12 ? 'shot_placed' : 'shot_power');
+    if (!pl.preAnim) this.anim(pl, b.z > 0.45 ? 'volley' : (fx.acc && fx.acc < 0.7) || fx.curve || d < 12 ? 'shot_placed' : 'shot_power');
+    pl.preAnim = false;
     this.stats.shots[pl.side]++;
     this.log('shot', pl.side, pl, setPiece === 'penalty' ? `${pl.p.name} takes the penalty...` : setPiece ? `${pl.p.name} goes for goal from the free kick!` : `${pl.p.name} shoots${move ? ' — ' + (move === 'panenka' ? 'Cheeky Chip' : prettyMove(move)) + '!' : '!'}`, { move });
 
@@ -591,7 +614,7 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 2.05 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.65 : 0) : -1;
+    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 2.65 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.7 : 0) : -1;
     if (shootU > 0) {
       // bodies between the ball and the goal mouth
       let blockers = 0;
@@ -881,6 +904,11 @@ export class Engine {
       }
     }
     for (const pl of this.players) {
+      if (pl.pendingKick) {
+        const k = pl.pendingKick;
+        if (b.owner !== pl) pl.pendingKick = null;                  // tackled mid wind-up
+        else { k.t -= dt; pl.vx *= 0.86; pl.vy *= 0.86; if (k.t <= 0) { pl.pendingKick = null; k.fn(); } }
+      }
       pl.cd -= dt; pl.stun -= dt; pl.jockey = false;
       let tx, ty, urgency = 0.75;
       const R = this.restart;
@@ -1354,7 +1382,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (1.03 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.99 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
     let kAbx = null;
     if (s.result === 'break') p *= 0.45;

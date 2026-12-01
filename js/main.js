@@ -1,7 +1,8 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
   FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS } from './data.js';
-import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable, hairCount } from './sprites.js';
+import { crestImage } from './sprites.js';
+import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, HAIR_SHAPES } from './nes3.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
 import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions } from './abilities.js';
@@ -44,22 +45,40 @@ const kitSwatch = t => el('span', { class: 'kit', style: `background:linear-grad
 
 // ---------------------------------------------------------------- portraits
 async function portrait(p, t, px = 3, dir = 'S', crop = true) {
-  if (crop && portraitAvailable()) {
-    const img = await portraitCanvas(p, t);
-    const S = Math.max(1, Math.round(px * 36 / 64));
-    const c = el('canvas', { class: 'portrait', style: `width:${64 * S}px;height:${64 * S}px;image-rendering:pixelated` });
-    c.width = 64; c.height = 64; c.getContext('2d').drawImage(img, 0, 0);
-    return c;
-  }
-  const a = await atlas('base', 'idle');
-  const fr = await composeFrame(a, dir, 0, { main: { player: p, team: t } }, { fx: false });
-  const c = el('canvas');
-  const head = a.cells[dir][0][0].head;
-  const w = crop ? 36 : a.frame_w, h = crop ? 36 : a.frame_h;
-  c.width = w * px; c.height = h * px;
+  // NES3 bust: the idle frame's head and shoulders, scaled up in whole pixels
+  const a = await nesAtlas('idle');
+  const fr = await nesFrame(a, dir, 0, nesLook(p, t));
+  const [sx, sy, w, h] = crop ? [2, 0, 18, 20] : [0, 0, a.frame_w, a.frame_h];
+  const k = Math.max(1, Math.round(px * (crop ? 2 : 1)));
+  const c = el('canvas', { class: 'portrait', style: `width:${w * k}px;height:${h * k}px;image-rendering:pixelated` });
+  c.width = w; c.height = h;
+  if (fr) c.getContext('2d').drawImage(fr, sx, sy, w, h, 0, 0, w, h);
+  return c;
+}
+
+// title screen: an NES3 winger dribbling across the splash with a defender on his heels
+function splashRun() {
+  const c = el('canvas', { class: 'splashrun', width: 480, height: 44 });
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-  const sx0 = crop ? Math.round(head.x - 18) : 0, sy0 = crop ? Math.round(head.y - 12) : 0;
-  g.drawImage(fr, sx0, sy0, w, h, 0, 0, w * px, h * px);
+  const [ta, tb] = W.teams, pa = ta.players.find(p => p.role !== 'GK'), pb = tb.players.find(p => p.role !== 'GK');
+  Promise.all([nesAtlas('dribble'), nesAtlas('run'), nesAtlas('crossover')]).then(([dr, rn]) => {
+    if (!dr || !rn) return;
+    const la = nesLook(pa, ta), lb = nesLook(pb, tb), t0 = performance.now();
+    const ball = new Image(); ball.src = 'assets/sprites_nes3/ball.png';
+    const tick = async () => {
+      if (!c.isConnected) return;
+      const t = (performance.now() - t0) / 1000, x = ((t * 40) % 540) - 30;
+      const fa = await nesFrame(dr, 'E', Math.floor(t * 10) % dr.frames, la), fb = await nesFrame(rn, 'E', Math.floor(t * 11) % rn.frames, lb);
+      g.clearRect(0, 0, 480, 44);
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      for (const xx of [x, x - 24]) g.fillRect(Math.round(xx) - 5, 38, 11, 2);
+      if (fb) g.drawImage(fb, Math.round(x - 24) - dr.origin.E[0], 39 - dr.origin.E[1]);
+      if (fa) g.drawImage(fa, Math.round(x) - dr.origin.E[0], 39 - dr.origin.E[1]);
+      if (ball.complete) g.drawImage(ball, (Math.floor(t * 8) % 2) * 5, 0, 5, 5, Math.round(x + 8), 34, 5, 5);
+      setTimeout(tick, 1000 / 30);
+    };
+    tick();
+  });
   return c;
 }
 
@@ -133,7 +152,7 @@ function show(screen, arg) {
 // ---------------------------------------------------------------- screens
 function screenStart(s) {
   s.append(el('div', { class: 'hero splash' }, el('img', { class: 'splashimg', src: 'assets/ui/splash_2x.png', alt: '' }),
-    el('div', { class: 'herotext' }, el('img', { class: 'logo big', src: 'assets/ui/logo_2x.png', alt: 'SOCCERPROS' }), el('div', {}, 'Pixel football. Real physics. Anime flair.'))));
+    el('div', { class: 'herotext' }, el('img', { class: 'logo big', src: 'assets/ui/logo_2x.png', alt: 'SOCCERPROS' }), el('div', {}, 'Pixel football. Real physics. Anime flair.')), splashRun()));
   s.append(el('div', { class: 'panel row modecard', style: 'justify-content:space-between;flex-wrap:wrap;gap:8px' },
     el('div', {}, el('b', {}, 'Academy · survival'), el('div', { class: 'dim' }, 'Create one player. 3v3 to 8v8. Win and draft, lose and get poached. Graduate your own club.')),
     el('button', { class: 'gold', onclick: () => show('campaign') }, icon('training', 'sm'), W.run ? ' Continue run' : ' Start a run')));
@@ -172,7 +191,7 @@ function heroTeam(t, tb) {
 
 // ---------------------------------------------------------------- friendly / exhibition
 const exSel = { home: null, away: null, hf: null, af: null, hm: 'balanced', am: 'balanced' };
-window.__W = () => W;
+window.__W = () => W; window.__show = (s, a) => show(s, a);
 function allTeams() { return W.teams.concat(W.clubs || []); }
 function screenExhibition(s) {
   const T = allTeams().slice().sort((a, b) => teamStrength(b) - teamStrength(a));
@@ -466,19 +485,17 @@ async function screenPlayer(s, id) {
   right.append(gal);
   for (const m of moves.slice(-3)) {
     const { MOVE_CAT } = await import('./data.js');
-    const a = await atlas(MOVE_CAT[m], m);
+    const a = await nesAtlas(nesMoveFor(m, MOVE_CAT[m]));
     if (!a) continue;
-    const zoom = a.frame_w > 100 ? 1 : 2;
+    const zoom = 4;
     const c = el('canvas', { width: a.frame_w * zoom, height: a.frame_h * zoom, style: 'background:#2f7d34;border-radius:4px' });
     const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-    const cast = { main: { player: p, team: t }, main_keeper: { player: p, team: t } };
-    const opp = W.teams.find(x => x.id !== t.id);
-    for (const id of a.actors) if (!cast[id]) cast[id] = { player: opp.players[(id.charCodeAt(id.length - 1) * 7) % opp.players.length], team: opp };
+    const look = nesLook(p, t);
     let f = 0;
     const tick = async () => {
       if (!c.isConnected) return;
-      const fr = await composeFrame(a, 'SE', f, cast);
-      g.clearRect(0, 0, c.width, c.height); g.drawImage(fr, 0, 0, c.width, c.height);
+      const fr = await nesFrame(a, 'SE', f, look);
+      g.clearRect(0, 0, c.width, c.height); if (fr) g.drawImage(fr, 0, 0, c.width, c.height);
       const d = a.durations[f]; f = (f + 1) % a.frames; setTimeout(tick, d * 1.3);
     };
     gal.append(el('div', { style: 'text-align:center' }, c, el('div', { class: 'dim' }, prettyMove(m))));
@@ -844,25 +861,21 @@ async function screenMoves(s, arg = {}) {
   s.append(grid);
   const opp = W.teams.find(x => x.id !== t.id);
   for (const [mv, c, stat, min] of MOVE_UNLOCKS.filter(r => r[1] === cat)) {
-    const a = await atlas(c, mv);
+    const a = await nesAtlas(nesMoveFor(mv, c));
     if (!a) continue;
-    // crop a window around the performer so the action fills the card
-    const o = a.origin[dir] || [a.frame_w / 2, a.frame_h - 10];
-    const vw = Math.min(a.frame_w, 112), vh = Math.min(a.frame_h, 92);
-    const cx = Math.max(0, Math.min(a.frame_w - vw, Math.round(o[0] - vw / 2))), cy = Math.max(0, Math.min(a.frame_h - vh, Math.round(o[1] - vh + 14)));
-    const zoom = 2;
+    const vw = a.frame_w, vh = a.frame_h, cx = 0, cy = 0;
+    const zoom = 3;
     const cv = el('canvas', { width: vw * zoom, height: vh * zoom, style: 'background:#2f7d34;border-radius:4px;max-width:100%' });
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-    const cast = { main: { player: perf, team: t }, main_keeper: { player: perf, team: t } };
-    for (const id of a.actors) if (!cast[id]) cast[id] = { player: id.startsWith('keeper') ? (opp.players.find(p => p.role === 'GK')) : opp.players[(id.charCodeAt(id.length - 1) * 7) % opp.players.length], team: opp };
+    const look = nesLook(perf, t);
     const have = perf.stats[stat] !== undefined && perf.stats[stat] >= min;
     grid.append(el('div', { class: 'movecard' + (have ? ' have' : '') }, cv, el('div', {}, el('b', {}, prettyMove(mv))),
       el('div', { class: 'dim' }, `${stat} ${min}+ `, have ? el('span', { style: 'color:#3ecf6e' }, '✓ unlocked') : el('span', {}, `(has ${Math.round(perf.stats[stat] ?? 0)})`))));
     let f = 0;
     const tick = async () => {
       if (!cv.isConnected) return;
-      const fr = await composeFrame(a, dir, f, cast);
-      g.clearRect(0, 0, cv.width, cv.height); g.drawImage(fr, cx, cy, vw, vh, 0, 0, cv.width, cv.height);
+      const fr = await nesFrame(a, dir, f, look);
+      g.clearRect(0, 0, cv.width, cv.height); if (fr) g.drawImage(fr, cx, cy, vw, vh, 0, 0, cv.width, cv.height);
       const d = a.durations[f]; f = (f + 1) % a.frames; setTimeout(tick, f === 0 ? d + 500 : d);
     };
     tick();
@@ -873,13 +886,13 @@ async function screenMoves(s, arg = {}) {
 const swatches = (cur, onPick) => el('div', { class: 'swatches' }, ...KIT_COLOURS.map((c, i) =>
   el('span', { class: 'sw' + (i === cur ? ' on' : ''), style: `background:${rgb(c)}`, onclick: () => onPick(i) })));
 async function spriteStrip(players, t, dirs = ['S', 'SE', 'E', 'NE', 'N'], zoom = 3) {
-  const a = await atlas('base', 'idle');
+  const a = await nesAtlas('idle');
   const c = el('canvas', { style: 'image-rendering:pixelated;background:#2f7d34;border-radius:6px' });
   c.width = a.frame_w * dirs.length * players.length; c.height = a.frame_h;
   c.style.width = c.width * zoom + 'px'; c.style.maxWidth = '100%'; c.style.height = 'auto';
   const g = c.getContext('2d');
   let x = 0;
-  for (const p of players) for (const d of dirs) { g.drawImage(await composeFrame(a, d, 0, { main: { player: p, team: t }, main_keeper: { player: p, team: t } }), x, 0); x += a.frame_w; }
+  for (const p of players) for (const d of dirs) { const fr = await nesFrame(a, d, 0, nesLook(p, t)); if (fr) g.drawImage(fr, x, 0); x += a.frame_w; }
   return c;
 }
 async function screenKit(s) {
@@ -916,8 +929,8 @@ async function screenLook(s, id) {
   s.append(el('button', { onclick: () => show('player', id) }, `← ${p.name}`));
   const prev = el('div', { class: 'panel', style: 'text-align:center' }, el('h2', {}, p.name));
   prev.append(await portrait(p, t, 4), el('div', { style: 'margin-top:8px' }, await spriteStrip([p], t, ['S', 'SE', 'E', 'NE', 'N'], 3)));
-  const n = hairCount();
-  const hairs = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...Array.from({ length: n }, (_, i) => el('button', { class: 'small' + (i === L.hair ? ' on' : ''), onclick: () => set(() => L.hair = i) }, String(i))));
+  const shapes = [...new Set(HAIR_SHAPES)], n = shapes.length, curShape = HAIR_SHAPES[((L.hair % HAIR_SHAPES.length) + HAIR_SHAPES.length) % HAIR_SHAPES.length];
+  const hairs = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...shapes.map(sh => el('button', { class: 'small' + (sh === curShape ? ' on' : ''), onclick: () => set(() => L.hair = HAIR_SHAPES.indexOf(sh)) }, sh)));
   const cols = (arr, cur, fn) => el('div', { class: 'swatches' }, ...arr.map((c, i) => el('span', { class: 'sw' + (i === cur ? ' on' : ''), style: `background:${rgb(c)}`, onclick: () => set(() => fn(i)) })));
   s.append(el('div', { class: 'grid2' }, prev, el('div', { class: 'panel' }, el('h2', {}, 'Look'),
     el('div', { class: 'dim' }, `Hairstyle (${n})`), hairs,
@@ -1048,7 +1061,7 @@ function migrate8v8(W) {
 }
 async function boot(fresh = false) {
   $('#loading').style.display = 'flex';
-  try { await initSprites(); } catch (e) { $('#loading').textContent = 'Could not load sprites: ' + e; return; }
+  if (!(await nesReady())) { $('#loading').textContent = 'Could not load sprites'; return; }
   const raw = !fresh && localStorage.getItem(SAVE);
   W = raw ? JSON.parse(raw) : newWorld((Math.random() * 1e9) >>> 0);
   migrate8v8(W);

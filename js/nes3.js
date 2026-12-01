@@ -1,0 +1,137 @@
+// NES3 sprite set (assets/sprites_nes3): faceless chunky players, slot-palette recolouring.
+// Exposes atlases shaped like the old ones (frames, durations, origin, end_turn, stride_m) so the renderer's
+// action system can play them unchanged; frames are composed per player look and cached.
+import { KIT_COLOURS, SKIN, HAIR_COL, BOOTS } from './data.js';
+
+const ROOT = 'assets/sprites_nes3/';
+const DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
+export const HAIR_SHAPES = ['short', 'long', 'afro', 'spiky', 'short', 'spiky', 'long', 'bald'];
+const PATTERN = { stripes: 'stripes', pinstripes: 'stripes', wide_stripes: 'stripes', twin_stripes: 'stripes', center_stripe: 'stripes', left_stripe: 'stripes', diagonal_stripes: 'sash',
+  hoops: 'hoops', thin_hoops: 'hoops', chest_band: 'hoops', tri_band: 'hoops', pinstripe_hoops: 'hoops', half_hoops: 'hoops', waist_band: 'hoops', collar_band: 'hoops',
+  halves: 'halves', quarters: 'halves', harlequin: 'halves', checkers: 'halves', side_panels: 'halves', back_panel: 'halves',
+  sash: 'sash', sash_reverse: 'sash', chevron: 'sash', arrow: 'sash', yoke_v: 'sash', cross: 'sash', diamond: 'sash' };
+
+let SLOTS = null;
+const imgCache = new Map(), atlasCache = new Map(), sheetCache = new Map();
+const loadImg = src => {
+  if (!imgCache.has(src)) imgCache.set(src, new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
+  return imgCache.get(src);
+};
+
+export async function nesReady() {
+  if (!SLOTS) { try { SLOTS = (await (await fetch(ROOT + 'slots.json')).json()).slots; } catch (e) { SLOTS = null; } }
+  return !!SLOTS;
+}
+
+// an atlas object compatible with the old renderer (plus nes fields)
+export async function nesAtlas(name) {
+  if (atlasCache.has(name)) return atlasCache.get(name);
+  const p = (async () => {
+    try {
+      const m = await (await fetch(`${ROOT}${name}/atlas.json`)).json();
+      const a = { ...m, nes: true, base: 'nes3:' + name, actors: ['main'], name };
+      if (m.end_turn == null) a.end_turn = 0;
+      a.ball_in_sheet = false;                       // the engine draws the ball (contact frames come from events)
+      a.contactF = m.events ? (m.events.contact ?? m.events.release ?? m.events.head_contact ?? m.events.hand_contact ?? null) : null;
+      if (a.stride_m != null) a.stride_m = Math.abs(a.stride_m);
+      return a;
+    } catch (e) { return null; }
+  })();
+  atlasCache.set(name, p);
+  return p;
+}
+
+const shade = c => (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] > 200) ? [c[0] * 0.74, c[1] * 0.76, Math.min(255, c[2] * 0.82 + 14)].map(Math.round) : [c[0] * 0.62, c[1] * 0.62, Math.min(255, c[2] * 0.68 + 18)].map(Math.round);
+
+// the look of one actor in slot terms
+export function nesLook(player, team, opts = {}) {
+  const L = player.look || {}, kit = (team && team.kit) || { jersey: 1, trim: 2, pattern: 'plain', shorts: 2, sock: 1 };
+  const keeper = player.role === 'GK' || opts.keeper;
+  const kc = i => KIT_COLOURS[i] || [200, 200, 200];
+  let jersey = kc(kit.jersey), jersey2 = kc(kit.trim), shorts = kc(kit.shorts), socks = kc(kit.sock);
+  if (keeper) {                                   // keepers: a contrasting kit picked from the team colours
+    const alt = [[250, 200, 20], [60, 200, 90], [240, 120, 20], [120, 220, 240], [40, 40, 44]];
+    const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    jersey = alt.find(c => dist(c, kc(kit.jersey)) > 220 && dist(c, kc(kit.trim)) > 160) || alt[4]; jersey2 = shade(jersey); shorts = [30, 30, 34]; socks = jersey;
+  }
+  const skin = SKIN[L.skin ?? 2] || SKIN[2], hair = HAIR_COL[L.hairCol ?? 0] || HAIR_COL[0];
+  const look = {
+    hairShape: opts.hairShape || HAIR_SHAPES[(L.hair ?? 0) % HAIR_SHAPES.length],
+    headband: L.headband >= 0 ? kc(L.headband) : null,
+    pattern: keeper ? null : (PATTERN[kit.pattern] || null),
+    longSleeve: !!L.longSleeve || keeper,
+    c: { skin, hair, jersey, jersey2, sleeve: jersey, shorts, socks, boots: BOOTS[L.boot ?? 0] || [20, 20, 20], gloves: keeper ? [250, 250, 250] : [255, 255, 255], card: opts.card || [250, 210, 20], flag: [240, 220, 20] },
+  };
+  if (opts.override) Object.assign(look.c, opts.override);
+  look.key = JSON.stringify([look.hairShape, !!look.headband && look.headband, look.pattern, look.longSleeve, look.c]);
+  return look;
+}
+
+// whole composed sheet (all dirs x frames) for one atlas + look
+async function composeSheet(a, look) {
+  const k = a.base + '|' + look.key;
+  if (sheetCache.has(k)) return sheetCache.get(k);
+  const p = (async () => {
+    const dir = ROOT + a.name + '/', h = look.hairShape;
+    const [body, hair, band, pat, fx, fxo] = await Promise.all([
+      loadImg(dir + 'body.png'), h !== 'bald' ? loadImg(dir + `hair_${h}.png`) : null, look.headband ? loadImg(dir + `headband_${h}.png`) : null,
+      look.pattern ? loadImg(dir + `patterns/${look.pattern}_${h}.png`) : null, a.fx ? loadImg(dir + a.fx) : null, a.fx_over ? loadImg(dir + a.fx_over) : null]);
+    if (!body) return null;
+    const W = body.width, H = body.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(body, 0, 0); if (hair) g.drawImage(hair, 0, 0); if (band) g.drawImage(band, 0, 0);
+    const d = g.getImageData(0, 0, W, H), px = d.data;
+    // pattern only over jersey pixels
+    if (pat) {
+      const t = document.createElement('canvas'); t.width = W; t.height = H; const tg = t.getContext('2d'); tg.drawImage(pat, 0, 0);
+      const pd = tg.getImageData(0, 0, W, H).data, J = SLOTS.jersey, Js = SLOTS.jersey_s;
+      for (let i = 0; i < px.length; i += 4) if (pd[i + 3] && px[i + 3] && ((px[i] === J[0] && px[i + 1] === J[1] && px[i + 2] === J[2]) || (px[i] === Js[0] && px[i + 1] === Js[1] && px[i + 2] === Js[2]))) { px[i] = pd[i]; px[i + 1] = pd[i + 1]; px[i + 2] = pd[i + 2]; }
+    }
+    // recolour every slot
+    const C = look.c, map = new Map(), put = (slot, col) => { if (SLOTS[slot]) map.set(SLOTS[slot].join(','), col); };
+    for (const s of ['skin', 'hair', 'jersey', 'jersey2', 'sleeve', 'shorts', 'socks', 'boots', 'gloves', 'card', 'flag']) { put(s, C[s]); put(s + '_s', shade(C[s])); }
+    put('headband', look.headband || C.hair); put('headband_s', shade(look.headband || C.hair));
+    const fa = look.longSleeve ? C.sleeve : C.skin; put('forearm', fa); put('forearm_s', shade(fa));
+    for (let i = 0; i < px.length; i += 4) { if (!px[i + 3]) continue; const col = map.get(px[i] + ',' + px[i + 1] + ',' + px[i + 2]); if (col) { px[i] = col[0]; px[i + 1] = col[1]; px[i + 2] = col[2]; } }
+    g.putImageData(d, 0, 0);
+    return { body: c, fx, fxo, W, H };
+  })();
+  sheetCache.set(k, p);
+  return p;
+}
+
+// one frame: fx (under) + body + fx_over, cut from the composed sheet
+export async function nesFrame(a, dir, f, look) {
+  const S = await composeSheet(a, look); if (!S) return null;
+  const row = DIRS.indexOf(dir), fw = a.frame_w, fh = a.frame_h, c = document.createElement('canvas'); c.width = fw; c.height = fh;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const sx = f * fw, sy = row * fh;
+  if (S.fx) g.drawImage(S.fx, sx, sy, fw, fh, 0, 0, fw, fh);
+  g.drawImage(S.body, sx, sy, fw, fh, 0, 0, fw, fh);
+  if (S.fxo) g.drawImage(S.fxo, sx, sy, fw, fh, 0, 0, fw, fh);
+  return c;
+}
+
+// old renderer names -> NES3 moves
+export const NES_BASE = { idle: 'idle', run: 'run', walk: 'walk', jog: 'jog', backpedal: 'backpedal', jockey: 'jockey_R', sprint_turn: 'turn_L', sprint_turn_right: 'turn_R',
+  fall: 'fall', get_up: 'get_up', slide_tackle: 'tackle', kick: 'short_pass', pass: 'short_pass', header: 'header', trap: 'first_touch', keeper_ready: 'gk_ready', keeper_set: 'gk_ready',
+  keeper_dive_left_low: 'gk_dive_low_L', keeper_dive_right_low: 'gk_dive_low_R', keeper_dive_left_high: 'gk_dive_high_L', keeper_dive_right_high: 'gk_dive_high_R', keeper_jump_catch: 'gk_catch_high',
+  throw_in: 'throw_in', keeper_throw: 'gk_throw', ref_whistle: 'ref_whistle', ref_card_yellow: 'ref_card', ref_card_red: 'ref_card', ref_point: 'ref_point', linesman_flag_up: 'ar_flag_up', linesman_run: 'ar_run',
+  knee_slide: 'cel_knee_slide', jump_fist_pump: 'cel_fist_pump', airplane_run: 'cel_airplane', backflip: 'cel_spin_point', point_to_sky: 'cel_spin_point', shush: 'cel_huddle', muscle_flex: 'cel_fist_pump', knee_punch: 'cel_knee_slide',
+  sprint: 'sprint', stunned: 'stunned', crossed_stumble: 'crossed_stumble', beaten_spin: 'beaten_spin', tackled: 'tackled', dejected: 'dejected', appeal: 'appeal', dribble: 'dribble', shield_loop: 'shield', gk_get_up_L: 'gk_get_up_L', gk_get_up_R: 'gk_get_up_R' };
+export const NES_LIVE = { driven_pass: 'driven_pass', through_pass: 'through_ball', lofted_pass: 'lofted_pass', cross: 'cross', shot_power: 'powershot', shot_placed: 'placed_shot', volley_strike: 'volley',
+  header_attack: 'header', header_defend: 'clear_header', chest_control: 'first_touch', intercept_stretch: 'intercept', poke_tackle: 'poke_steal', shoulder_charge_live: 'shoulder_charge', standing_block: 'block',
+  clearance_kick: 'lofted_pass', stepover_live: 'stepover', body_feint: 'crossover', drag_back: 'drag_back', cruyff_turn: 'cruyff', skill_burst: 'burst_cut', catch_low: 'gk_catch_low', catch_chest: 'gk_catch_chest',
+  catch_high: 'gk_catch_high', parry_side: 'gk_dive_low_R_parry', punch_clear: 'gk_punch', goal_kick: 'gk_goal_kick', roll_out: 'gk_roll_out', throw_overarm: 'gk_throw', smother: 'gk_smother', shield: 'shield', set_shuffle: 'gk_shuffle_R',
+  crossed: 'crossed_stumble', nutmeg: 'nutmeg', elastico: 'elastico' };
+
+// special move (data.js MOVE_UNLOCKS name + category) -> the NES3 move that plays it
+export function nesMoveFor(m, cat) {
+  if (cat === 'shots' || m === 'set_piece_kick') return /volley|bicycle|scissor|scorpion/.test(m) ? 'volley' : /chip|panenka|lob/.test(m) ? 'chip' : /header/.test(m) ? 'header' : /finesse|curl|toe|placed|knuckle/.test(m) ? 'placed_shot' : 'powershot';
+  if (cat === 'dribbles') return /nutmeg/.test(m) ? 'nutmeg' : /elastico/.test(m) ? 'elastico' : /step|scissor/.test(m) ? 'stepover' : /cruyff|roulette|spin|around/.test(m) ? 'cruyff' : /drag/.test(m) ? 'drag_back' : /burst|zigzag|cut|lightning|chop|hook/.test(m) ? 'burst_cut' : /shield/.test(m) ? 'shield' : 'crossover';
+  if (cat === 'passes') return /cross/.test(m) ? 'cross' : /lob|lofted|long|switch/.test(m) ? 'lofted_pass' : /through|threaded|killer/.test(m) ? 'through_ball' : 'short_pass';
+  if (cat === 'defense') return /slid/.test(m) ? 'tackle' : /jockey|backpedal/.test(m) ? 'jockey_R' : /intercept|snatch|shadow/.test(m) ? 'intercept' : /block|wall/.test(m) ? 'block' : /shoulder/.test(m) ? 'shoulder_charge' : /header/.test(m) ? 'clear_header' : 'poke_steal';
+  if (cat === 'keeper') return /punch/.test(m) ? 'gk_punch' : /smother/.test(m) ? 'gk_smother' : /tip|fingertip/.test(m) ? 'gk_tip_over' : /drop_kick|punt|sweeper_clear/.test(m) ? 'gk_goal_kick' : /throw/.test(m) ? 'gk_throw' : /catch|guardian/.test(m) ? 'gk_catch_high' : /low/.test(m) ? 'gk_dive_low_R' : 'gk_dive_high_R';
+  if (cat === 'control') return 'first_touch';
+  return null;
+}
