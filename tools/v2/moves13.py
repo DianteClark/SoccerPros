@@ -39,3 +39,27 @@ def _dive(side, high):
 for side in ('left', 'right'):
     for high in (False, True):
         MOVES[f'keeper_dive_{side}_{"high" if high else "low"}'] = (_dive(side, high), 56, 48, 'base')
+
+
+def keeper_ready(d):
+    a = dict(READY, torso=18, aspread=30, lspread=16)
+    b = dict(a, torso=20, fl=154, fk=210, bl=158, bk=210, fa=110, fe=90, ba=110, be=90)
+    c = dict(a, air=0.4, torso=16)
+    return [(dict(body=[(a, 0, 0, 0, KP)]), 160), (dict(body=[(b, 0, 0, 0, KP)]), 140), (dict(body=[(c, 0, 0, 0, KP)]), 110),
+            (dict(body=[(b, 0, 0, 0, KP)]), 140)]
+
+
+def keeper_jump_catch(d):
+    crouch = dict(READY, torso=24, fl=140, fk=220, bl=145, bk=220, aspread=30)
+    up = dict(torso=-2, head=-12, fl=172, fk=196, bl=182, bk=200, fa=8, fe=-4, ba=8, be=-4, aspread=16, lspread=6, air=3.4, ball='hands')
+    catch = dict(up, fa=40, fe=20, ba=40, be=20, air=2.2)
+    land = dict(READY, torso=20, fl=150, fk=215, bl=150, bk=215, fa=60, fe=110, ba=60, be=110, aspread=14, ball='chest')
+    hold = dict(STAND_K, ball='chest')
+    return [(dict(body=[(dict(READY), 0, 0, 0, KP)]), 100), (dict(body=[(crouch, 0, 0, 0, KP)]), 90),
+            (dict(body=[(up, 0, 0, 0, KP)]), 140), (dict(body=[(catch, 0, 0, 0, KP)]), 110),
+            (dict(body=[(land, 0, 0, 0, KP)]), 120), (dict(body=[(hold, 0, 0, 0, KP)]), 300)]
+
+
+STAND_K = dict(torso=4, fl=172, fk=186, bl=188, bk=174, fa=60, fe=110, ba=60, be=110, aspread=14, lspread=8)
+MOVES['keeper_ready'] = (keeper_ready, 32, 40, 'base')
+MOVES['keeper_jump_catch'] = (keeper_jump_catch, 32, 56, 'base')
