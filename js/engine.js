@@ -328,7 +328,7 @@ export class Engine {
       speed = d / T * 0.92; vz = G * T / 2;
     }
     b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.05;
-    b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock };
+    b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock, offside: this.offsideSet(pl, kind) };
     pl.cd = 0.5;
     if (kind !== 'throw') this.anim(pl, 'kick');
     this.stats.passes[pl.side]++;
@@ -342,7 +342,7 @@ export class Engine {
     const ty = WID / 2 + side * (GOAL_W / 2 - 0.45 - this.r() * 1.4);
     const tz = 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = 19 + s * 13 + this.r() * 3;
-    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * ((1 - s) * 0.26 + 0.05) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
+    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * ((1 - s) * 0.21 + 0.04) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
     const ang = Math.atan2(ty - b.y, gx - b.x) + err;
     const T = d / speed;
     const vz = (tz + 0.5 * G * T * T) / T + this.r.norm(0, 0.6) * (1 - s);
@@ -382,7 +382,7 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    const shootU = gd < 32 ? (st.shoot / 100) * (1 - gd / 34) * Math.cos(ang) * 1.9 + (gd < 14 ? 0.6 : 0) : -1;
+    const shootU = gd < 32 ? (st.shoot / 100) * (1 - gd / 34) * Math.cos(ang) * 2.15 + (gd < 14 ? 0.7 : 0) : -1;
     // passing
     let bestU = -1, best = null, bestKind = 'ground', bestPt = null;
     const laneRisk = (tx, ty) => {
@@ -471,6 +471,18 @@ export class Engine {
     const l2 = hyp(ax, ay) || 1;
     pl.dribble = [ax / l2, ay / l2];
     pl.cd = 0.45 + this.r() * 0.2;
+  }
+
+  // attackers in an offside position when a team-mate plays the ball (not from throw-ins/corners/goal kicks)
+  offsideSet(pl, kind) {
+    if (kind === 'throw' || this.so) return null;
+    const d = this.dirOf(pl.side), gx = this.goalX(pl.side);
+    const depth = x => (x - this.ownGoalX(pl.side)) * d;               // distance upfield for the attacking side
+    const defs = this.players.filter(o => o.side !== pl.side).map(o => depth(o.x)).sort((a, c) => c - a);
+    const line = Math.max(defs[1] ?? 0, depth(this.ball.x));
+    const set = new Set();
+    for (const m of this.mates(pl)) if (depth(m.x) > line + 0.3 && depth(m.x) > LEN / 2) set.add(m);
+    return set.size ? set : null;
   }
 
   // ---------------------------------------------------------------- per-step AI + movement
@@ -569,16 +581,28 @@ export class Engine {
         const att = pl.side === attSide;
         [tx, ty] = this.shape(pl, b.x, b.y, att);
         // forwards make runs when a teammate has it in the middle third
-        if (att && b.owner && b.owner !== pl && pl.fy > 0.6 && (pl.s.offense || 0) > 60) {
-          const lastDef = this.players.filter(o => o.side !== pl.side && !o.gk).map(o => (o.x - this.goalX(pl.side)) * -this.dirOf(pl.side)).sort((a, c) => a - c)[1];
-          const lineX = this.goalX(pl.side) - this.dirOf(pl.side) * (lastDef || 20);
-          tx = this.dirOf(pl.side) > 0 ? Math.min(tx + 6, lineX) : Math.max(tx - 6, lineX);
+        if (att && b.owner && b.owner !== pl && pl.fy > 0.6) {
+          const lastDef = this.players.filter(o => o.side !== pl.side && !o.gk).map(o => (o.x - this.goalX(pl.side)) * -this.dirOf(pl.side)).sort((a, c) => a - c)[0];
+          // forwards play on the shoulder of the last defender; timing is imperfect (better attackers mistime less)
+          const slip = ((pl.p.id * 37 + Math.floor(this.clock / 20)) % 10) / 10 - 0.75 + (75 - pl.s.offense) / 120;
+          const lineX = this.goalX(pl.side) - this.dirOf(pl.side) * ((lastDef || 20) - (slip > 0 ? slip * 6 : slip * 1.6));
+          // strikers sit on the line; wide forwards and attacking mids a few metres off it
+          const off = pl.fy > 0.78 ? 0 : 4;
+          const target = lineX - this.dirOf(pl.side) * off;
+          const carrierAhead = (b.owner.x - target) * this.dirOf(pl.side) > -35;        // only once we're building up
+          if (carrierAhead) tx = target;
         }
         // mark the nearest attacker in my zone when defending
         if (!att) {
           let mk = null, md = 9;
           for (const o of this.opps(pl)) { if (o.gk) continue; const dd = hyp(o.x - tx, o.y - ty); if (dd < md) { md = dd; mk = o; } }
           if (mk) { const gx = this.ownGoalX(pl.side); tx = tx * 0.4 + (mk.x + (gx - mk.x) * 0.08) * 0.6; ty = ty * 0.4 + mk.y * 0.6; }
+          // the back line holds a height set by the ball (it only drops when the ball gets close)
+          if (ROLE_GROUP[pl.role] === 'DF') {
+            const og = this.ownGoalX(pl.side), dd = this.dirOf(pl.side);
+            const ballDepth = (b.x - og) * dd, hold = clamp(ballDepth * 0.5 - 3 + this.ment[pl.side] * 4, 9, 40);
+            if (ballDepth > hold + 8 && (tx - og) * dd < hold) tx = og + dd * hold;
+          }
         }
         urgency = 0.55;
       }
@@ -669,6 +693,12 @@ export class Engine {
     const skill = best.gk ? (best.s.catch || 60) : (best.s.dribble * 0.5 + best.s.pass * 0.5);
     if (bs > 14 && this.r() > skill / 140) { b.vx *= -0.3; b.vy *= -0.3; b.last = best; best.cd = 0.3; return; }
     const prev = b.last;
+    // offside: an attacker who was beyond the line when the pass was played becomes involved
+    if (b.pass && b.pass.offside && b.pass.offside.has(best) && best.side === b.pass.by.side) {
+      this.log('offside', best.side, best, this.say(`Flag up! ${best.p.name} is offside.`, `${best.p.name} strayed offside.`, `Offside against ${best.p.name}.`));
+      this.setRestart('freekick', 1 - best.side, best.x, best.y);
+      return;
+    }
     if (b.shot && best.side !== b.shot.by.side && bs > 12 && this.r() < 0.55) {
       this.log('block', best.side, best, `Blocked by ${best.p.name}!`);
       const a = Math.atan2(b.vy, b.vx) + Math.PI + this.r.norm(0, 1.1);
@@ -863,7 +893,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (1.03 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.86 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1);
     const save = this.r() < p;
     const hold = save && this.r() < (st.catch || 60) / 130 && zAt < 2;
