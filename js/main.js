@@ -330,7 +330,7 @@ async function screenMatch(s, { watch }) {
   const seed = (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0;
   const commit = res => { if (nf.cup) playCup(res); else playWeek(res); };
   if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true }); commit(res); return showResult(s, nf, res); }
-  const cv = el('canvas', { id: 'matchcanvas' });
+  const cv = el('canvas', { id: 'matchcanvas', onclick: () => view && view.skipReplay && view.skipReplay() });
   const feed = el('div', { class: 'feed' });
   let finished = false;
   const finish = res => {

@@ -385,7 +385,7 @@ export class LiveMatch {
       const ref = this.refs[0];
       if (e.type === 'foul') this.officialAct(ref, 'ref_whistle');
       else if (e.type === 'yellow' || e.type === 'red') { if (ref.look.act) ref.look.act.next = this.A['ref_card_' + e.type]; else this.officialAct(ref, 'ref_card_' + e.type); }
-      else if (e.type === 'goal') this.officialAct(ref, 'ref_point', null, LEN / 2, WID / 2);
+      else if (e.type === 'goal') { this.officialAct(ref, 'ref_point', null, LEN / 2, WID / 2); this.clipPending = 50; }
       else if (['throw', 'corner', 'goalkick'].includes(e.type)) {
         const b = this.E.ball, ar = this.refs.slice(1).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
         this.officialAct(ar, 'linesman_flag_up');
@@ -403,6 +403,22 @@ export class LiveMatch {
     if (this.banner) { this.banner.t += dt; if (this.banner.t > this.banner.dur) this.banner = null; }
     this.excite = Math.max(0, this.excite - dt);
     if (this.cut) { this.updateCut(dt); return; }
+    if (this.replay) {
+      const R = this.replay;
+      R.i += dt * 60 * R.rate; R.t += dt;
+      const S = R.clip[Math.min(R.clip.length - 1, Math.floor(R.i))];
+      const c = this.rcam, tx = S.b[0], ty = S.b[1];
+      c.vx += ((tx - c.x) * 9 - c.vx * 6) * dt; c.vy += ((ty - c.y) * 9 - c.vy * 6) * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+      if (R.i >= R.clip.length - 1 || R.skip) { this.replay = null; this.last = performance.now(); }
+      return;
+    }
+    if (this.goalClip && this.t >= this.replayAt) {
+      const clip = this.goalClip; this.goalClip = null;
+      const b0 = clip[0].b;
+      this.replay = { clip, i: 0, t: 0, rate: 0.55 };
+      this.rcam = { x: b0[0], y: b0[1], vx: 0, vy: 0 };
+      return;
+    }
     if (E.highlight) { this.beginHighlight(E.highlight); if (this.cut) return; }
     this.acc += dt * this.speed;
     let steps = 0;
@@ -416,8 +432,41 @@ export class LiveMatch {
     this.updateCamera(dt);
   }
 
+  snapshot() {
+    const E = this.E, b = E.ball, R = E.restart;
+    const lk = L => [L.dir, L.phase, L.speed, L.act ? { a: L.act.a, f: L.act.f, dir: L.act.dir } : null];
+    const hidden = b.dead && !E.pendingGoal && (!R || (R.kind === 'kickoff' ? R.wait < 1.2 && b.inNet != null : !R.placed));
+    return {
+      ps: E.players.map(pl => [pl, pl.x, pl.y, ...lk(this.lookOf(pl))]),
+      rs: this.refs.map(o => [o, o.x, o.y, ...lk(o.look)]),
+      b: [b.x, b.y, b.z, this.ballRoll, b.owner, hidden],
+    };
+  }
+  applySnapshot(S) {
+    const E = this.E, b = E.ball;
+    const save = { ps: E.players.map(pl => [pl, pl.x, pl.y, ...(L => [L.dir, L.phase, L.speed, L.act])(this.lookOf(pl))]),
+      rs: this.refs.map(o => [o, o.x, o.y, o.look.dir, o.look.phase, o.look.speed, o.look.act]), b: [b.x, b.y, b.z, this.ballRoll, b.owner, b.dead] };
+    for (const [pl, x, y, dir, ph, sp, act] of S.ps) { pl.x = x; pl.y = y; const L = this.lookOf(pl); L.dir = dir; L.phase = ph; L.speed = sp; L.act = act; }
+    for (const [o, x, y, dir, ph, sp, act] of S.rs) { o.x = x; o.y = y; o.look.dir = dir; o.look.phase = ph; o.look.speed = sp; o.look.act = act; }
+    [b.x, b.y, b.z, this.ballRoll, b.owner] = S.b; this.replayHide = S.b[5];
+    return save;
+  }
+  restoreSnapshot(save) {
+    const b = this.E.ball;
+    for (const [pl, x, y, dir, ph, sp, act] of save.ps) { pl.x = x; pl.y = y; const L = this.lookOf(pl); L.dir = dir; L.phase = ph; L.speed = sp; L.act = act; }
+    for (const [o, x, y, dir, ph, sp, act] of save.rs) { o.x = x; o.y = y; o.look.dir = dir; o.look.phase = ph; o.look.speed = sp; o.look.act = act; }
+    [b.x, b.y, b.z, this.ballRoll, b.owner, b.dead] = save.b; this.replayHide = null;
+  }
+
   animStep(dt) {
     const E = this.E, b = E.ball;
+    // rolling history for instant replays (~5.5 s)
+    (this.hist = this.hist || []).push(this.snapshot());
+    if (this.hist.length > 330) this.hist.shift();
+    if (this.clipPending != null && --this.clipPending <= 0) {
+      this.clipPending = null;
+      if (this.speed <= 2) { this.goalClip = this.hist.slice(-290); this.replayAt = this.t + 1.4; }
+    }
     this.ballRoll += Math.hypot(b.vx, b.vy) * dt * 2.2;
     for (const pl of E.players) {
       const L = this.lookOf(pl);
@@ -596,6 +645,33 @@ export class LiveMatch {
   }
 
   draw() {
+    if (this.replay) {
+      const R = this.replay, S = R.clip[Math.min(R.clip.length - 1, Math.floor(R.i))];
+      const save = this.applySnapshot(S), cam = this.cam;
+      this.cam = this.rcam;
+      this.drawScene();
+      this.cam = cam;
+      this.restoreSnapshot(save);
+      this.drawReplayOverlay();
+      return;
+    }
+    this.drawScene();
+  }
+  skipReplay() { if (this.replay) this.replay.skip = true; }
+  drawReplayOverlay() {
+    const g = this.g, R = this.replay, W = this.VW, H = this.VH;
+    const k = Math.min(1, R.t / 0.25), bar = Math.round(26 * k);
+    g.fillStyle = '#05060c'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+    g.fillStyle = 'rgba(10,12,30,0.12)'; g.fillRect(0, 0, W, H);
+    g.font = 'bold 15px ui-monospace, monospace'; g.textBaseline = 'middle';
+    const x = W - 118, y = bar + 22;
+    g.fillStyle = '#0b0f14d0'; g.fillRect(x - 10, y - 13, 106, 26);
+    if (Math.floor(R.t * 2) % 2 === 0) { g.fillStyle = '#e5484d'; g.beginPath(); g.arc(x + 2, y, 5, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#fff'; g.fillText('REPLAY', x + 14, y);
+    g.font = '11px ui-monospace, monospace'; g.fillStyle = '#9fb0c4'; g.fillText('tap to skip', 12, H - Math.max(10, bar / 2));
+  }
+
+  drawScene() {
     const g = this.g, E = this.E, b = E.ball;
     const ox = Math.round(Math.max(0, Math.min(this.pitch.width - this.VW, sx(this.cam.x) - this.VW / 2)));
     const oy = Math.round(Math.max(0, Math.min(this.pitch.height - this.VH, sy(this.cam.y) - this.VH / 2)));
@@ -626,7 +702,7 @@ export class LiveMatch {
       for (const o of this.refs) this.shadow(g, Math.round(sx(o.x) - ox), Math.round(sy(o.y) - oy));
     }
     const R = E.restart;
-    const ballHidden = b.dead && !E.pendingGoal && (!R || (R.kind === 'kickoff' ? R.wait < 1.2 && b.inNet != null : !R.placed));   // ball boys: never show it snapping
+    const ballHidden = this.replayHide != null ? this.replayHide : b.dead && !E.pendingGoal && (!R || (R.kind === 'kickoff' ? R.wait < 1.2 && b.inNet != null : !R.placed));   // ball boys: never show it snapping
     // ball shadow shrinks as it rises
     if (!ballHidden && this.ballArt) {
       const BA = this.ballArt, a = Math.max(0.25, 1 - b.z * 0.18);
@@ -657,7 +733,7 @@ export class LiveMatch {
         }
       } else if (it.goal !== undefined) drawGoalFront(g, it.goal, ox, oy);
     }
-    this.drawHUD(g);
+    if (!this.replay) this.drawHUD(g);
     if (this.cut) this.drawCut(g);
   }
 
