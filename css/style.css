@@ -91,3 +91,8 @@ td.r8, td.r9, td.r10 { color: #3ecf6e; } td.r7 { color: #9be37a; } td.r6 { color
 .fm-W { background: #3ecf6e; } .fm-D { background: #9aa7b5; } .fm-L { background: #e5484d; }
 tr.top td:first-child { color: var(--accent2); } tr.bottom td:first-child { color: #e5484d; }
 .nowrap { white-space: nowrap; }
+
+.xi { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 8px; }
+.xip { text-align: center; font-size: 11px; background: #0b0f14; border: 1px solid var(--line); border-radius: 4px; padding: 4px 2px; }
+.xip canvas { display: block; margin: 0 auto 2px; }
+.xin { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

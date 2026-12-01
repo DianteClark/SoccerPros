@@ -355,7 +355,8 @@ async function screenMatch(s, { watch }) {
   const load = el('div', { class: 'dim' }, 'Dressing the players… 0%');
   const mySide = nf.home.id === W.myTeam ? 0 : 1;
   const mgr = el('div', { class: 'panel' });
-  s.append(cv, bar, load, el('div', { class: 'grid2 matchgrid' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed)));
+  const mgrid = el('div', { class: 'grid2 matchgrid', style: 'display:none' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
+  s.append(cv, bar, mgrid);
   const SHOW = new Set(['kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
@@ -402,9 +403,35 @@ async function screenMatch(s, { watch }) {
   const mgrTimer = setInterval(() => { if (subOut == null) drawMgr(); }, 1500);
   drawMgr();
   view = lm; window.__lm = lm;
+  // ---- pre-match: line-ups, conditions and key men while the players are dressed
+  cv.style.display = 'none'; bar.style.display = 'none';
+  const Wx = lm.E.weather;
+  const cond = [Wx.night ? '🌙 Night, under the lights' : '☀️ Day', Wx.rain ? '🌧 Rain: the ball will skid' : Wx.overcast ? '☁️ Overcast' : 'Clear skies'].join(' · ');
+  const kick = el('button', { class: 'primary', disabled: '', onclick: () => { pre.remove(); cv.style.display = ''; bar.style.display = ''; mgrid.style.display = ''; if (view === lm) lm.start(); } }, 'Kick off ▶');
+  const side = t => {
+    const ids = t.lineup.slice(0, 11), roles = formationRoles(t.formation);
+    const box = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 28), ' ', t.name)),
+      el('div', { class: 'dim' }, `${t.formation} · ${t.mentality || 'balanced'} · strength `, gradeEl(teamStrength(t)), ` ${teamStrength(t)}`));
+    const grid = el('div', { class: 'xi' });
+    ids.forEach((id, i) => {
+      const p = t.players.find(x => x.id === id), cell = el('div', { class: 'xip' });
+      portrait(p, t, 1.4).then(c => cell.prepend(c));
+      cell.append(el('div', { class: 'xin' }, el('span', { class: 'pos pos-' + ROLE_GROUP[roles[i]] }, roles[i]), ' ', p.name.split(' ').slice(-1)[0]), el('div', {}, gradeEl(overall(p)), ' ', overall(p)));
+      grid.append(cell);
+    });
+    const star = ids.map(id => t.players.find(x => x.id === id)).sort((a, b) => overall(b) - overall(a))[0];
+    box.append(grid, el('div', { class: 'dim', style: 'margin-top:6px' }, 'Key man: ', el('b', {}, star.name), ` (${unlockedMoves(star).length} special moves)`));
+    return box;
+  };
+  const pre = el('div', {}, el('div', { class: 'panel', style: 'text-align:center' },
+    el('h2', {}, nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
+    el('div', { class: 'row', style: 'justify-content:center;gap:18px' }, crest(nf.home, 56), el('div', { class: 'score' }, 'VS'), crest(nf.away, 56)),
+    el('div', { style: 'margin:6px 0' }, cond), load, el('div', { style: 'margin-top:8px' }, kick)),
+    el('div', { class: 'grid2' }, side(nf.home), side(nf.away)));
+  s.prepend(pre);
   await lm.preload(f => { load.textContent = `Dressing the players… ${Math.round(f * 100)}%`; });
-  load.remove();
-  if (view === lm) lm.start();
+  load.textContent = 'Teams are out. Ready when you are.';
+  kick.removeAttribute('disabled');
 }
 
 // ---------------------------------------------------------------- transfers
