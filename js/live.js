@@ -839,14 +839,18 @@ export class LiveMatch {
     if (W.night) {
       g.fillStyle = 'rgba(4,8,30,0.55)'; g.fillRect(0, 0, VWp, VHp);
       if (this.stadium && this.stadium.night && oy < M) { g.save(); g.beginPath(); g.rect(0, 0, VWp, M - oy - 2); g.clip(); this.drawStands(g, ox, oy); g.restore(); }
-      g.save(); g.globalCompositeOperation = 'lighter';
-      for (const [mx, my] of [[-6, -8], [LEN + 6, -8], [-6, WID + 8], [LEN + 6, WID + 8], [LEN / 2, -10]]) {
-        const X = sx(mx) - ox, Y = sy(my) - oy, R = 760;
-        const gr = g.createRadialGradient(X, Y, 10, X, Y, R);
-        gr.addColorStop(0, 'rgba(255,240,200,0.34)'); gr.addColorStop(0.45, 'rgba(255,240,200,0.12)'); gr.addColorStop(1, 'rgba(255,245,215,0)');
-        g.fillStyle = gr; g.fillRect(0, 0, VWp, VHp);
+      // floodlight pools: rendered once into a pitch-sized light map, then blitted additively (cheap on phones)
+      if (!this.lightMap) {
+        const c = this.lightMap = document.createElement('canvas'); c.width = this.pitch.width; c.height = this.pitch.height;
+        const lg = c.getContext('2d'); lg.globalCompositeOperation = 'lighter';
+        for (const [mx, my] of [[-6, -8], [LEN + 6, -8], [-6, WID + 8], [LEN + 6, WID + 8], [LEN / 2, -10]]) {
+          const X = sx(mx), Y = sy(my), R = 760;
+          const gr = lg.createRadialGradient(X, Y, 10, X, Y, R);
+          gr.addColorStop(0, 'rgba(255,240,200,0.34)'); gr.addColorStop(0.45, 'rgba(255,240,200,0.12)'); gr.addColorStop(1, 'rgba(255,245,215,0)');
+          lg.fillStyle = gr; lg.fillRect(0, 0, c.width, c.height);
+        }
       }
-      g.restore();
+      g.save(); g.globalCompositeOperation = 'lighter'; g.drawImage(this.lightMap, -ox, -oy); g.restore();
       // floodlight lamps glowing above the stands
       if (this.glow && oy < M) {
         g.save(); g.globalCompositeOperation = 'lighter';
