@@ -3,7 +3,8 @@
 import { KIT_COLOURS, SKIN, HAIR_COL, BOOTS } from './data.js';
 
 const BASE = 'assets/sprites/';
-let SLOTMAP = null;          // 'r,g,b' -> slot char
+let SLOTMAP = null;          // 'r,g,b' -> slot char (v2 compatibility)
+let SLOTINFO = null;         // 'r,g,b' -> {base, tone} (v3: 4 tones per slot)
 let HAIRMETA = null;
 const atlasCache = {}, imgCache = {}, dataCache = {}, frameCache = new Map(), hairCache = new Map();
 
@@ -23,7 +24,11 @@ async function imageData(src) {
 export async function initSprites() {
   const slots = await (await fetch(BASE + 'slots.json')).json();
   SLOTMAP = {};
-  for (const [ch, v] of Object.entries(slots.slots)) SLOTMAP[v.rgb.join(',')] = ch;
+  SLOTINFO = {};
+  for (const [ch, v] of Object.entries(slots.slots)) {
+    SLOTMAP[v.rgb.join(',')] = ch;
+    SLOTINFO[v.rgb.join(',')] = { base: v.base || 'outline', tone: v.tone || 'mid', rgb: v.rgb };
+  }
   HAIRMETA = await (await fetch(BASE + 'hair/hair.json')).json();
   return { slots, hair: HAIRMETA };
 }
@@ -37,23 +42,34 @@ export async function atlas(cat, move) {
   return atlasCache[key];
 }
 
-// ---------------------------------------------------------------- looks -> palettes
-const shade = (c, k = 0.68) => c.map(v => Math.round(v * k));
+// ---------------------------------------------------------------- looks -> palettes (v3: base colour x tone)
+const TONE = {
+  mid: c => c,
+  hi: ([r, g, b]) => { const k = (0.3 * r + 0.59 * g + 0.11 * b) > 60 ? 0.30 : 0.22; return [Math.min(255, r + (255 - r) * k + 6), Math.min(255, g + (255 - g) * k + 4), Math.min(255, b + (255 - b) * k)]; },
+  shade: ([r, g, b]) => [r * 0.70, g * 0.70, b * 0.76 + 14],
+  deep: ([r, g, b]) => [r * 0.42 + 4, g * 0.38 + 2, b * 0.46 + 18],
+};
+const FIXED = { outline: [20, 12, 28], eye: [24, 16, 20], eye_white: [236, 236, 228] };
+const lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+export function toneRGB(base, tone, bases) {
+  if (tone === 'fixed' || !bases[base]) return FIXED[base] || [20, 12, 28];
+  return (TONE[tone] || TONE.mid)(bases[base]).map(v => Math.max(0, Math.min(255, Math.round(v))));
+}
 export function lookPalette(player, team, opts = {}) {
   const kit = team.kit, L = player.look;
   const keeper = player.role === 'GK';
   const jersey = keeper ? (team.keeperKit || [250, 210, 30]) : KIT_COLOURS[kit.jersey];
   const trim = keeper ? [20, 20, 24] : KIT_COLOURS[kit.trim];
-  const skin = SKIN[L.skin];
-  const pal = {
-    K: [20, 12, 28], E: [24, 16, 20], S: skin, J: jersey, T: trim, U: jersey,
-    A: L.armband ? [250, 200, 20] : jersey, L: (L.longSleeve || keeper) ? jersey : skin, N: keeper ? [240, 240, 240] : skin,
-    H: keeper ? [20, 20, 24] : KIT_COLOURS[kit.shorts], Q: L.longSock ? KIT_COLOURS[kit.sock] : skin, O: KIT_COLOURS[kit.sock],
-    F: BOOTS[L.boot], C: HAIR_COL[L.hairCol], X: L.headband >= 0 ? KIT_COLOURS[L.headband] : [250, 250, 250],
+  const skin = SKIN[L.skin], hair = HAIR_COL[L.hairCol % HAIR_COL.length], boot = BOOTS[L.boot % BOOTS.length];
+  const sock = KIT_COLOURS[kit.sock];
+  const bases = {
+    skin, jersey, trim, sleeve: jersey, armband: L.armband ? [250, 200, 20] : jersey,
+    forearm: (L.longSleeve || keeper) ? jersey : skin, hand: keeper ? [240, 240, 240] : skin,
+    shorts: keeper ? [20, 20, 24] : KIT_COLOURS[kit.shorts], shin: L.longSock ? sock : skin, sock, boot,
+    boot_trim: lum(boot) < 110 ? [240, 240, 240] : [30, 30, 36], hair, brow: lum(hair) > 150 ? TONE.shade(hair).map(Math.round) : hair,
+    headband: L.headband >= 0 ? KIT_COLOURS[L.headband] : [250, 250, 250],
   };
-  for (const k of Object.keys(pal)) if (k >= 'A' && k <= 'Z' && k !== 'K' && k !== 'E') pal[k.toLowerCase()] = shade(pal[k]);
-  pal.pattern = keeper ? 'plain' : kit.pattern;
-  return pal;
+  return { bases, pattern: keeper ? 'plain' : kit.pattern };
 }
 const lookKey = (player, team) => `${team.id}:${player.id}:${JSON.stringify(player.look)}:${team.kit.jersey},${team.kit.trim},${team.kit.pattern}`;
 
@@ -73,21 +89,22 @@ function patternTrim(p, u, v) {
 }
 
 // ---------------------------------------------------------------- hair
-async function hairCanvas(styleIdx, colourIdx, dir, layer, rot) {
-  const key = `${styleIdx}:${colourIdx}:${dir}:${layer}:${rot}`;
+async function hairCanvas(styleIdx, colourIdx, dir, layer, rot, accFile = null, accCol = null) {
+  const key = `${styleIdx}:${colourIdx}:${dir}:${layer}:${rot}:${accFile}:${accCol}`;
   if (hairCache.has(key)) return hairCache.get(key);
   const p = (async () => {
     const meta = HAIRMETA.styles[styleIdx % HAIRMETA.styles.length];
-    const data = await imageData(BASE + 'hair/' + meta.file);
-    const cell = HAIRMETA.cell, col = HAIRMETA.dirs.indexOf(dir), row = layer === 'front' ? 0 : 1;
+    const cell = HAIRMETA.cell, col = HAIRMETA.dirs.indexOf(dir), row = layer === 'back' ? 1 : 0;
     const c = document.createElement('canvas'); c.width = cell; c.height = cell;
     const g = c.getContext('2d'), out = g.createImageData(cell, cell);
-    const hc = HAIR_COL[colourIdx], hs = shade(hc);
+    const hb = { hair: HAIR_COL[colourIdx % HAIR_COL.length], headband: accCol || [250, 250, 250] };
+    hb.brow = hb.hair;
+    const data = layer === 'acc' ? await imageData(BASE + 'hair/' + accFile) : await imageData(BASE + 'hair/' + meta.file);
     for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {
       const si = ((row * cell + y) * data.width + col * cell + x) * 4;
       if (!data.data[si + 3]) continue;
-      const ch = SLOTMAP[`${data.data[si]},${data.data[si + 1]},${data.data[si + 2]}`];
-      const rgb = ch === 'C' ? hc : ch === 'c' ? hs : [20, 12, 28];
+      const info = SLOTINFO[`${data.data[si]},${data.data[si + 1]},${data.data[si + 2]}`];
+      const rgb = info ? toneRGB(info.base, info.tone, hb) : [20, 12, 28];
       // rotate rot*90 clockwise about the centre
       let X = x, Y = y;
       for (let k = 0; k < rot; k++) { const t = X; X = cell - 1 - Y; Y = t; }
@@ -102,6 +119,11 @@ async function hairCanvas(styleIdx, colourIdx, dir, layer, rot) {
 }
 
 // ---------------------------------------------------------------- one recoloured frame for one actor
+function cmap(pal, base, tone) {
+  const m = pal.memo || (pal.memo = {});
+  const k = base + '/' + tone;
+  return m[k] || (m[k] = toneRGB(base, tone, pal.bases));
+}
 async function actorFrame(a, actorId, dir, frame, pal, key) {
   const ck = `${a.base}|${actorId}|${dir}|${frame}|${key}`;
   if (frameCache.has(ck)) return frameCache.get(ck);
@@ -114,9 +136,12 @@ async function actorFrame(a, actorId, dir, frame, pal, key) {
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
       const si = ((r * fh + y) * body.width + frame * fw + x) * 4;
       if (!body.data[si + 3]) continue;
-      const ch = SLOTMAP[`${body.data[si]},${body.data[si + 1]},${body.data[si + 2]}`] || 'K';
-      let rgb = pal[ch] || [255, 0, 255];
-      if ((ch === 'J' || ch === 'j') && uv.data[si + 2] && patternTrim(pal.pattern, uv.data[si] / 255, uv.data[si + 1] / 255)) rgb = ch === 'J' ? pal.T : pal.t;
+      const k = `${body.data[si]},${body.data[si + 1]},${body.data[si + 2]}`;
+      const info = SLOTINFO[k];
+      let rgb;
+      if (!info) rgb = [20, 12, 28];
+      else if (info.base === 'jersey' && uv.data[si + 2] && patternTrim(pal.pattern, uv.data[si] / 255, uv.data[si + 1] / 255)) rgb = cmap(pal, 'trim', info.tone);
+      else rgb = cmap(pal, info.base, info.tone);
       const di = (y * fw + x) * 4;
       out.data[di] = rgb[0]; out.data[di + 1] = rgb[1]; out.data[di + 2] = rgb[2]; out.data[di + 3] = 255;
     }
@@ -162,11 +187,19 @@ export async function composeFrame(a, dir, frame, cast, { fx = true } = {}) {
     g.drawImage(back, Math.round(h.x - hc), Math.round(h.y - hc));
     g.drawImage(await actorFrame(a, ac.id, dir, frame, pal, key), 0, 0);
     g.drawImage(await hairCanvas(L.hair, L.hairCol, h.dir, 'front', h.rot), Math.round(h.x - hc), Math.round(h.y - hc));
+    const acc = accessoryOf(who.player);
+    if (acc) g.drawImage(await hairCanvas(L.hair, L.hairCol, h.dir, 'acc', h.rot, acc.file, acc.col), Math.round(h.x - hc), Math.round(h.y - hc));
   }
   if (fx) g.drawImage(await fxFrame(a, dir, frame), 0, 0);
   return c;
 }
 
+function accessoryOf(player) {
+  const L = player.look, list = HAIRMETA && HAIRMETA.accessories;
+  if (!list || L.headband == null || L.headband < 0) return null;
+  const kind = list.find(a => a.name === (L.accessory || 'headband')) || list[0];
+  return { file: kind.file, col: KIT_COLOURS[L.headband] };
+}
 export const DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 export function dirFromVec(dx, dy) {
   if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return 'S';

@@ -6,7 +6,7 @@ import { atlas, composeFrame, dirFromVec } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE } from './engine.js';
 
-const PX = 16, PY = 12, ZP = 13, M = 70;        // px per metre (x, y, height), pitch margin
+const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
 const VW = 960, VH = 540;
 const CELEB = ['knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip'];
 const sx = x => M + x * PX, sy = y => M + y * PY;
@@ -65,11 +65,13 @@ function drawPitch(home, away) {
     else parc(g, sx(11), sy(WID / 2), 9.15 * PX, 9.15 * PY, -a, a);
     for (const cy of [0, WID]) parc(g, sx(x0), sy(cy), 1 * PX, 1 * PY, 0, Math.PI * 2);
   }
-  // corner flags
-  for (const fx of [0, LEN]) for (const fy of [0, WID]) {
-    g.fillStyle = '#ddd'; g.fillRect(sx(fx) - 1, sy(fy) - 22, 2, 22);
-    g.fillStyle = '#f2c230'; g.fillRect(sx(fx) + 1, sy(fy) - 22, 7, 5); g.fillStyle = '#c99a16'; g.fillRect(sx(fx) + 1, sy(fy) - 18, 7, 1);
-  }
+  decorate(g, home, away);
+  // goals (back half: net and far post; the near post is drawn in front of the players)
+  for (const side of [0, 1]) drawGoalBack(g, side);
+  return c;
+}
+
+function decorate(g, home, away) {
   // advertising boards (top, and bottom edge)
   const boards = ['SOCCERPROS', home.short + ' FC', 'PIXEL COLA', away.short + ' FC', 'KICK+', 'GOAL TV'];
   g.font = 'bold 9px ui-monospace, monospace'; g.textBaseline = 'middle';
@@ -82,9 +84,26 @@ function drawPitch(home, away) {
       g.fillText(boards[i % boards.length], x + 10, by + h / 2);
     }
   }
-  // goals (back half: net and far post; the near post is drawn in front of the players)
-  for (const side of [0, 1]) drawGoalBack(g, side);
-  return c;
+  for (const fx of [0, LEN]) for (const fy of [0, WID]) {
+    g.fillStyle = '#ddd'; g.fillRect(sx(fx) - 1, sy(fy) - 22, 2, 22);
+    g.fillStyle = '#f2c230'; g.fillRect(sx(fx) + 1, sy(fy) - 22, 7, 5); g.fillStyle = '#c99a16'; g.fillRect(sx(fx) + 1, sy(fy) - 18, 7, 1);
+  }
+}
+
+// art-team pitch (assets/pitch): base image + goal overlays layered with the players
+async function loadArtPitch(home, away) {
+  try {
+    const meta = await (await fetch('assets/pitch/pitch.json')).json();
+    if (meta.px_per_m_x !== PX || meta.px_per_m_y !== PY || meta.margin !== M) return null;
+    const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/pitch/' + src; });
+    const base = await img(meta.base || meta.image);
+    const c = document.createElement('canvas'); c.width = meta.width; c.height = meta.height;
+    const g = c.getContext('2d'); g.drawImage(base, 0, 0);
+    decorate(g, home, away);
+    const goals = [];
+    for (const [k, side] of [['left', 0], ['right', 1]]) { const G = meta.goals[k]; goals.push({ side, img: await img(G.file), x: G.x, y: G.y }); }
+    return { canvas: c, goals };
+  } catch (e) { return null; }
 }
 
 function goalPts(side) {
@@ -193,6 +212,8 @@ export class LiveMatch {
   }
 
   async preload(progress) {
+    const art = await loadArtPitch(this.home, this.away);
+    if (art) { this.pitch = art.canvas; this.goalArt = art.goals; }
     const A = this.A = {};
     for (const m of ['idle', 'run', 'kick', 'fall', 'get_up', 'slide_tackle']) A[m] = await atlas('base', m);
     A.throw_in = await atlas('set_pieces', 'throw_in');
@@ -247,7 +268,7 @@ export class LiveMatch {
 
   loop(ts) {
     if (!this.running) return;
-    const dt = Math.min(0.05, (ts - this.last) / 1000); this.last = ts;
+    const dt = Math.max(0, Math.min(0.05, (ts - this.last) / 1000)); this.last = Math.max(ts, this.last);
     this.update(dt);
     this.draw();
     if (this.E.done && !this.doneFired) {
@@ -445,21 +466,25 @@ export class LiveMatch {
     const ox = Math.round(Math.max(0, Math.min(this.pitch.width - VW, sx(this.cam.x) - VW / 2)));
     const oy = Math.round(Math.max(0, Math.min(this.pitch.height - VH, sy(this.cam.y) - VH / 2)));
     g.drawImage(this.pitch, -ox, -oy);
-    const cf = this.excite > 0 ? Math.floor(this.t * 8) % 2 : Math.floor(this.t * 1.3 + 0.5) % 7 === 0 ? 1 : 0;
+    const cf = this.excite > 0 ? (Math.floor(this.t * 8) & 1) : Math.floor(this.t * 1.3 + 0.5) % 7 === 0 ? 1 : 0;
     g.drawImage(this.crowd[cf], -ox, -oy);
     // depth-sorted scene: players, officials, ball, near goal frames
     const items = [];
     for (const pl of E.players) items.push({ y: pl.y, pl });
     for (const o of this.refs) items.push({ y: o.y, o });
     items.push({ y: b.y + 0.05, ball: true });
-    items.push({ y: WID / 2 + GOAL_W / 2 + 0.01, goal: 0 }, { y: WID / 2 + GOAL_W / 2 + 0.01, goal: 1 });
+    if (!this.goalArt) items.push({ y: WID / 2 + GOAL_W / 2 + 0.01, goal: 0 }, { y: WID / 2 + GOAL_W / 2 + 0.01, goal: 1 });
     items.sort((p, q) => p.y - q.y);
+    // with the art-team goals: everything behind a goal line is drawn first, then the goal overlays, then the rest
+    const behind = it => { const x = it.pl ? it.pl.x : it.o ? it.o.x : it.ball ? b.x : 50; return x < -0.05 || x > LEN + 0.05; };
+    const order = this.goalArt ? [...items.filter(behind), { goals: true }, ...items.filter(it => !behind(it))] : items;
     for (const pl of E.players) this.shadow(g, Math.round(sx(pl.x) - ox), Math.round(sy(pl.y) - oy));
     for (const o of this.refs) this.shadow(g, Math.round(sx(o.x) - ox), Math.round(sy(o.y) - oy));
     // ball shadow shrinks as it rises
     { const s = Math.max(2, 5 - b.z * 0.8); g.fillStyle = '#00000055'; g.fillRect(Math.round(sx(b.x) - ox - s), Math.round(sy(b.y) - oy), Math.round(2 * s), 2); }
     const carrier = b.owner;
-    for (const it of items) {
+    for (const it of order) {
+      if (it.goals) { for (const G of this.goalArt) g.drawImage(G.img, G.x - ox, G.y - oy); continue; }
       if (it.pl) {
         const L = this.look.get(it.pl);
         this.drawActor(g, L, it.pl.x, it.pl.y, ox, oy);
@@ -546,9 +571,9 @@ export class LiveMatch {
     const a = c.a, o = a.origin[c.dir];
     const img = this.req(a, c.dir, Math.min(c.f, a.frames - 1), c.cast);
     if (img) {
-      const S = a.frame_w > 100 ? 2 : 3;
+      const S = Math.max(2, Math.min(4, Math.round(300 / a.frame_h)));
       g.imageSmoothingEnabled = false;
-      g.drawImage(img, Math.round(VW / 2 - o[0] * S + (c.side ? 60 : -60)), Math.round(cy + 92 - o[1] * S), a.frame_w * S, a.frame_h * S);
+      g.drawImage(img, Math.round(VW / 2 - o[0] * S + (c.side ? 60 : -60)), Math.round(cy + 96 - o[1] * S), a.frame_w * S, a.frame_h * S);
     }
     g.restore();
     // move name plate

@@ -3,7 +3,7 @@ import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STAT
   FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength } from './data.js';
 import { initSprites, atlas, composeFrame } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
-import { MatchView } from './matchview.js';
+import { LiveMatch } from './live.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -305,29 +305,48 @@ function newSeason() {
   save(); show('hub');
 }
 
+// apply a live-engine result to player records (sim.js does this itself for quick sims)
+function applyLive(res, home, away) {
+  const byId = id => home.players.find(p => p.id === id) || away.players.find(p => p.id === id);
+  for (const g of res.scorers) { if (g.id != null) byId(g.id).goals++; if (g.assist != null) byId(g.assist).assists++; }
+  const r = RNG(W.seed + W.week * 13);
+  for (const ids of res.lineups) for (const id of ids) { const p = byId(id); p.apps++; p.fitness = Math.max(55, p.fitness - 18 - Math.floor(r() * 8)); }
+}
+
 async function screenMatch(s, { watch }) {
   const nf = nextFixture();
   if (!nf) return show('hub');
   for (const t of [nf.home, nf.away]) if (t.id !== W.myTeam) autoLineup(t);
-  const res = simulate(nf.home, nf.away, (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0, { detail: true });
-  if (!watch) { playWeek(res); return showResult(s, nf, res); }
+  const seed = (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0;
+  if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true }); playWeek(res); return showResult(s, nf, res); }
   const cv = el('canvas', { id: 'matchcanvas' });
   const feed = el('div', { class: 'feed' });
+  let finished = false;
+  const finish = res => {
+    if (finished) return; finished = true;
+    applyLive(res, nf.home, nf.away); playWeek(res); showResult(s, nf, res);
+  };
+  const speedBtns = [1, 2, 4].map(k => el('button', { class: 'small' + (k === 1 ? ' on' : ''), onclick: e => {
+    if (!view) return; view.speed = k; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }, `${k}x`));
   const bar = el('div', { class: 'row', style: 'margin:8px 0' },
-    el('span', { class: 'dim' }, 'Speed'), ...[1, 2, 4].map(k => el('button', { class: 'small', onclick: () => view && (view.speed = k) }, `${k}x`)),
-    el('div', { class: 'spacer' }), el('button', { class: 'small', onclick: () => { view && view.stop(); playWeek(res); showResult(s, nf, res); } }, 'Skip to result'));
+    el('span', { class: 'dim' }, 'Speed'), ...speedBtns,
+    el('div', { class: 'spacer' }), el('button', { class: 'small', onclick: () => { if (view) { const res = view.skip(); view = null; finish(res); } } }, 'Skip to result'));
   const load = el('div', { class: 'dim' }, 'Dressing the players… 0%');
   s.append(cv, bar, load, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
-  view = new MatchView(cv, nf.home, nf.away, res, {
+  const SHOW = new Set(['kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle']);
+  const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     onEvent: e => {
-      if (!e.text) return;
+      if (!e.text || !SHOW.has(e.type)) return;
+      if (e.type === 'tackle' && Math.random() < 0.6) return;
       feed.prepend(el('div', { class: e.type === 'goal' ? 'goal' : e.move ? 'skill' : '' }, `${e.min}' `, e.text));
+      while (feed.children.length > 60) feed.lastChild.remove();
     },
-    onDone: () => { playWeek(res); setTimeout(() => showResult(s, nf, res), 1200); },
+    onDone: res => { view = null; setTimeout(() => finish(res), 400); },
   });
-  await view.preload(f => { load.textContent = `Dressing the players… ${Math.round(f * 100)}%`; });
+  view = lm; window.__lm = lm;
+  await lm.preload(f => { load.textContent = `Dressing the players… ${Math.round(f * 100)}%`; });
   load.remove();
-  view.start();
+  if (view === lm) lm.start();
 }
 
 function showResult(s, nf, res) {

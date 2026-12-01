@@ -270,7 +270,7 @@ export class Engine {
 
   queueHighlight(kind, pl, move, other = null) {
     this.highlight = { kind, player: pl, move, other };
-    this.hlCooldown = kind === 'shot' ? 45 : 70;        // match seconds before the next cut-in
+    this.hlCooldown = kind === 'shot' || kind === 'save' ? 300 : 480;   // match seconds before the next cut-in (keeps them special)
   }
 
   // ---------------------------------------------------------------- decisions with the ball
@@ -581,7 +581,7 @@ export class Engine {
       this.log('save', gk.side, gk, `Parried away by ${gk.p.name}!`, { move: P.km });
       s.plan = null; b.shot = null;
     }
-    if (P.km && this.hlCooldown <= -20) this.queueHighlight('save', gk, P.km, s.by);
+    if (P.km && this.hlCooldown <= 0) this.queueHighlight('save', gk, P.km, s.by);
   }
 
   result() {

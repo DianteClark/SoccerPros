@@ -151,11 +151,14 @@ export function makePlayer(r, role, level, kit, num) {
     potential: clamp(level + star + (age < 23 ? r.int(4, 16) : r.int(-2, 4)), 40, 99),
     form: 0, fitness: 100, goals: 0, assists: 0, apps: 0,
     look: {
-      skin: r.int(0, SKIN.length - 1), hair: r.int(0, 40), hairCol: r.int(0, HAIR_COL.length - 1),
+      skin: r.int(0, SKIN.length - 1), hair: r.int(0, 55), hairCol: r.int(0, HAIR_COL.length - 1),
       longSleeve: r.chance(0.25), longSock: r.chance(0.75), boot: r.int(0, BOOTS.length - 1),
       headband: r.chance(0.12) ? r.int(0, KIT_COLOURS.length - 1) : -1, armband: false,
     },
   };
+  // accessories: hairbands for some outfielders, caps for some keepers
+  if (role === 'GK' && r.chance(0.3)) { p.look.headband = r.pick([3, 1, 12]); p.look.accessory = 'cap'; }
+  else if (p.look.headband >= 0 && r.chance(0.4)) p.look.accessory = 'hairband';
   return p;
 }
 
