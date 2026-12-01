@@ -92,6 +92,21 @@ export class Engine {
       this.log('sub', side, pl, `Substitution ${this.teams[side].short}: ${inP.name} replaces ${out.p.name}.`, { out: outId });
     }
   }
+  // the computer manager reads the score: chase the game late on, or shut up shop
+  aiTactics() {
+    const m = this.clock / 60;
+    for (const side of [0, 1]) {
+      if (side === this.human || m < 60) continue;
+      const diff = this.score[side] - this.score[1 - side];
+      const base = ({ defensive: -1, balanced: 0, attacking: 1 })[this.teams[side].mentality] || 0;
+      const want = diff < 0 && m >= 65 ? 1 : diff > 0 && m >= 75 ? -1 : base;
+      if (want !== this.ment[side]) {
+        this.ment[side] = want;
+        if (want !== base) this.log('tactic', side, null, want > 0 ? `${this.teams[side].short} throw bodies forward chasing the game!` : `${this.teams[side].short} drop deep to protect the lead.`);
+      }
+    }
+  }
+
   // the computer manager: tired or booked players come off from the hour mark
   aiSubs() {
     for (const side of [0, 1]) {
@@ -506,7 +521,7 @@ export class Engine {
     if (this.highlight) return;                         // the viewer is playing a cut-in
     this.clock += dt * TIME_SCALE;
     this.hlCooldown -= dt * TIME_SCALE;
-    if (Math.floor(this.clock / 60) !== this.lastMin) { this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); }
+    if (Math.floor(this.clock / 60) !== this.lastMin) { this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); this.aiTactics(); }
     if (this.half === 1 && this.clock >= 2700) { this.half = 2; this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`); this.swap = true; this.applySubs(); for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.08); this.setKickoff(1); }
     if (this.so) { this.stepShootout(dt); return; }
     if (this.clock >= 5400 && !this.done && this.knockout && this.score[0] === this.score[1] && !this.pendingGoal) {

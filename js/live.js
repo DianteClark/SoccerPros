@@ -128,13 +128,13 @@ async function loadStadium(home, away, night = false) {
 }
 
 // art-team pitch (assets/pitch): base image + goal overlays layered with the players
-async function loadArtPitch(home, away, deco = true, weather = {}) {
+async function loadArtPitch(home, away, deco = true, weather = {}, week = null) {
   try {
     const meta = await (await fetch('assets/pitch/pitch.json')).json();
     if (meta.px_per_m_x !== PX || meta.px_per_m_y !== PY || meta.margin !== M) return null;
     const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/pitch/' + src; });
     const V = meta.base_variants || {};
-    const pick = weather.snow && V.snow ? V.snow : weather.rain && V.wet ? V.wet : [null, V.checker, V.diagonal, V.rings][home.id % 4] || null;
+    const pick = weather.snow && V.snow ? V.snow : weather.rain && V.wet ? V.wet : week != null && week >= 24 && V.worn ? V.worn : [null, V.checker, V.diagonal, V.rings][home.id % 4] || null;
     let base;
     try { base = await img(pick || meta.base || meta.image); } catch (e) { base = await img(meta.base || meta.image); }
     const c = document.createElement('canvas'); c.width = meta.width; c.height = meta.height;
@@ -260,6 +260,7 @@ export class LiveMatch {
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
     this.E = new Engine(home, away, seed, { human, knockout, week });
+    this.week = week;
     this.pitch = drawPitch(home, away);
     this.crowd = [drawCrowd(home, away, 0), drawCrowd(home, away, 1)];
     this.ballF = ballFrames();
@@ -294,7 +295,7 @@ export class LiveMatch {
   async preload(progress) {
     const st = this.stadium = await loadStadium(this.home, this.away, !!this.E.weather.night);
     await this.loadCards();
-    const art = await loadArtPitch(this.home, this.away, !st, this.E.weather);
+    const art = await loadArtPitch(this.home, this.away, !st, this.E.weather, this.week);
     if (art) { this.pitch = art.canvas; this.goalArt = art.goals; }
     if (st) {
       // crowd strips (home fans left, away fans right) baked per frame into full-width canvases; boards in front
