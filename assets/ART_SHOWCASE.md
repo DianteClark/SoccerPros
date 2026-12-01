@@ -5,6 +5,8 @@
 | **Before (v2)** | ![before](showcase/v2_before_lookbook.png) |
 | **After (v3)** - ray-cast 3D rig, 4-tone slots, sel-out outlines, faces | ![after](showcase/v3_lookbook.png) |
 
+Side by side: ![before/after](showcase/before_after.png)
+
 Animated lookbook: [sprites/lookbook_basic_movement.gif](sprites/lookbook_basic_movement.gif). Every move folder has a `preview.gif`.
 
 ## Hair (56 styles x 8 directions, + headband / hairband / cap / beanie)
@@ -16,6 +18,9 @@ Animated lookbook: [sprites/lookbook_basic_movement.gif](sprites/lookbook_basic_
 ![dive](showcase/move_keeper_dive_right_high.png)
 ![card](showcase/move_ref_card_yellow.png)
 ![run](showcase/move_run.png)
+
+## Ball
+`sprites/ball/ball_{8,10,13}.png` - 8 seamless roll frames + shadows.
 
 ## Portraits (UI busts, recolourable, hair/beard overlays)
 ![portraits](portraits/preview.png)
