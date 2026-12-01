@@ -10,7 +10,7 @@ L_UARM, L_FARM = 2.6, 2.5
 L_THIGH, L_SHIN, L_FOOT = 2.9, 2.8, 2.2
 SHOULDER_W, HIP_W = 3.4, 1.5
 HEAD_R = (2.15, 2.5, 2.3)         # lateral, up, forward (world units) -> 8.6 x 10 px head
-TILT = 0.38
+TILT = 0.38   # head/hair sprite tilt (body + scene tilt live in v2.py)
 S = 2.0
 
 # groups (for contact lines)

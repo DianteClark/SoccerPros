@@ -18,8 +18,8 @@ import math
 import numpy as np
 
 S = 2.0                     # pixels per world unit (v1 was 1)
-TILT = 0.38                 # body depth foreshortening
-SCENE_TILT = 1.3            # spacing between things along the depth axis
+TILT = 0.6
+SCENE_TILT = 0.6
 DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']
 DIRNAMES = dict(E='EAST', SE='SOUTHEAST', S='SOUTH', SW='SOUTHWEST', W='WEST', NW='NORTHWEST', N='NORTH', NE='NORTHEAST')
 

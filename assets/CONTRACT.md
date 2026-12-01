@@ -64,6 +64,11 @@ Hair pixels use the hair slot in 4 tones. Accessories (`accessories` in hair.jso
 For `cap`/`beanie` (`hides_hair_top: true`) you may skip hair styles with tall tops, or just
 draw on top.
 
+## Projection - CHANGED (v3.1)
+Atlas `scene_tilt` is now **0.6** (was 1.3): depth spacing inside moves matches the pitch scale
+(12 px/m deep vs ~20 px/m across for the 2 px/unit sprites), so balls touch the feet in every
+direction. Bodies are drawn with tilt 0.6 too (a bit more top-down); heads/hair keep their look.
+
 ## FX
 `fx.png` is literal colour (not recoloured). New: actors get a soft ground shadow in the FX
 sheet (semi-transparent black, alpha 150, never overlapping actor pixels); the ball is shaded
