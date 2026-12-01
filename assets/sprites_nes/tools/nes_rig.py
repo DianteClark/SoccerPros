@@ -61,9 +61,10 @@ HIP_W = 2.0
 THIGH, SHIN = 5.2, 5.0
 ANKLE_Z = 1.25
 UPPER, FORE = 3.5, 3.2
-SHOULDER = (0.0, 4.0, 6.1)  # in torso frame (y mirrored for left)
+SHOULDER = (0.0, 4.35, 6.0)  # in torso frame (y mirrored for left)
 HEAD_C = (0.3, 0.0, 11.4)
 HEAD_R = (4.4, 4.4, 3.9)
+HEAD_CHEAT = 26.0  # deg, world-space tilt of the head towards the viewer (shows faces)
 
 
 def v3(x, y, z):
@@ -80,7 +81,7 @@ def rot_y(a):  # pitch: positive tips +z towards +x (forward lean)
     return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
 
 
-def rot_x(a):  # roll: positive tips +z towards +y (right)
+def rot_x(a):  # positive tips +z towards -y
     c, s = math.cos(a), math.sin(a)
     return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
 
@@ -135,27 +136,26 @@ def hair_sdf(shape):
     """returns f(Pl) in head-local coords (x fwd, y right, z up), or None"""
     rx, ry, rz = HEAD_R
 
-    def cut(Pl, front=1.0, back=-2.4):
-        # keep region above a hairline that is high at the front and low at the back
-        k = (front - back) / (2 * rx)
-        c = (front + back) / 2
-        n = np.array([-k, 0, 1.0])
-        nn = np.linalg.norm(n)
-        return -(Pl @ n - c) / nn
+    def cut(Pl, front=2.1, back=-2.4):
+        # hairline: high over the face, dropping quickly towards the back of the head
+        hx, hz = Pl[:, 0], Pl[:, 2]
+        k = (front - back) / 2.6
+        thr = np.maximum(back, front + np.minimum(0, hx + 0.3) * k)
+        return (thr - hz) * 0.6
 
     if shape == "bald":
         return None
     if shape == "short":
-        return lambda Pl: np.maximum(sd_ellipsoid(Pl - [0, 0, 0.25], (rx + 0.8, ry + 0.8, rz + 1.0)), cut(Pl, 1.1, -2.2))
+        return lambda Pl: np.maximum(sd_ellipsoid(Pl - [0, 0, 0.25], (rx + 0.6, ry + 0.7, rz + 0.9)), cut(Pl, 2.3, -2.2))
     if shape == "long":
         def f(Pl):
-            top = np.maximum(sd_ellipsoid(Pl - [0, 0, 0.25], (rx + 0.8, ry + 0.9, rz + 1.0)), cut(Pl, 1.1, -2.0))
-            back = sd_rbox(Pl - [-1.3, 0, -3.2], (3.0, 4.9, 4.4), 2.0)
-            back = np.maximum(back, Pl[:, 0] - 1.6)
+            top = np.maximum(sd_ellipsoid(Pl - [0, 0, 0.25], (rx + 0.6, ry + 0.8, rz + 0.9)), cut(Pl, 2.0, -2.0))
+            back = sd_rbox(Pl - [-1.8, 0, -3.0], (2.7, 4.85, 4.3), 2.0)
+            back = np.maximum(back, Pl[:, 0] + 0.2 - np.maximum(0, Pl[:, 2] + 1.0) * 0.5)
             return np.minimum(top, back)
         return f
     if shape == "afro":
-        return lambda Pl: np.maximum(sd_ellipsoid(Pl - [-0.6, 0, 1.5], (rx + 1.9, ry + 2.1, rz + 2.4)), cut(Pl, 0.9, -2.6))
+        return lambda Pl: np.maximum(sd_ellipsoid(Pl - [-0.6, 0, 1.5], (rx + 1.9, ry + 2.1, rz + 2.4)), cut(Pl, 1.7, -2.4))
     if shape == "spiky":
         spikes = []
         for (dx, dy, dz) in [(0.6, 0, 1), (0, 0, 1), (-0.8, 0, 1), (-1, 0, 0.35), (0.2, 0.9, 0.8), (0.2, -0.9, 0.8),
@@ -167,16 +167,16 @@ def hair_sdf(shape):
             spikes.append((a, b))
 
         def f(Pl):
-            base = np.maximum(sd_ellipsoid(Pl - [0, 0, 0.25], (rx + 0.6, ry + 0.6, rz + 0.8)), cut(Pl, 1.2, -2.0))
+            base = np.maximum(sd_ellipsoid(Pl - [0, 0, 0.25], (rx + 0.6, ry + 0.6, rz + 0.8)), cut(Pl, 2.0, -2.0))
             for a, b in spikes:
                 base = np.minimum(base, sd_capsule(Pl, a, b, 1.5, 0.35)[0])
-            return np.maximum(base, cut(Pl, 1.0, -2.4))
+            return np.maximum(base, cut(Pl, 1.8, -2.0))
         return f
     if shape == "mohawk":
         def f(Pl):
             crest = sd_rbox(Pl - [-0.6, 0, 3.4], (4.6, 1.15, 2.6), 0.9)
             crest = np.maximum(crest, sd_ellipsoid(Pl - [-0.3, 0, 0.4], (rx + 1.6, ry + 1.6, rz + 2.6)))
-            return np.maximum(crest, cut(Pl, 0.9, -2.6))
+            return np.maximum(crest, cut(Pl, 1.6, -2.6))
         return f
     raise ValueError(shape)
 
@@ -221,7 +221,7 @@ def build(pose, facing_deg, hair="bald", band=False, ghosts=()):
     pel = v3(*pose["pelvis"])
     Rhip = rot_z(math.radians(pose.get("hip_yaw", 0)))
     Rt = rot_z(math.radians(pose.get("twist", 0))) @ rot_y(math.radians(pose.get("lean", 0))) @ rot_x(math.radians(pose.get("roll", 0)))
-    Rh = Rt @ rot_y(math.radians(pose.get("head_pitch", 0) - pose.get("lean", 0) * 0.55)) @ rot_z(math.radians(pose.get("head_yaw", 0)))
+    Rh = Rt @ rot_y(math.radians(pose.get("head_pitch", 0) - 4 - pose.get("lean", 0) * 0.55)) @ rot_z(math.radians(pose.get("head_yaw", 0)))
 
     def W(p):  # local -> world
         return Rf @ p
@@ -241,7 +241,7 @@ def build(pose, facing_deg, hair="bald", band=False, ghosts=()):
         s = 0.86 + 0.05 * np.clip(Pl[:, 2] + 3.0, 0, 6)
         Q = Pl.copy()
         Q[:, 1] = Q[:, 1] / s
-        return sd_rbox(Q, (2.35, 3.75, 3.1), 1.55) * np.minimum(s, 1.0)
+        return sd_rbox(Q, (3.05, 3.9, 3.1), 1.75) * np.minimum(s, 1.0)
 
     parts.append(Part("torso", torso_sdf, G_TORSO, lambda P: np.full(len(P), MAT_ID["jersey"]),
                       lambda P: torso_patterns(torso_local(P))))
@@ -250,7 +250,7 @@ def build(pose, facing_deg, hair="bald", band=False, ghosts=()):
 
     def shorts_sdf(P):
         Pl = (P - shorts_c) @ Rpw
-        return sd_rbox(Pl, (2.3, 3.45, 1.8), 1.3)
+        return sd_rbox(Pl, (2.6, 3.45, 1.8), 1.4)
     parts.append(Part("shorts", shorts_sdf, G_TORSO, lambda P: np.full(len(P), MAT_ID["shorts"])))
 
     # neck + head
@@ -259,7 +259,7 @@ def build(pose, facing_deg, hair="bald", band=False, ghosts=()):
     parts.append(Part("neck", lambda P: sd_capsule(P, neck_a, neck_b, 1.35)[0], G_HEAD,
                       lambda P: np.full(len(P), MAT_ID["skin"])))
     head_c = pelw + Rtw @ v3(*HEAD_C) + W(v3(*pose.get("head_off", (0, 0, 0))))
-    Rhw = Rf @ Rh
+    Rhw = rot_x(math.radians(HEAD_CHEAT)) @ Rf @ Rh  # cheat: tip heads towards the camera
 
     def head_local(P):
         return (P - head_c) @ Rhw
@@ -288,15 +288,15 @@ def build(pose, facing_deg, hair="bald", band=False, ghosts=()):
         toe = ank + v3(0, 0, -0.35) + fdir * 2.6
         heelw, toew = W(heel), W(toe)
         sh_end = hipw + (kneew - hipw) * 0.5
-        parts.append(Part(side + "shorts" + tag, lambda P: sd_capsule(P, hipw, sh_end, 2.05, 1.85)[0], grp,
+        parts.append(Part(side + "shorts" + tag, lambda P: sd_capsule(P, hipw, sh_end, 2.2, 2.05)[0], grp,
                           lambda P: np.full(len(P), MAT_ID["shorts"])))
-        parts.append(Part(side + "thigh" + tag, lambda P: sd_capsule(P, hipw, kneew, 1.7, 1.45)[0], grp,
+        parts.append(Part(side + "thigh" + tag, lambda P: sd_capsule(P, hipw, kneew, 1.85, 1.6)[0], grp,
                           lambda P: np.full(len(P), MAT_ID["skin"])))
 
         def shin_mat(P):
             t = sd_capsule(P, kneew, ankw, 1.4)[1]
             return np.where(t > 0.32, MAT_ID["socks"], MAT_ID["skin"])
-        parts.append(Part(side + "shin" + tag, lambda P: sd_capsule(P, kneew, ankw, 1.45, 1.25)[0], grp, shin_mat))
+        parts.append(Part(side + "shin" + tag, lambda P: sd_capsule(P, kneew, ankw, 1.6, 1.35)[0], grp, shin_mat))
         parts.append(Part(side + "boot" + tag, lambda P: sd_capsule(P, heelw, toew, 1.2, 1.15)[0], grp,
                           lambda P: np.full(len(P), MAT_ID["boots"])))
         feet[side] = (W(ank), heelw, toew)
@@ -323,11 +323,11 @@ def build(pose, facing_deg, hair="bald", band=False, ghosts=()):
         wr = el + fd * FORE
         shw, elw, wrw = (pelw + Rtw @ q for q in (sh, el, wr))
         handw = pelw + Rtw @ (wr + fd * 0.5)
-        parts.append(Part(side + "upper", lambda P: sd_capsule(P, shw, elw, 1.4, 1.25)[0], grp,
+        parts.append(Part(side + "upper", lambda P: sd_capsule(P, shw, elw, 1.6, 1.45)[0], grp,
                           lambda P: np.full(len(P), MAT_ID["sleeve"])))
-        parts.append(Part(side + "fore", lambda P: sd_capsule(P, elw, wrw, 1.2, 1.1)[0], grp,
+        parts.append(Part(side + "fore", lambda P: sd_capsule(P, elw, wrw, 1.4, 1.3)[0], grp,
                           lambda P: np.full(len(P), MAT_ID["forearm"])))
-        parts.append(Part(side + "hand", lambda P: np.linalg.norm(P - handw, axis=1) - 1.25, grp,
+        parts.append(Part(side + "hand", lambda P: np.linalg.norm(P - handw, axis=1) - 1.45, grp,
                           lambda P: np.full(len(P), MAT_ID["skin"])))
         hands[side] = handw
 
@@ -394,7 +394,11 @@ def render(parts, info, W, H, gx, gy, ss=3):
         grp[m] = p.group
         if p.pat is not None:
             pat[m] = p.pat(P[m])
-    shade = lit < SHADE_T
+    thr = np.full(len(hi), SHADE_T)
+    for k, p in enumerate(parts):
+        if p.name in ("head", "neck"):
+            thr[pid == k] = -0.05
+    shade = lit < thr
     # slot id
     slot_light = np.array([SLOT_ID[m] for m in MATS])
     slot_shade = np.array([SLOT_ID[m + "_s"] for m in MATS])
@@ -463,7 +467,7 @@ def project(pw, gx, gy):
     return q[0] + gx, -q[2] + gy
 
 
-def outline(res, info=None, gx=0, gy=0, depth_t=1.6):
+def outline(res, info=None, gx=0, gy=0, depth_t=1.0):
     slot = res["slot"].copy()
     grp, dep = res["grp"], res["dep"]
     H, W = slot.shape
@@ -491,12 +495,19 @@ def outline(res, info=None, gx=0, gy=0, depth_t=1.6):
             pw = hc + Rhw @ loc
             nrm = Rhw @ (loc / np.array(HEAD_R) ** 2)
             nrm /= np.linalg.norm(nrm)
-            if nrm @ VIEW < 0.28:
+            if nrm @ VIEW < 0.12:
                 continue
             sx, sy = project(pw, gx, gy)
+            cx, _ = project(hc, gx, gy)
             X, Y = int(math.floor(sx)), int(math.floor(sy))
-            if 0 <= X < W and 0 <= Y < H and new[Y, X] in (SLOT_ID["skin"], SLOT_ID["skin_s"]) and grp[Y, X] == G_HEAD:
-                new[Y, X] = OUT
+            step = -1 if sx > cx else 1
+            for _ in range(2):
+                ok = 0 <= X < W and 0 <= Y < H and new[Y, X] in (SLOT_ID["skin"], SLOT_ID["skin_s"]) \
+                    and grp[Y, X] == G_HEAD and new[Y, X + step] in (SLOT_ID["skin"], SLOT_ID["skin_s"])
+                if ok:
+                    new[Y, X] = OUT
+                    break
+                X += step
     # exterior outline (4-neighbour)
     f = new >= 0
     ext = np.zeros_like(f)

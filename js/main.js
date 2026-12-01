@@ -86,9 +86,9 @@ function hexagon(p, size = 240) {
 }
 
 // ---------------------------------------------------------------- navigation
-const SCREENS = { hub: 'Club', kit: 'Kit', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers', moves: 'Moves' };
+const SCREENS = { hub: 'Club', kit: 'Kit', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers', moves: 'Moves', exhibition: 'Friendly' };
 const ICONS = ['club', 'squad', 'tactics', 'league', 'cup', 'fixtures', 'training', 'transfers', 'kit', 'moves', 'play', 'settings', 'back', 'sound_on', 'sound_off', 'speed', 'drawer', 'fullscreen', 'skip'];
-const SCREEN_ICON = { hub: 'club', kit: 'kit', squad: 'squad', tactics: 'tactics', league: 'league', cup: 'cup', fixtures: 'fixtures', training: 'training', transfers: 'transfers', moves: 'moves' };
+const SCREEN_ICON = { hub: 'club', kit: 'kit', squad: 'squad', tactics: 'tactics', league: 'league', cup: 'cup', fixtures: 'fixtures', training: 'training', transfers: 'transfers', moves: 'moves', exhibition: 'play' };
 const icon = (name, cls = '') => el('i', { class: 'ico ' + cls, style: `--ix:${ICONS.indexOf(name)}` });
 // tiny UI blip (created on first tap)
 let uiCtx = null;
@@ -119,7 +119,7 @@ function show(screen, arg) {
   const s = $('#screen'); s.innerHTML = '';
   s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter');
   ({ start: screenStart, hub: screenHub, squad: screenSquad, player: screenPlayer, tactics: screenTactics, league: screenLeague,
-     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook, moves: screenMoves })[screen](s, arg);
+     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook, moves: screenMoves, exhibition: screenExhibition })[screen](s, arg);
   window.scrollTo(0, 0);
 }
 
@@ -127,6 +127,9 @@ function show(screen, arg) {
 function screenStart(s) {
   s.append(el('div', { class: 'hero splash' }, el('img', { class: 'splashimg', src: 'assets/ui/splash_2x.png', alt: '' }),
     el('div', { class: 'herotext' }, el('img', { class: 'logo big', src: 'assets/ui/logo_2x.png', alt: 'SOCCERPROS' }), el('div', {}, 'Pixel football. Real physics. Anime flair.'))));
+  s.append(el('div', { class: 'panel row', style: 'justify-content:space-between;flex-wrap:wrap;gap:8px' },
+    el('div', {}, el('b', {}, 'Friendly match'), el('div', { class: 'dim' }, 'Any two teams, your formations, no consequences.')),
+    el('button', { class: 'gold', onclick: () => show('exhibition') }, icon('play', 'sm'), ' Play a friendly')));
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'New career — choose your club'),
     el('p', { class: 'dim' }, 'Pick a club, set your tactics, buy and sell players, and chase the league and the Pixel Cup. Watch matches live: every pass, tackle and shot is simulated with real ball physics, and the better your players, the more of their special moves you will see.')));
   const grid = el('div', { class: 'grid3' });
@@ -154,6 +157,40 @@ function heroTeam(t, tb) {
   return el('div', { class: 'heroteam' }, crest(t, 72), el('b', {}, t.name),
     el('span', { class: 'dim', style: 'white-space:nowrap' }, `${W.results.length ? pos + sfx + ' · ' : ''}`, gradeEl(teamStrength(t)), ` ${teamStrength(t)}`),
     formChips(t.id));
+}
+
+// ---------------------------------------------------------------- friendly / exhibition
+const exSel = { home: null, away: null, hf: null, af: null, hm: 'balanced', am: 'balanced' };
+function allTeams() { return W.teams.concat(W.clubs || []); }
+function screenExhibition(s) {
+  const T = allTeams().slice().sort((a, b) => teamStrength(b) - teamStrength(a));
+  if (exSel.home == null || !T.find(t => t.id === exSel.home)) exSel.home = (W.myTeam != null ? W.myTeam : T[0].id);
+  if (exSel.away == null || !T.find(t => t.id === exSel.away) || exSel.away === exSel.home) exSel.away = T.find(t => t.id !== exSel.home).id;
+  const pick = (key, fkey, mkey, label) => {
+    const t = T.find(x => x.id === exSel[key]);
+    const box = el('div', { class: 'panel' }, el('h2', {}, label));
+    box.append(el('div', { class: 'row', style: 'gap:10px' }, crest(t, 48), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, 'strength ', gradeEl(teamStrength(t)), ` ${teamStrength(t)}`))));
+    const sel = el('select', { onchange: e => { exSel[key] = +e.target.value; exSel[fkey] = null; draw(); } }, ...T.map(x => el('option', x.id === exSel[key] ? { value: x.id, selected: '' } : { value: x.id }, `${x.name} (${teamStrength(x)})`)));
+    const fsel = el('select', { onchange: e => { exSel[fkey] = e.target.value; } }, ...Object.keys(FORMATIONS).map(f => el('option', f === (exSel[fkey] || t.formation) ? { selected: '' } : {}, f)));
+    const msel = el('select', { onchange: e => { exSel[mkey] = e.target.value; } }, ...['defensive', 'balanced', 'attacking'].map(m => el('option', m === exSel[mkey] ? { selected: '' } : {}, m)));
+    box.append(el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap;gap:8px' }, el('span', { class: 'dim' }, 'Team'), sel), el('div', { class: 'row', style: 'margin-top:6px;gap:8px' }, el('span', { class: 'dim' }, 'Shape'), fsel, el('span', { class: 'dim' }, 'Mentality'), msel));
+    return box;
+  };
+  const draw = () => {
+    s.innerHTML = '';
+    s.append(el('div', { class: 'panel' }, el('h2', {}, 'Friendly match'), el('p', { class: 'dim' }, 'You manage the home side from the touchline: change shape, mentality and subs live. Nothing here affects your career.')),
+      el('div', { class: 'grid2' }, pick('home', 'hf', 'hm', 'Home · you manage'), pick('away', 'af', 'am', 'Away')),
+      el('div', { class: 'row', style: 'justify-content:center;gap:12px;margin-top:8px' },
+        el('button', { class: 'gold big', onclick: () => go(true) }, icon('play', 'sm'), ' Kick off'),
+        el('button', { onclick: () => go(false) }, icon('skip', 'sm'), ' Quick sim')));
+  };
+  // friendlies play on copies so fitness, injuries and form in your career are untouched
+  const go = watch => {
+    const clone = (id, f, m) => { const t = JSON.parse(JSON.stringify(allTeams().find(x => x.id === id))); if (f) t.formation = f; t.mentality = m; for (const p of t.players) { p.fitness = 100; p.injured = 0; } autoLineup(t); return t; };
+    const home = clone(exSel.home, exSel.hf, exSel.hm), away = clone(exSel.away, exSel.af, exSel.am);
+    show('match', { watch, fixture: { home, away, exhibition: true } });
+  };
+  draw();
 }
 
 function nextFixture() {
@@ -503,15 +540,18 @@ function coverInjuries(t) {
   });
 }
 
-async function screenMatch(s, { watch }) {
-  const nf = nextFixture();
+async function screenMatch(s, { watch, fixture = null }) {
+  const nf = fixture || nextFixture();
   if (!nf) return show('hub');
-  coverInjuries(me());
-  for (const t of [nf.home, nf.away]) if (t.id !== W.myTeam) autoLineup(t);
+  if (!nf.exhibition) {
+    coverInjuries(me());
+    for (const t of [nf.home, nf.away]) if (t.id !== W.myTeam) autoLineup(t);
+  }
   // the fixture seed fixes the matchday conditions (weather); the play itself gets a fresh seed every time you kick off
   const fixtureSeed = (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0;
   const seed = (fixtureSeed ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
   const commit = res => {
+    if (nf.exhibition) { res.evos = []; return; }
     if (nf.cup) playCup(res); else playWeek(res);
     // head-to-head (rivalries) and ability evolutions
     const opp = nf.home.id === W.myTeam ? nf.away : nf.home, mine = nf.home.id === W.myTeam ? res.hg : res.ag, theirs = nf.home.id === W.myTeam ? res.ag : res.hg;
@@ -530,7 +570,7 @@ async function screenMatch(s, { watch }) {
   let finished = false;
   const finish = res => {
     if (finished) return; finished = true;
-    applyLive(res, nf.home, nf.away); commit(res); res.reel = lm; showResult(s, nf, res);
+    if (!nf.exhibition) applyLive(res, nf.home, nf.away); commit(res); res.reel = lm; showResult(s, nf, res);
   };
   const speedBtns = [1, 2, 4].map(k => el('button', { class: 'small' + (k === 1 ? ' on' : ''), onclick: e => {
     if (!view) return; view.speed = k; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }, `${k}x`));
@@ -549,7 +589,7 @@ async function screenMatch(s, { watch }) {
     el('button', { class: 'small', id: 'mutebtn', onclick: e => { if (!view) return; const mt = !view.audio.muted; view.audio.setMuted(mt); e.target.textContent = mt ? '🔇' : '🔊'; } }, (() => { try { return localStorage.getItem('soccerpros-muted') === '1' ? '🔇' : '🔊'; } catch (e) { return '🔊'; } })()),
     fsBtn, el('button', { class: 'small', onclick: () => { if (view) { clearInterval(mgrTimer); const res = view.skip(); view = null; finish(res); } } }, '⏭'));
   const load = el('div', { class: 'dim' }, 'Dressing the players… 0%');
-  const mySide = nf.home.id === W.myTeam ? 0 : 1;
+  const mySide = nf.exhibition ? 0 : nf.home.id === W.myTeam ? 0 : 1;
   const mgr = el('div', { class: 'panel' });
   const mgrid = el('div', { class: 'grid2 matchgrid', style: 'display:none' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
   const ticker = el('div', { class: 'ticker' });
@@ -579,6 +619,12 @@ async function screenMatch(s, { watch }) {
     const ments = ['defensive', 'balanced', 'attacking'];
     mgr.append(el('div', { class: 'row', style: 'margin-bottom:8px' }, el('span', { class: 'dim' }, 'Mentality'),
       ...ments.map((mt, i) => el('button', { class: 'small' + (E.ment[mySide] === i - 1 ? ' on' : ''), onclick: () => { E.ment[mySide] = i - 1; drawMgr(); } }, mt))));
+    // live formation: switches at the next stoppage
+    const curF = E.formationOf(mySide), pend = (E.formQueue || []).find(q => q.side === mySide);
+    const nOn = E.players.filter(p => p.side === mySide).length;
+    mgr.append(el('div', { class: 'row', style: 'margin-bottom:8px;flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Shape'),
+      ...Object.keys(FORMATIONS).filter(f => FORMATIONS[f].length === nOn).map(f => el('button', { class: 'small' + (f === curF ? ' on' : '') + (pend && pend.f === f ? ' pending' : ''), onclick: () => { E.setFormation(mySide, f); blip(); drawMgr(); } }, f)),
+      pend ? el('span', { class: 'dim' }, ` → ${pend.f} at the next stoppage`) : ''));
     const queued = E.subQueue.filter(q => q.side === mySide);
     mgr.append(el('div', { class: 'dim', style: 'margin-bottom:6px' }, `Subs used ${E.subsUsed[mySide]}/5` + (queued.length ? ` · ${queued.length} waiting for a stoppage` : '')));
     const tb = el('table', { class: 'mgr' });
@@ -629,13 +675,13 @@ async function screenMatch(s, { watch }) {
   const aceOf = t => t.lineup.slice(0, 8).map(id => t.players.find(x => x.id === id)).filter(p => p && p.role !== 'GK').sort((a, b) => overall(b) - overall(a))[0];
   const oppT = nf.home.id === W.myTeam ? nf.away : nf.home, rec = (W.h2h || {})[oppT.id];
   const rival = rec && (rec.w + rec.d + rec.l) >= 2 && rec.l >= rec.w;
-  if (rival) lm.E.rival = true;
+  if (rival && !nf.exhibition) lm.E.rival = true;
   const aceCard = (t, flip) => { const a = aceOf(t), c = el('div', { class: 'acecard' + (flip ? ' flip' : '') }); portrait(a, t, 2.4).then(cv2 => c.prepend(cv2));
     c.append(el('div', { class: 'acename' }, '★ ', a.name), el('div', {}, gradeEl(overall(a)), ' ', overall(a), ' · ', ...abilitiesOf(a).slice(0, 1).map(abChip))); return c; };
   const stare = el('div', { class: 'panel stare' }, el('div', { class: 'staretitle' }, rival ? `RIVALS · ${rec.w}W ${rec.d}D ${rec.l}L` : 'ACE vs ACE'),
     el('div', { class: 'row', style: 'justify-content:center;gap:10px;align-items:center' }, aceCard(nf.home, false), el('div', { class: 'starevs' }, 'VS'), aceCard(nf.away, true)));
   const pre = el('div', {}, el('div', { class: 'panel', style: 'text-align:center' },
-    el('h2', {}, nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
+    el('h2', {}, nf.exhibition ? 'Friendly' : nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
     el('div', { class: 'row', style: 'justify-content:center;gap:18px' }, crest(nf.home, 56), el('div', { class: 'score' }, 'VS'), crest(nf.away, 56)),
     el('div', { style: 'margin:6px 0' }, cond), load, el('div', { style: 'margin-top:8px' }, kick)),
     stare, el('div', { class: 'grid2' }, side(nf.home), side(nf.away)));
@@ -818,7 +864,7 @@ function showResult(s, nf, res) {
   const goals = res.events.filter(e => e.type === 'goal');
   const name = id => nf.home.players.concat(nf.away.players).find(p => p.id === id)?.name || '';
   const tie = nf.cup && W.cup ? W.cup.rounds.flat().find(t => t.home === nf.home.id && t.away === nf.away.id && t.hg != null) : null;
-  s.append(el('div', { class: 'panel' }, el('h2', {}, nf.cup ? `${CUP_NAME} · ${nf.cup} — full time` : 'Full time'),
+  s.append(el('div', { class: 'panel' }, el('h2', {}, nf.exhibition ? 'Friendly — full time' : nf.cup ? `${CUP_NAME} · ${nf.cup} — full time` : 'Full time'),
     (tie && tie.pens) || res.pens ? (pp => el('div', { style: 'text-align:center;color:var(--accent2)' }, `${(pp[0] > pp[1] ? nf.home : nf.away).name} win ${Math.max(...pp)}-${Math.min(...pp)} on penalties`))(res.pens || tie.pens) : '',
     el('div', { class: 'row', style: 'justify-content:center;gap:24px' }, el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)),
       el('div', { class: 'score' }, `${res.hg} - ${res.ag}`), el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
@@ -833,7 +879,7 @@ function showResult(s, nf, res) {
         e.target.replaceWith(cv);
         res.reel.playHighlights(cv, () => { cv.replaceWith(el('div', { class: 'dim', style: 'text-align:center' }, 'End of highlights')); res.reel.audio.stop(); });
       } }, `▶ Watch goal highlights (${res.reel.goalClips.length})`) : '',
-      el('button', { class: 'primary', onclick: () => { if (res.reel) res.reel.stop(); show('hub'); } }, 'Continue'))));
+      el('button', { class: 'primary', onclick: () => { if (res.reel) res.reel.stop(); show(nf.exhibition ? 'exhibition' : W.myTeam == null ? 'start' : 'hub'); } }, 'Continue'))));
   // player ratings from the live engine
   if (res.ratings) {
     const R = res.ratings, all = Object.keys(R).map(Number);

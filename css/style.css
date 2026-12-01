@@ -269,3 +269,5 @@ body.match-mode .pausebadge { position: fixed; left: 50%; top: 50%; transform: t
 .acename { font-weight: 800; color: #f2c230; }
 .starevs { font-size: 34px; font-weight: 900; color: #fff; text-shadow: 3px 3px 0 #c92a2a, -2px -2px 0 #1c7ed6; font-style: italic; }
 .evo { margin-top: 6px; text-align: center; color: var(--accent2); animation: enter 0.4s both; }
+
+button.pending { border-color: var(--accent2) !important; color: var(--accent2); animation: starepulse 1s infinite; }

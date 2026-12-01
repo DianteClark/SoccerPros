@@ -85,6 +85,7 @@ export class Engine {
     return true;
   }
   applySubs() {
+    if (this.formQueue && this.formQueue.length) this.applyFormations();
     const q = this.subQueue; this.subQueue = [];
     for (const { side, outId, inId } of q) {
       const out = this.players.find(p => p.p.id === outId && p.side === side);
@@ -101,6 +102,26 @@ export class Engine {
       this.log('sub', side, pl, `Substitution ${this.teams[side].short}: ${inP.name} replaces ${out.p.name}.`, { out: outId });
     }
   }
+  // ---------------------------------------------------------------- live formation changes (applied at the next stoppage)
+  setFormation(side, f) {
+    if (!FORMATIONS[f]) return false;
+    this.formQueue = (this.formQueue || []).filter(q => q.side !== side).concat({ side, f });
+    if (this.restart || this.pendingGoal || this.ball.dead) this.applyFormations();
+    return true;
+  }
+  applyFormations() {
+    const q = this.formQueue || []; this.formQueue = [];
+    for (const { side, f } of q) {
+      const F = FORMATIONS[f], roles = formationRoles(f);
+      const slots = F.map((pos, i) => ({ pos, role: roles[i] })).filter(x => x.role !== 'GK').sort((a, c) => a.pos[1] - c.pos[1] || a.pos[0] - c.pos[0]);
+      const outf = this.players.filter(p => p.side === side && !p.gk).sort((a, c) => a.fy - c.fy || a.fx - c.fx);
+      outf.forEach((pl, i) => { const sl = slots[Math.min(i, slots.length - 1)]; pl.fx = sl.pos[0]; pl.fy = sl.pos[1]; pl.role = sl.role; pl.space = null; pl.spaceT = 0; });
+      (this.forms = this.forms || [null, null])[side] = f;
+      this.log('tactic', side, null, `${this.teams[side].short} switch to a ${f}.`, { formation: f });
+    }
+  }
+  formationOf(side) { return (this.forms && this.forms[side]) || this.teams[side].formation; }
+
   // the computer manager reads the score: chase the game late on, or shut up shop
   aiTactics() {
     const m = this.clock / 60;
@@ -112,6 +133,9 @@ export class Engine {
       if (want !== this.ment[side]) {
         this.ment[side] = want;
         if (want !== base) this.log('tactic', side, null, want > 0 ? `${this.teams[side].short} throw bodies forward chasing the game!` : `${this.teams[side].short} drop deep to protect the lead.`);
+        // and the shape follows: an extra forward when chasing, an extra defender when protecting a lead
+        const cur = this.formationOf(side), alt = want > 0 ? ['2-3-2', '3-1-3'] : want < 0 ? ['3-3-1', '3-2-2'] : null;
+        if (alt && !alt.includes(cur) && FORMATIONS[alt[0]] && this.players.filter(p => p.side === side).length === FORMATIONS[alt[0]].length) this.setFormation(side, alt[0]);
       }
     }
   }
