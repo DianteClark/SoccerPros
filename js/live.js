@@ -4,7 +4,7 @@
 // throw-in, celebrations) and anime cut-ins for special moves.
 import { atlas, composeFrame, dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
-import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE } from './engine.js';
+import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R } from './engine.js';
 import { MatchAudio } from './audio.js';
 import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES } from './abilities.js';
 
@@ -69,16 +69,17 @@ function drawPitch(home, away) {
   g.fillStyle = '#f2f7ee';
   const L = (x0, y0, x1, y1) => pline(g, sx(x0), sy(y0), sx(x1), sy(y1));
   L(0, 0, LEN, 0); L(0, WID, LEN, WID); L(0, 0, 0, WID); L(LEN, 0, LEN, WID); L(LEN / 2, 0, LEN / 2, WID);
-  parc(g, sx(LEN / 2), sy(WID / 2), 9.15 * PX, 9.15 * PY, 0, Math.PI * 2);
+  parc(g, sx(LEN / 2), sy(WID / 2), CIRCLE_R * PX, CIRCLE_R * PY, 0, Math.PI * 2);
   px(g, sx(LEN / 2) - 2, sy(WID / 2) - 2, 4, 4);
   for (const side of [0, 1]) {
     const d = side ? -1 : 1, x0 = side ? LEN : 0;
-    L(x0, WID / 2 - 20.16, x0 + d * 16.5, WID / 2 - 20.16); L(x0 + d * 16.5, WID / 2 - 20.16, x0 + d * 16.5, WID / 2 + 20.16); L(x0, WID / 2 + 20.16, x0 + d * 16.5, WID / 2 + 20.16);
-    L(x0, WID / 2 - 9.16, x0 + d * 5.5, WID / 2 - 9.16); L(x0 + d * 5.5, WID / 2 - 9.16, x0 + d * 5.5, WID / 2 + 9.16); L(x0, WID / 2 + 9.16, x0 + d * 5.5, WID / 2 + 9.16);
-    px(g, sx(x0 + d * 11) - 2, sy(WID / 2) - 2, 4, 4);
-    const a = Math.acos(5.5 / 9.15);
-    if (side) parc(g, sx(LEN - 11), sy(WID / 2), 9.15 * PX, 9.15 * PY, Math.PI - a, Math.PI + a);
-    else parc(g, sx(11), sy(WID / 2), 9.15 * PX, 9.15 * PY, -a, a);
+    const B = BOX_HW, S6 = SIX_HW;
+    L(x0, WID / 2 - B, x0 + d * BOX_D, WID / 2 - B); L(x0 + d * BOX_D, WID / 2 - B, x0 + d * BOX_D, WID / 2 + B); L(x0, WID / 2 + B, x0 + d * BOX_D, WID / 2 + B);
+    L(x0, WID / 2 - S6, x0 + d * SIX_D, WID / 2 - S6); L(x0 + d * SIX_D, WID / 2 - S6, x0 + d * SIX_D, WID / 2 + S6); L(x0, WID / 2 + S6, x0 + d * SIX_D, WID / 2 + S6);
+    px(g, sx(x0 + d * PEN_D) - 2, sy(WID / 2) - 2, 4, 4);
+    const ARC = 5.5, a = Math.acos((BOX_D - PEN_D) / ARC);       // the "D" outside the box
+    if (side) parc(g, sx(LEN - PEN_D), sy(WID / 2), ARC * PX, ARC * PY, Math.PI - a, Math.PI + a);
+    else parc(g, sx(PEN_D), sy(WID / 2), ARC * PX, ARC * PY, -a, a);
     for (const cy of [0, WID]) parc(g, sx(x0), sy(cy), 1 * PX, 1 * PY, 0, Math.PI * 2);
   }
   decorate(g, home, away);
@@ -1317,8 +1318,8 @@ export class LiveMatch {
       g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
       g.strokeRect(X0 + 0.5, Y0 + 0.5, RW - 1, RH - 1);
       g.beginPath(); g.moveTo(X0 + RW / 2 + 0.5, Y0); g.lineTo(X0 + RW / 2 + 0.5, Y0 + RH); g.stroke();
-      g.strokeRect(X0 + 0.5, Y0 + RH * (WID / 2 - 20.16) / WID, RW * 16.5 / LEN, RH * 40.32 / WID);
-      g.strokeRect(X0 + RW - RW * 16.5 / LEN - 0.5, Y0 + RH * (WID / 2 - 20.16) / WID, RW * 16.5 / LEN, RH * 40.32 / WID);
+      g.strokeRect(X0 + 0.5, Y0 + RH * (WID / 2 - BOX_HW) / WID, RW * BOX_D / LEN, RH * 2 * BOX_HW / WID);
+      g.strokeRect(X0 + RW - RW * BOX_D / LEN - 0.5, Y0 + RH * (WID / 2 - BOX_HW) / WID, RW * BOX_D / LEN, RH * 2 * BOX_HW / WID);
       // camera window
       const [ox, oy] = this.viewOffset();
       g.strokeStyle = 'rgba(255,255,255,0.55)';

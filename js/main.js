@@ -1,6 +1,6 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
-  FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS } from './data.js';
+  FORMATIONS, LEGACY_FORMATION, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS } from './data.js';
 import { initSprites, atlas, composeFrame, crestImage, portraitCanvas, portraitAvailable, hairCount } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
@@ -193,7 +193,7 @@ async function screenHub(s) {
       el('ul', {},
         el('li', {}, el('b', {}, '▶ Watching'), ' a fixture plays it live: real ball physics, special-move cut-ins for players who unlock them, replays of every goal. Use the Touchline panel to change mentality or make up to 5 subs (they come on at the next stoppage).'),
         el('li', {}, el('b', {}, 'Simulating'), ' gives you the result straight away.'),
-        el('li', {}, el('b', {}, 'Tactics'), ': pick a formation, then tap a position and a player to swap your XI. ', el('b', {}, 'Training'), ' sets a weekly focus.'),
+        el('li', {}, el('b', {}, 'Tactics'), ': pick a formation, then tap a position and a player to swap your starting 8. ', el('b', {}, 'Training'), ' sets a weekly focus.'),
         el('li', {}, el('b', {}, 'Transfers'), ': buy and sell with your budget. ', el('b', {}, 'Kit & crest'), ' and the player page ✂ ', el('b', {}, 'Edit look'), ' let you style everything.'),
         el('li', {}, 'Keep the board happy (target on the Club panel), win the league and the ', el('b', {}, CUP_NAME), '.')),
       el('button', { class: 'small', onclick: e => { W.seenGuide = true; save(); e.target.closest('.panel').remove(); } }, 'Got it')));
@@ -241,7 +241,7 @@ function screenSquad(s) {
       el('td', {}, p.injured > 0 ? el('span', { class: 'inj' }, `✚ ${p.injured}w`) : el('div', { class: 'bar', style: 'width:60px' }, el('i', { style: `width:${p.fitness}%` }))),
       el('td', {}, p.goals), el('td', {}, p.assists),
       el('td', {}, p.ratings && p.ratings.length ? (r => el('span', { class: 'formchip r' + Math.floor(r) }, r.toFixed(1)))(p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length) : el('span', { class: 'dim' }, '–')),
-      el('td', { class: 'dim' }, starting ? 'XI' : '')));
+      el('td', { class: 'dim' }, starting ? 'Start' : '')));
   }
   s.append(el('div', { class: 'panel' }, el('h2', {}, `${t.name} — squad`), tb));
 }
@@ -316,7 +316,7 @@ function screenTactics(s) {
     const ctrl = el('div', { class: 'panel' }, el('h2', {}, 'Tactics'),
       el('div', { class: 'row' }, 'Formation ', (() => { const sl = el('select', { onchange: e => { t.formation = e.target.value; autoLineup(t); save(); draw(); } }, ...Object.keys(FORMATIONS).map(f => el('option', f === t.formation ? { selected: '' } : {}, f))); return sl; })()),
       el('div', { class: 'row', style: 'margin-top:8px' }, 'Mentality ', (() => el('select', { onchange: e => { t.mentality = e.target.value; save(); } }, ...['defensive', 'balanced', 'attacking'].map(m => el('option', m === t.mentality ? { selected: '' } : {}, m))))()),
-      el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { onclick: () => { autoLineup(t); save(); draw(); } }, 'Auto-pick best XI')),
+      el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { onclick: () => { autoLineup(t); save(); draw(); } }, 'Auto-pick best 8')),
       el('p', { class: 'dim' }, sel === null ? 'Tap a position on the pitch, then a player in the list to swap them in.' : `Choose a player for ${roles[sel]}.`));
     const list = el('table', {}, el('tr', {}, ...['', 'Name', 'Pos', 'OVR', 'Fit'].map(h => el('th', {}, h))));
     for (const p of t.players.slice().sort((a, b) => overall(b) - overall(a))) {
@@ -326,7 +326,7 @@ function screenTactics(s) {
         const j = t.lineup.indexOf(p.id);
         if (j >= 0) [t.lineup[j], t.lineup[sel]] = [t.lineup[sel], t.lineup[j]]; else t.lineup[sel] = p.id;
         sel = null; save(); draw();
-      } }, el('td', {}, inXI >= 0 ? 'XI' : ''), el('td', {}, p.name), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)),
+      } }, el('td', {}, inXI >= 0 ? 'Start' : ''), el('td', {}, p.name), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)),
         el('td', {}, gradeEl(overall(p)), ' ', overall(p)), el('td', {}, el('div', { class: 'bar', style: 'width:50px' }, el('i', { style: `width:${p.fitness}%` })))));
     }
     s.append(el('div', { class: 'grid2' }, el('div', {}, ctrl, el('div', { class: 'panel' }, pitch)), el('div', { class: 'panel' }, el('h2', {}, 'Players'), list)));
@@ -471,7 +471,7 @@ function applyLive(res, home, away) {
   for (const ids of res.lineups) for (const id of ids) { const p = byId(id); p.apps++; if (res.ratings && res.ratings[id]) p.ratings = (p.ratings || []).slice(-9).concat(res.ratings[id]); p.fitness = Math.max(55, p.fitness - 18 - Math.floor(r() * 8)); }
 }
 
-// the assistant swaps injured players out of your XI (keeps the rest of your picks)
+// the assistant swaps injured players out of your starting 8 (keeps the rest of your picks)
 function coverInjuries(t) {
   const roles = formationRoles(t.formation);
   t.lineup.forEach((id, i) => {
@@ -580,7 +580,7 @@ async function screenMatch(s, { watch }) {
   const kick = el('button', { class: 'primary', disabled: '', onclick: () => { pre.remove(); cv.style.display = ''; bar.style.display = ''; mgrid.style.display = '';
     enterMatchMode(lm); if (view === lm) lm.start(); } }, 'Kick off ▶');
   const side = t => {
-    const ids = t.lineup.slice(0, 11), roles = formationRoles(t.formation);
+    const ids = t.lineup.slice(0, 8), roles = formationRoles(t.formation);
     const box = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 28), ' ', t.name)),
       el('div', { class: 'dim' }, `${t.formation} · ${t.mentality || 'balanced'} · strength `, gradeEl(teamStrength(t)), ` ${teamStrength(t)}`));
     const grid = el('div', { class: 'xi' });
@@ -807,11 +807,24 @@ function showResult(s, nf, res) {
 }
 
 // ---------------------------------------------------------------- boot
+// older saves were 11-a-side: map formations to the 8v8 shapes and re-pick lineups (squads are kept)
+function migrate8v8(W) {
+  if (W.format === '8v8') return;
+  for (const t of W.teams) {
+    if (!FORMATIONS[t.formation]) t.formation = LEGACY_FORMATION[t.formation] || '3-3-1';
+    autoLineup(t);
+  }
+  W.format = '8v8';
+  W.news = W.news || [];
+  W.news.push('The league has switched to 8-a-side: smaller pitches, no offside. Check your new formation in Tactics.');
+  if (W.myTeam != null) save();
+}
 async function boot(fresh = false) {
   $('#loading').style.display = 'flex';
   try { await initSprites(); } catch (e) { $('#loading').textContent = 'Could not load sprites: ' + e; return; }
   const raw = !fresh && localStorage.getItem(SAVE);
   W = raw ? JSON.parse(raw) : newWorld((Math.random() * 1e9) >>> 0);
+  migrate8v8(W);
   if (!W.cup) newCup(W);
   if (!W.board && W.myTeam != null) newBoard(W);
   syncPID(W);

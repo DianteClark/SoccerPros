@@ -10,7 +10,8 @@ export function xi(t) {
 
 function ratings(t) {
   const L = xi(t);
-  const g = grp => L.filter(x => ROLE_GROUP[x.role] === grp).map(x => x.p);
+  const outf = L.filter(x => x.role !== 'GK').map(x => x.p);
+  const g = grp => { const ps = L.filter(x => ROLE_GROUP[x.role] === grp).map(x => x.p); return ps.length ? ps : outf; };   // 8v8 shapes can skip a line
   const fit = p => 0.85 + 0.15 * (p.fitness / 100);
   const fw = g('FW').concat(L.filter(x => x.role === 'AM').map(x => x.p));
   const mf = g('MF'), df = g('DF');

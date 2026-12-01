@@ -108,21 +108,24 @@ export const HAIR_COL = [[20, 16, 18], [58, 36, 22], [96, 60, 34], [140, 96, 56]
   [200, 200, 200], [60, 90, 200], [220, 80, 160], [40, 160, 90]];
 export const BOOTS = [[20, 20, 20], [250, 250, 250], [240, 60, 40], [40, 200, 240], [250, 210, 40], [60, 230, 120], [250, 120, 200], [255, 140, 0]];
 
+// 8v8: keeper + 7 outfielders
 const FORMATION_ROLES = {
-  '4-4-2': ['GK', 'FB', 'CB', 'CB', 'FB', 'W', 'CM', 'CM', 'W', 'ST', 'ST'],
-  '4-3-3': ['GK', 'FB', 'CB', 'CB', 'FB', 'CM', 'DM', 'CM', 'W', 'ST', 'W'],
-  '4-2-3-1': ['GK', 'FB', 'CB', 'CB', 'FB', 'DM', 'DM', 'W', 'AM', 'W', 'ST'],
-  '3-5-2': ['GK', 'CB', 'CB', 'CB', 'W', 'CM', 'DM', 'CM', 'W', 'ST', 'ST'],
-  '5-3-2': ['GK', 'FB', 'CB', 'CB', 'CB', 'FB', 'CM', 'DM', 'CM', 'ST', 'ST'],
+  '3-3-1': ['GK', 'FB', 'CB', 'FB', 'W', 'CM', 'W', 'ST'],
+  '2-3-2': ['GK', 'CB', 'CB', 'W', 'CM', 'W', 'ST', 'ST'],
+  '3-2-2': ['GK', 'FB', 'CB', 'FB', 'CM', 'CM', 'ST', 'ST'],
+  '2-4-1': ['GK', 'CB', 'CB', 'W', 'DM', 'AM', 'W', 'ST'],
+  '3-1-3': ['GK', 'FB', 'CB', 'FB', 'DM', 'W', 'ST', 'W'],
 };
 // slot positions: x = across (0 left .. 1 right), y = depth (0 own goal .. 1 opponent goal)
 export const FORMATIONS = {
-  '4-4-2': [[.5, .04], [.12, .25], [.37, .2], [.63, .2], [.88, .25], [.12, .55], [.38, .5], [.62, .5], [.88, .55], [.38, .8], [.62, .8]],
-  '4-3-3': [[.5, .04], [.12, .25], [.37, .2], [.63, .2], [.88, .25], [.3, .5], [.5, .4], [.7, .5], [.15, .78], [.5, .84], [.85, .78]],
-  '4-2-3-1': [[.5, .04], [.12, .25], [.37, .2], [.63, .2], [.88, .25], [.38, .42], [.62, .42], [.15, .66], [.5, .64], [.85, .66], [.5, .86]],
-  '3-5-2': [[.5, .04], [.25, .2], [.5, .18], [.75, .2], [.08, .52], [.3, .5], [.5, .4], [.7, .5], [.92, .52], [.38, .8], [.62, .8]],
-  '5-3-2': [[.5, .04], [.08, .3], [.28, .2], [.5, .18], [.72, .2], [.92, .3], [.3, .5], [.5, .42], [.7, .5], [.38, .8], [.62, .8]],
+  '3-3-1': [[.5, .04], [.18, .24], [.5, .2], [.82, .24], [.14, .55], [.5, .48], [.86, .55], [.5, .82]],
+  '2-3-2': [[.5, .04], [.32, .22], [.68, .22], [.12, .52], [.5, .46], [.88, .52], [.34, .8], [.66, .8]],
+  '3-2-2': [[.5, .04], [.16, .26], [.5, .2], [.84, .26], [.34, .48], [.66, .48], [.34, .8], [.66, .8]],
+  '2-4-1': [[.5, .04], [.32, .22], [.68, .22], [.12, .55], [.5, .4], [.5, .62], [.88, .55], [.5, .84]],
+  '3-1-3': [[.5, .04], [.18, .24], [.5, .2], [.82, .24], [.5, .42], [.15, .74], [.5, .84], [.85, .74]],
 };
+// saves from before 8v8 used 11-a-side shapes
+export const LEGACY_FORMATION = { '4-4-2': '2-3-2', '4-3-3': '3-1-3', '4-2-3-1': '2-4-1', '3-5-2': '3-2-2', '5-3-2': '3-3-1' };
 export const formationRoles = f => FORMATION_ROLES[f];
 
 const ROLE_PROFILE = {
@@ -172,7 +175,7 @@ export function makeTeam(r, idx, level) {
   const name = `${CITY[idx % CITY.length]} ${r.pick(SUFFIX)}`;
   const kit = { jersey: c1, trim: c2, pattern: r.pick(PATTERNS), shorts: r.pick([c1, c2, 2, 3]), sock: r.pick([c1, c2, 2]) };
   const formation = r.pick(Object.keys(FORMATIONS));
-  const roles = ['GK', 'GK', 'CB', 'CB', 'CB', 'CB', 'FB', 'FB', 'FB', 'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM', 'W', 'W', 'W', 'ST', 'ST', 'ST'];
+  const roles = ['GK', 'GK', 'CB', 'CB', 'FB', 'FB', 'DM', 'CM', 'CM', 'AM', 'W', 'W', 'ST', 'ST'];   // 14-man 8v8 squad
   const used = new Set();
   const players = roles.map((ro) => {
     let n; do { n = r.int(1, 40); } while (used.has(n)); used.add(n);
@@ -181,8 +184,7 @@ export function makeTeam(r, idx, level) {
   const t = { id: idx, name, short: name.split(' ')[0].slice(0, 3).toUpperCase(), kit, formation, mentality: 'balanced',
     players, lineup: [], crest: { shape: r.int(0, 4), c1, c2, initial: name[0] }, budget: r.int(20, 120) * 1e5 };
   autoLineup(t);
-  t.players.find(p => t.lineup[5] === p.id || true).look.armband = false;
-  const cap = t.players.find(p => p.id === t.lineup[3]); if (cap) cap.look.armband = true;
+  const cap = t.players.find(p => p.id === t.lineup[2]); if (cap) cap.look.armband = true;
   return t;
 }
 

@@ -12,11 +12,11 @@ export function value(p) {
 }
 export const money = v => v >= 1e6 ? `£${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : `£${Math.round(v / 1e3)}K`;
 
-// players other clubs are willing to sell: not in their best XI unless the fee is big, squad above 18
+// players other clubs are willing to sell: not in their best XI unless the fee is big, squad above 12
 export function market(W, myId, filter = {}) {
   const list = [];
   for (const t of W.teams) {
-    if (t.id === myId || t.players.length <= 18) continue;
+    if (t.id === myId || t.players.length <= 12) continue;
     for (const p of t.players) {
       const starter = t.lineup.includes(p.id);
       const fee = Math.round(value(p) * (starter ? 1.6 : 1.15) / 1e4) * 1e4;
@@ -30,8 +30,8 @@ export function market(W, myId, filter = {}) {
 export function buy(W, myId, item) {
   const me = W.teams.find(t => t.id === myId), { p, t, fee } = item;
   if (me.budget < fee) return 'Not enough budget.';
-  if (me.players.length >= 30) return 'Squad is full (30).';
-  if (t.players.length <= 18) return `${t.name} won't sell: squad too small.`;
+  if (me.players.length >= 20) return 'Squad is full (20).';
+  if (t.players.length <= 12) return `${t.name} won't sell: squad too small.`;
   me.budget -= fee; t.budget += fee;
   t.players = t.players.filter(x => x !== p); me.players.push(p);
   p.num = freeNumber(me, p.num);
@@ -43,7 +43,7 @@ export function buy(W, myId, item) {
 // selling: the richest club that needs the position pays up to 90% of value
 export function sellOffer(W, myId, p) {
   const v = value(p);
-  const buyers = W.teams.filter(t => t.id !== myId && t.players.length < 28 && t.budget >= v * 0.7)
+  const buyers = W.teams.filter(t => t.id !== myId && t.players.length < 18 && t.budget >= v * 0.7)
     .sort((a, b) => b.budget - a.budget);
   if (!buyers.length) return null;
   const t = buyers[(p.id * 7) % Math.min(3, buyers.length)];
@@ -51,7 +51,7 @@ export function sellOffer(W, myId, p) {
 }
 export function sell(W, myId, p, offer) {
   const me = W.teams.find(t => t.id === myId);
-  if (me.players.length <= 16) return 'Keep at least 16 players.';
+  if (me.players.length <= 11) return 'Keep at least 11 players.';
   me.players = me.players.filter(x => x !== p); offer.t.players.push(p);
   me.budget += offer.fee; offer.t.budget -= offer.fee;
   p.num = freeNumber(offer.t, p.num);
@@ -161,14 +161,14 @@ export function seasonRollover(W) {
     const lvl = Math.max(45, teamStrength(t) - 12);
     const intake = [];
     const need = () => Object.keys(want).sort((a, b) => (t.players.filter(p => ROLE_GROUP[p.role] === a).length - want[a]) - (t.players.filter(p => ROLE_GROUP[p.role] === b).length - want[b]))[0];
-    while (t.players.length < 22 || intake.length < (t.id === W.myTeam ? 2 : 1)) {
+    while (t.players.length < 14 || intake.length < (t.id === W.myTeam ? 2 : 1)) {
       const g = need(), role = groups[g][Math.floor(r() * groups[g].length)];
       const used = new Set(t.players.map(p => p.num));
       let num = 2; while (used.has(num)) num++;
       const p = makePlayer(r, role, lvl, t.kit, num);
       p.age = 16 + Math.floor(r() * 3); p.potential = Math.min(99, overall(p) + 10 + Math.floor(r() * 22));
       t.players.push(p); intake.push(p);
-      if (t.players.length >= 26) break;
+      if (t.players.length >= 18) break;
     }
     if (t.id === W.myTeam) W.news.push(`Academy graduates: ${intake.map(p => `${p.name} (${p.role}, pot ${p.potential})`).join(', ')}.`);
     autoLineup(t);
@@ -181,7 +181,7 @@ export function aiTransfers(W) {
   const r = RNG(W.seed * 17 + W.season * 101 + W.week);
   const ai = W.teams.filter(t => t.id !== W.myTeam);
   for (let k = 0; k < 2; k++) {
-    const buyer = ai.filter(t => t.players.length < 26).sort((a, b) => b.budget - a.budget)[Math.floor(r() * 4)];
+    const buyer = ai.filter(t => t.players.length < 18).sort((a, b) => b.budget - a.budget)[Math.floor(r() * 4)];
     if (!buyer) continue;
     const opts = market(W, buyer.id, { max: buyer.budget }).filter(x => x.t.id !== W.myTeam && x.t !== buyer && overall(x.p) > teamStrength(buyer) - 4);
     if (!opts.length) continue;
