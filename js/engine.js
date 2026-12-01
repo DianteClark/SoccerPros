@@ -318,7 +318,7 @@ export class Engine {
     Object.assign(b, { x: R.spot[0], y: R.spot[1], z: 0, vx: 0, vy: 0, vz: 0 });
     tk.vx = tk.vy = 0;
     b.owner = tk; b.last = tk; tk.cd = 0;
-    this.anim(tk, R.kind === 'throw' ? 'throw' : 'kick');
+    this.anim(tk, R.kind === 'throw' ? 'throw' : R.kind === 'goalkick' ? 'goal_kick' : R.kind === 'corner' ? 'cross' : 'kick');
     if (R.kind === 'penalty' || (R.kind === 'freekick' && R.direct)) {
       this.shoot(tk, R.kind);
       return;
@@ -365,7 +365,7 @@ export class Engine {
     b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock, offside: this.offsideSet(pl, kind) };
     if (abx) { b.pass.untouchable = !!fx.untouchable || abx.result === 'break'; b.pass.lockBy = abx.result === 'lock' ? abx.by : null; }
     pl.cd = 0.5;
-    if (kind !== 'throw') this.anim(pl, kind === 'ground' && d < 28 ? 'pass' : 'kick');
+    if (kind !== 'throw') this.anim(pl, kind === 'cross' ? 'cross' : kind === 'long' ? (pl.gk ? 'goal_kick' : 'lofted') : abx && abx.ab.fx.through ? 'through' : d > 22 ? 'lofted' : 'pass');
     this.stats.passes[pl.side]++;
   }
 
@@ -407,7 +407,7 @@ export class Engine {
     if (abx && abx.result === 'lock' && abx.by && !abx.by.gk) {
       const def = abx.by, ang = Math.atan2(pl.y - def.y, pl.x - def.x) + this.r.norm(0, 0.9);
       b.owner = null; b.vx = Math.cos(ang) * 6; b.vy = Math.sin(ang) * 6; b.vz = 1.5; b.last = def; b.shot = null;
-      this.anim(def, 'slide_tackle'); this.anim(pl, 'kick'); this.stats.shots[pl.side]++;
+      this.anim(def, 'block'); this.anim(pl, 'shot_power'); this.stats.shots[pl.side]++;
       this.log('block', def.side, def, `Blocked! ${def.p.name} throws himself in the way.`);
       return;
     }
@@ -430,7 +430,7 @@ export class Engine {
     if (setPiece === 'penalty') b.shot.pen = true;
     if (abx) { b.shot.abKeeper = fx.keeper || 1; b.shot.result = abx.result || null; b.shot.clashBy = abx.by || null; }
     pl.cd = 0.6;
-    this.anim(pl, 'kick');
+    this.anim(pl, b.z > 0.45 ? 'volley' : (fx.acc && fx.acc < 0.7) || fx.curve || d < 12 ? 'shot_placed' : 'shot_power');
     this.stats.shots[pl.side]++;
     this.log('shot', pl.side, pl, setPiece === 'penalty' ? `${pl.p.name} takes the penalty...` : setPiece ? `${pl.p.name} goes for goal from the free kick!` : `${pl.p.name} shoots${move ? ' — ' + prettyMove(move) + '!' : '!'}`, { move });
 
@@ -505,7 +505,7 @@ export class Engine {
       // distribution: throw it out to a free defender, or go long
       const near = this.mates(pl).filter(m => !m.gk && hyp(m.x - pl.x, m.y - pl.y) < 32 && this.nearestOpp(m)[1] > 6)
         .sort((a, c) => this.nearestOpp(c)[1] - this.nearestOpp(a)[1]);
-      if (near.length && this.r() < 0.6) { this.kickTo(pl, near[0].x + d * 1.5, near[0].y, 'throw', near[0]); this.anim(pl, 'keeperthrow'); return; }
+      if (near.length && this.r() < 0.6) { const dd = hyp(near[0].x - pl.x, near[0].y - pl.y); this.kickTo(pl, near[0].x + d * 1.5, near[0].y, 'throw', near[0]); this.anim(pl, dd < 16 ? 'roll_out' : 'throw_overarm'); return; }
       const t = this.mates(pl).filter(m => !m.gk).sort((a, c) => (c.fy - a.fy) * 0.5 + this.r() - 0.5)[0];
       this.kickTo(pl, t.x, t.y, this.r() < 0.6 ? 'long' : 'ground', t);
       return;
@@ -572,6 +572,7 @@ export class Engine {
     if (ownThird && pressure > 0.55 && bestU < 0.35 && this.r() < 0.7) {
       const ty = pl.y < WID / 2 ? this.r() * 16 - 7 : WID - this.r() * 16 + 7;
       this.kickTo(pl, pl.x + d * (30 + this.r() * 20), ty, 'long', null);
+      this.anim(pl, 'clear');
       this.log('clear', pl.side, pl, `${pl.p.name} clears.`);
       return;
     }
@@ -816,7 +817,8 @@ export class Engine {
     best.face = [b.x - best.x, b.y - best.y];
     const gx = this.goalX(best.side), dg = this.dirOf(best.side);
     const inBox = Math.abs(best.x - gx) < 16 && Math.abs(best.y - WID / 2) < 12;
-    best.cd = 0.5; b.pass = null; this.anim(best, 'header');
+    best.cd = 0.5; b.pass = null;
+    this.anim(best, inBox && b.last && b.last.side === best.side ? 'header_attack' : 'header_defend');
     if (inBox && b.last && b.last.side === best.side) {
       // attacking header at goal
       const ty = WID / 2 + (this.r() - 0.5) * (GOAL_W - 1), aim = Math.atan2(ty - b.y, gx - b.x) + ((1 - best.s.shoot / 100) * 0.3 + 0.06) * this.r.norm(0, 1);
@@ -875,11 +877,14 @@ export class Engine {
     }
     if (prev && prev.side === best.side && b.pass) { this.gainSpirit(prev, 2.5); this.gainSpirit(best, 1.5); }
     if (prev && prev.side !== best.side && b.pass && !best.gk) {
-      const mv = this.unlocked(best, 'defense').filter(m => ['interception', 'shadow_intercept'].includes(m));
-      if (mv.length && this.hlCooldown <= 0 && this.r() < 0.25) this.queueHighlight('defense', best, mv[mv.length - 1]);
       this.log('intercept', best.side, best, this.say(`${best.p.name} intercepts.`, `${best.p.name} reads it and steps in.`, `Cut out by ${best.p.name}.`));
     }
-    if (bs > 7 && !best.gk) this.anim(best, 'trap');
+    if (!best.gk) {
+      const intercepting = prev && prev.side !== best.side && b.pass;
+      if (b.z > 0.7) this.anim(best, 'chest');
+      else if (intercepting && bd > 0.75) this.anim(best, 'intercept');
+      else if (bs > 7) this.anim(best, 'trap');
+    }
     b.owner = best; b.last = best; b.pass = null; b.shot = null; best.cd = 0.45 + this.r() * 0.55 - (best.s.pass + best.s.dribble) / 1000; best.dribble = null;
   }
 
@@ -916,13 +921,18 @@ export class Engine {
       const kn = 3.5 + this.r() * 4.5;
       b.vx = Math.cos(ang) * kn + pl.vx * 0.3; b.vy = Math.sin(ang) * kn + pl.vy * 0.3;
       o.stun = 0.6; o.cd = 0.6; pl.cd = 0.5;
-      const slide = d > 0.9 || this.r() < 0.3;
-      if (slide) { this.anim(pl, 'slide_tackle'); pl.stun = 0.75; if (this.r() < 0.5) { this.anim(o, 'fall'); o.stun = 1.45; } }
+      const slide = d > 0.9 || this.r() < 0.25;
+      if (dAb && dAb.type === 'power') { this.anim(pl, 'shoulder'); if (this.r() < 0.4) { this.anim(o, 'fall'); o.stun = 1.45; } }
+      else if (slide) { this.anim(pl, 'slide_tackle'); pl.stun = 0.75; if (this.r() < 0.5) { this.anim(o, 'fall'); o.stun = 1.45; } }
+      else this.anim(pl, 'poke');
       this.gainSpirit(pl, 8);
       this.log('tackle', pl.side, pl, dAb ? `${pl.p.name} wins it with ${dAb.name}!` : this.say(`${pl.p.name} wins the ball from ${o.p.name}.`, `Superb tackle by ${pl.p.name}!`, `${pl.p.name} dispossesses ${o.p.name}.`, `${o.p.name} is stopped by ${pl.p.name}.`));
     } else {
       pl.stun = 0.7; pl.cd = 0.8;
-      if (this.r() < 0.35) this.anim(pl, 'slide_tackle');
+      this.anim(pl, this.r() < 0.35 ? 'slide_tackle' : 'poke');
+      // the carrier's escape: a skill that suits his style
+      const t = oAb ? oAb.type : ['tech', 'read', 'power', 'speed'][Math.floor(this.r() * 4)];
+      this.anim(o, { tech: this.r() < 0.5 ? 'stepover' : 'dragback', read: 'feint', power: this.r() < 0.5 ? 'cruyff' : 'dragback', speed: 'burst' }[t]);
       this.gainSpirit(o, 6);
       if (oAb) { o.dribble = null; o.cd = 0.15; if (oAb.fx.sprint) o.boost = { k: oAb.fx.sprint, t: 1.2 }; }
       if (oAb || this.r() < 0.35) this.log('dribble', o.side, o, oAb ? `${o.p.name} skips past ${pl.p.name} — ${oAb.name}!` : `${o.p.name} beats ${pl.p.name}.`);
@@ -1108,18 +1118,19 @@ export class Engine {
     if (P.hold) {
       b.vx = b.vy = b.vz = 0; b.z = 0;
       b.owner = gk; b.last = gk; gk.cd = 1.4; b.shot = null;
-      if (P.zAt > 1.5) this.anim(gk, 'jumpcatch');
+      this.anim(gk, P.zAt > 1.5 ? 'catch_high' : P.zAt > 0.6 ? 'catch_chest' : 'catch_low');
       this.log('save', gk.side, gk, this.say(`Great save! ${gk.p.name} holds on.`, `${gk.p.name} gathers it safely.`, `Smothered by ${gk.p.name}!`, `What hands from ${gk.p.name}!`), { move: P.km });
     } else {
       const behind = this.r() < 0.4;
       const out = this.dirOf(gk.side) * (behind ? -(2 + this.r() * 2) : 4 + this.r() * 4);
       b.vx = out; b.vy = (b.y > WID / 2 ? 1 : -1) * (5 + this.r() * 6); b.vz = 2 + this.r() * 3; b.last = gk;
+      if (Math.abs(P.yAt - gk.y) < 1.3) this.anim(gk, P.zAt > 1.6 ? 'punch' : 'parry');
       this.log('save', gk.side, gk, this.say(`Parried away by ${gk.p.name}!`, `${gk.p.name} beats it away!`, `Fingertips! ${gk.p.name} denies them!`), { move: P.km });
       s.plan = null; b.shot = null;
     }
     this.gainSpirit(gk, 10);
     if (P.kAb && P.kAb.tier !== 'B' && P.km && this.hlCooldown <= 0) { this.highlight = { kind: 'ability', player: gk, move: P.km, ability: P.kAb, other: s.by }; this.hlCooldown = 240; }
-    else if (P.km && !P.kAb && this.hlCooldown <= 0 && gk.s.save >= 80) this.queueHighlight('save', gk, P.km, s.by);
+
   }
 
   // 6.0 baseline, built from involvement: goals, assists, shots, saves, tackles, interceptions, fouls, cards
