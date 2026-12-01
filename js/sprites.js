@@ -200,6 +200,33 @@ function accessoryOf(player) {
   const kind = list.find(a => a.name === (L.accessory || 'headband')) || list[0];
   return { file: kind.file, col: KIT_COLOURS[L.headband] };
 }
+// ---------------------------------------------------------------- crests (assets/crests, 4 bases x 4 tones)
+let CRESTMETA = null;
+const crestCache = new Map();
+export async function crestImage(idx, bases) {
+  const key = idx + ':' + JSON.stringify(bases);
+  if (crestCache.has(key)) return crestCache.get(key);
+  const p = (async () => {
+    if (!CRESTMETA) CRESTMETA = fetch('assets/crests/crests.json').then(r => r.json()).then(m => {
+      m.map = {}; for (const v of Object.values(m.slots)) m.map[v.rgb.join(',')] = v; return m; });
+    const meta = await CRESTMETA;
+    const info = meta.crests[idx % meta.crests.length];
+    const data = await imageData('assets/crests/' + info.file);
+    const c = document.createElement('canvas'); c.width = data.width; c.height = data.height;
+    const g = c.getContext('2d'), out = g.createImageData(data.width, data.height);
+    for (let i = 0; i < data.data.length; i += 4) {
+      if (!data.data[i + 3]) continue;
+      const v = meta.map[`${data.data[i]},${data.data[i + 1]},${data.data[i + 2]}`];
+      const rgb = !v ? [data.data[i], data.data[i + 1], data.data[i + 2]] : (bases[v.base] && v.tone !== 'fixed') ? toneRGB(v.base, v.tone, bases) : v.rgb;
+      out.data[i] = rgb[0]; out.data[i + 1] = rgb[1]; out.data[i + 2] = rgb[2]; out.data[i + 3] = data.data[i + 3];
+    }
+    g.putImageData(out, 0, 0);
+    return c;
+  })();
+  crestCache.set(key, p);
+  return p;
+}
+
 export const DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 export function dirFromVec(dx, dy) {
   if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return 'S';

@@ -1,7 +1,7 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
   FORMATIONS, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength } from './data.js';
-import { initSprites, atlas, composeFrame } from './sprites.js';
+import { initSprites, atlas, composeFrame, crestImage } from './sprites.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
 
@@ -25,23 +25,13 @@ const save = () => localStorage.setItem(SAVE, JSON.stringify(W));
 
 // ---------------------------------------------------------------- crest (procedural until the art set lands)
 function crest(t, size = 28) {
-  const c = el('canvas', { width: 32, height: 36, style: `width:${size}px;height:${size * 36 / 32}px` });
-  const g = c.getContext('2d'), a = rgb(KIT_COLOURS[t.crest.c1]), b = rgb(KIT_COLOURS[t.crest.c2]);
-  g.fillStyle = '#111'; g.beginPath();
-  const shapes = [
-    () => { g.moveTo(2, 2); g.lineTo(30, 2); g.lineTo(30, 18); g.quadraticCurveTo(30, 30, 16, 34); g.quadraticCurveTo(2, 30, 2, 18); g.closePath(); },
-    () => { g.arc(16, 18, 15, 0, Math.PI * 2); },
-    () => { g.moveTo(16, 1); g.lineTo(31, 10); g.lineTo(31, 26); g.lineTo(16, 35); g.lineTo(1, 26); g.lineTo(1, 10); g.closePath(); },
-    () => { g.rect(2, 3, 28, 30); },
-    () => { g.moveTo(2, 2); g.lineTo(30, 2); g.lineTo(16, 34); g.closePath(); },
-  ];
-  shapes[t.crest.shape % shapes.length](); g.fill();
-  g.save(); g.clip();
-  g.fillStyle = a; g.fillRect(0, 0, 32, 36);
-  g.fillStyle = b; if (t.crest.shape % 2) g.fillRect(0, 12, 32, 8); else { g.fillRect(10, 0, 4, 36); g.fillRect(18, 0, 4, 36); }
-  g.restore();
-  g.fillStyle = '#fff'; g.font = 'bold 13px monospace'; g.textAlign = 'center';
-  g.strokeStyle = '#000'; g.lineWidth = 3; g.strokeText(t.crest.initial, 16, 23); g.fillText(t.crest.initial, 16, 23);
+  const c = el('canvas', { width: 32, height: 32, class: 'crest', style: `width:${size}px;height:${size}px;image-rendering:pixelated` });
+  const c1 = KIT_COLOURS[t.crest.c1], c2 = KIT_COLOURS[t.crest.c2];
+  const light = x => 0.3 * x[0] + 0.59 * x[1] + 0.11 * x[2] > 170;
+  const bases = { primary: c1, secondary: c2, emblem: light(c1) ? (light(c2) ? [30, 30, 36] : c2) : [245, 245, 240],
+    metal: (t.id % 3) ? [240, 190, 40] : [200, 200, 210] };
+  const idx = t.crest.art ?? ((t.id * 37 + t.crest.shape * 11 + t.crest.c1) % 128);
+  crestImage(idx, bases).then(img => { const g = c.getContext('2d'); g.clearRect(0, 0, 32, 32); g.drawImage(img, 0, 0); }).catch(() => {});
   return c;
 }
 const kitSwatch = t => el('span', { class: 'kit', style: `background:linear-gradient(90deg, ${rgb(KIT_COLOURS[t.kit.jersey])} 60%, ${rgb(KIT_COLOURS[t.kit.trim])} 60%)` });
@@ -335,6 +325,7 @@ async function screenMatch(s, { watch }) {
   s.append(cv, bar, load, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
   const SHOW = new Set(['kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
+    crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
       if (!e.text || !SHOW.has(e.type)) return;
       if (e.type === 'tackle' && Math.random() < 0.6) return;

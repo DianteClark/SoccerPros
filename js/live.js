@@ -187,7 +187,8 @@ function official(id, skin) {
 
 // ---------------------------------------------------------------- the view
 export class LiveMatch {
-  constructor(canvas, home, away, seed, { onEvent, onDone } = {}) {
+  constructor(canvas, home, away, seed, { onEvent, onDone, crests } = {}) {
+    this.crests = crests || [];
     this.cv = canvas; canvas.width = VW; canvas.height = VH;
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.home = home; this.away = away;
@@ -511,14 +512,16 @@ export class LiveMatch {
     const H = this.home, A = this.away;
     const min = Math.min(90, Math.floor(E.clock / 60)), sec = Math.floor(E.clock % 60);
     // score bug
-    g.fillStyle = '#0b0f14e6'; g.fillRect(12, 12, 262, 30);
+    g.fillStyle = '#0b0f14e6'; g.fillRect(12, 12, 236, 30);
     g.fillStyle = rgb(KIT_COLOURS[H.kit.jersey]); g.fillRect(12, 12, 5, 30);
-    g.fillStyle = rgb(KIT_COLOURS[A.kit.jersey]); g.fillRect(170, 12, 5, 30);
+    g.fillStyle = rgb(KIT_COLOURS[A.kit.jersey]); g.fillRect(160, 12, 4, 30);
     g.font = 'bold 15px ui-monospace, monospace'; g.textBaseline = 'middle';
-    g.fillStyle = '#fff'; g.fillText(H.short, 24, 28); g.fillText(A.short, 182, 28);
-    g.fillStyle = '#f2c230'; g.fillText(`${E.score[0]}`, 76, 28); g.fillText('-', 96, 28); g.fillText(`${E.score[1]}`, 114, 28);
-    g.fillStyle = '#0b0f14e6'; g.fillRect(278, 12, 64, 30);
-    g.fillStyle = '#cfe3ff'; g.fillText(`${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, 287, 28);
+    if (this.crests[0]) g.drawImage(this.crests[0], 22, 15, 24, 24);
+    if (this.crests[1]) g.drawImage(this.crests[1], 180, 15, 24, 24);
+    g.fillStyle = '#fff'; g.fillText(H.short, 50, 28); g.fillText(A.short, 208, 28);
+    g.fillStyle = '#f2c230'; g.fillText(`${E.score[0]}`, 102, 28); g.fillText('-', 120, 28); g.fillText(`${E.score[1]}`, 138, 28);
+    g.fillStyle = '#0b0f14e6'; g.fillRect(252, 12, 64, 30);
+    g.fillStyle = '#cfe3ff'; g.fillText(`${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, 261, 28);
     // ball carrier name
     const c = E.ball.owner;
     if (c && !this.cut) {
