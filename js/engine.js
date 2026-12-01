@@ -17,6 +17,10 @@ function xiOf(t) {
 export class Engine {
   constructor(home, away, seed, opts = {}) {
     this.r = RNG(seed || 1);
+    // matchday conditions (deterministic per fixture): rain makes the ball skid on
+    const wr = RNG((seed || 1) * 7 + 3), w1 = wr(), w2 = wr();
+    this.weather = { night: w1 < 0.3, rain: w2 < 0.18, overcast: w2 < 0.4 };
+    this.roll = ROLL * (this.weather.rain ? 0.72 : 1);
     this.teams = [home, away];
     this.clock = 0;                      // match seconds
     this.score = [0, 0];
@@ -181,7 +185,7 @@ export class Engine {
       else {
         b.vz = 0;
         const s = hyp(b.vx, b.vy);
-        if (s > 0) { const ns = Math.max(0, s - ROLL * dt); b.vx *= ns / s; b.vy *= ns / s; }
+        if (s > 0) { const ns = Math.max(0, s - this.roll * dt); b.vx *= ns / s; b.vy *= ns / s; }
       }
     }
     const dr = 1 - DRAG * dt; b.vx *= dr; b.vy *= dr;
@@ -303,7 +307,7 @@ export class Engine {
     const ang = Math.atan2(dy, dx) + err;
     let speed, vz = 0;
     if (kind === 'ground' || kind === 'throw') {
-      speed = Math.sqrt(2 * ROLL * d) + 2.2 + (kind === 'throw' ? 0 : pass * 1.5);
+      speed = Math.sqrt(2 * this.roll * d) + 2.2 + (kind === 'throw' ? 0 : pass * 1.5);
       if (kind === 'throw') { const T = 0.55 + d / 30; speed = d / T; vz = G * T / 2; }
     } else {
       const T = 0.7 + d / 26;

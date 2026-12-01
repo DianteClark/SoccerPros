@@ -391,7 +391,10 @@ export class LiveMatch {
         this.officialAct(ar, 'linesman_flag_up');
       }
       if (e.type === 'goal') { this.banner = { text: 'GOAL!', sub: e.text.replace(/^GOAL! /, ''), t: 0, dur: 2.6, big: true }; this.excite = 4; }
-      else if (['halftime', 'fulltime', 'kickoff'].includes(e.type)) this.banner = { text: e.text, t: 0, dur: 2.2 };
+      else if (['halftime', 'fulltime', 'kickoff'].includes(e.type)) {
+        const W = this.E.weather, cond = e.type === 'kickoff' ? [W.night ? 'Under the lights' : null, W.rain ? 'Rain' : W.overcast ? 'Overcast' : null].filter(Boolean).join(' · ') : '';
+        this.banner = { text: e.text + (cond ? '  ·  ' + cond : ''), t: 0, dur: 2.6 };
+      }
       else if (e.type === 'save' || e.type === 'post' || e.type === 'bar') this.excite = Math.max(this.excite, 1.5);
     }
   }
@@ -657,6 +660,40 @@ export class LiveMatch {
     }
     this.drawScene();
   }
+  // ---------------------------------------------------------------- weather + floodlights
+  drawAtmosphere(g, ox, oy) {
+    const W = this.E.weather, VWp = this.VW, VHp = this.VH;
+    if (W.night) {
+      g.fillStyle = 'rgba(4,8,30,0.55)'; g.fillRect(0, 0, VWp, VHp);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (const [mx, my] of [[-6, -8], [LEN + 6, -8], [-6, WID + 8], [LEN + 6, WID + 8], [LEN / 2, -10]]) {
+        const X = sx(mx) - ox, Y = sy(my) - oy, R = 760;
+        const gr = g.createRadialGradient(X, Y, 10, X, Y, R);
+        gr.addColorStop(0, 'rgba(255,240,200,0.34)'); gr.addColorStop(0.45, 'rgba(255,240,200,0.12)'); gr.addColorStop(1, 'rgba(255,245,215,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, VWp, VHp);
+      }
+      g.restore();
+      // camera flashes in the stands
+      if (oy < 70) for (let i = 0; i < 4; i++) if (Math.random() < 0.08 + this.excite * 0.1) { g.fillStyle = '#fff'; g.fillRect(Math.random() * VWp | 0, (Math.random() * (60 - oy)) | 0, 2, 2); }
+    } else if (W.overcast) { g.fillStyle = 'rgba(40,52,66,0.14)'; g.fillRect(0, 0, VWp, VHp); }
+    if (W.rain) {
+      g.fillStyle = 'rgba(30,45,80,0.10)'; g.fillRect(0, 0, VWp, VHp);
+      const D = this.drops || (this.drops = Array.from({ length: 200 }, () => ({ x: Math.random() * VWp, y: Math.random() * VHp, v: 520 + Math.random() * 260, l: 3 + (Math.random() * 4 | 0) })));
+      const dt = Math.min(0.05, this.t - (this.rainT ?? this.t)); this.rainT = this.t;
+      g.fillStyle = 'rgba(205,220,255,0.55)';
+      for (const d of D) {
+        d.y += d.v * dt; d.x -= d.v * dt * 0.22;
+        if (d.y > VHp || d.x < 0) { d.y = -10; d.x = Math.random() * (VWp + 60); if (Math.random() < 0.6) (this.splash = this.splash || []).push({ x: Math.random() * VWp, y: Math.random() * VHp, t: 0 }); }
+        for (let k = 0; k < d.l; k++) g.fillRect((d.x + k * 0.22) | 0, (d.y - k) | 0, 1, 1);
+      }
+      if (this.splash) {
+        g.fillStyle = 'rgba(220,235,255,0.45)';
+        this.splash = this.splash.filter(sp => (sp.t += dt) < 0.18);
+        for (const sp of this.splash) { const r = 1 + sp.t * 14 | 0; g.fillRect(sp.x - r | 0, sp.y | 0, 1, 1); g.fillRect(sp.x + r | 0, sp.y | 0, 1, 1); }
+      }
+    }
+  }
+
   skipReplay() { if (this.replay) this.replay.skip = true; }
   drawReplayOverlay() {
     const g = this.g, R = this.replay, W = this.VW, H = this.VH;
@@ -733,6 +770,7 @@ export class LiveMatch {
         }
       } else if (it.goal !== undefined) drawGoalFront(g, it.goal, ox, oy);
     }
+    this.drawAtmosphere(g, ox, oy);
     if (!this.replay) this.drawHUD(g);
     if (this.cut) this.drawCut(g);
   }
