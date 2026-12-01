@@ -380,9 +380,32 @@ export class Engine {
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
     const shootU = gd < 32 ? (st.shoot / 100) * (1 - gd / 34) * Math.cos(ang) * 1.9 + (gd < 14 ? 0.6 : 0) : -1;
     // passing
-    let bestU = -1, best = null, bestKind = 'ground';
+    let bestU = -1, best = null, bestKind = 'ground', bestPt = null;
+    const laneRisk = (tx, ty) => {
+      const pd = Math.max(1, hyp(tx - pl.x, ty - pl.y));
+      let risk = 0;
+      for (const o of this.opps(pl)) {
+        const t = clamp(((o.x - pl.x) * (tx - pl.x) + (o.y - pl.y) * (ty - pl.y)) / (pd * pd), 0, 1);
+        const dd = hyp(o.x - (pl.x + (tx - pl.x) * t), o.y - (pl.y + (ty - pl.y) * t));
+        risk += Math.exp(-(dd * dd) / (1.2 + t * pd * 0.05));
+      }
+      return risk;
+    };
     for (const m of this.mates(pl)) {
       if (m.gk && pressure < 0.7) continue;
+      // through ball: into space ahead of a forward who is moving toward goal
+      const fwdSpeed = m.vx * d;
+      if (!m.gk && m.fy > 0.55 && fwdSpeed > 3.8 && Math.abs(gx - m.x) > 10 && Math.abs(gx - pl.x) < 60) {
+        const lead = 5 + st.pass / 20;
+        const tx = clamp(m.x + d * lead, 1, LEN - 1), ty = clamp(m.y + m.vy * 0.6, 2, WID - 2);
+        const [, space] = this.nearestOpp(m, tx, ty);
+        const td = hyp(tx - pl.x, ty - pl.y);
+        if (space > 5.5 && td > 10 && td < 36) {
+          const r2 = laneRisk(tx, ty);
+          const u = ((tx - pl.x) * d) / 22 + Math.min(space, 9) / 9 + (1 - hyp(gx - tx, WID / 2 - ty) / 70) * 0.7 - r2 * (1.4 - st.pass / 180) - td / 90 + (st.pass - 60) / 120 - 0.45;
+          if (u > bestU) { bestU = u; best = m; bestKind = 'ground'; bestPt = [tx, ty]; }
+        }
+      }
       const pd = hyp(m.x - pl.x, m.y - pl.y);
       if (pd < 4 || pd > 45) continue;
       let risk = 0;
@@ -398,7 +421,7 @@ export class Engine {
       let u = prog * 0.9 + Math.min(mo, 8) / 10 + goalNear * 0.5 - risk * (1.3 - st.pass / 200) - pd / 90;
       let kind = 'ground';
       if (risk > 0.6 && pd > 15 && st.pass > 62) { kind = 'long'; u += 0.35 - (1 - st.pass / 100); }
-      if (u > bestU) { bestU = u; best = m; bestKind = kind; }
+      if (u > bestU) { bestU = u; best = m; bestKind = kind; bestPt = null; }
     }
     // crosses from wide in the final third
     const wide = Math.abs(pl.y - WID / 2) > 17, final = Math.abs(gx - pl.x) < 30;
@@ -425,8 +448,13 @@ export class Engine {
     if (shootU > Math.max(passU, dribU) * 0.85 && shootU > 0.2) return this.shoot(pl);
     if (best && passU > dribU) {
       // lead the receiver a little
-      const lead = bestKind === 'long' ? 3 : 1.5;
-      this.kickTo(pl, best.x + d * lead * (best.fy > 0.5 ? 1 : 0.3), best.y, bestKind, best);
+      if (bestPt) {
+        this.kickTo(pl, bestPt[0], bestPt[1], 'ground', best);
+        if (this.r() < 0.4) this.log('through', pl.side, pl, this.say(`${pl.p.name} slides a through ball for ${best.p.name}!`, `Defence-splitting pass from ${pl.p.name}!`, `${best.p.name} is played in behind!`));
+      } else {
+        const lead = bestKind === 'long' ? 3 : 1.5;
+        this.kickTo(pl, best.x + d * lead * (best.fy > 0.5 ? 1 : 0.3), best.y, bestKind, best);
+      }
       const pm = this.unlocked(pl, 'passes');
       if (pm.length > 6 && this.hlCooldown <= 0 && this.r() < 0.05) this.queueHighlight('pass', pl, pm[pm.length - 1]);
       return;
