@@ -169,3 +169,20 @@ lines + dust; slide_block has dust.
 | throw_overarm | main_keeper | 7 | - | release frame 4 |
 Mirrored variants (to the left) are not separate sheets: for parry_side / intercept_stretch / shoulder_charge_live /
 body_feint use the opposite facing row's sheet flipped horizontally, or just use them as-is (they read fine either way).
+
+### Ability FX: `assets/fx/` + `assets/fx/fx.json`
+* Recolour: pixels equal to slot **A** (`fx.json.slots.A`, 4 tones) -> the ability type ramp, slot **B** -> the defender
+  ramp. Ready ramps in `fx.json.types`: `speed` (cyan), `power` (red/orange), `technique` (purple/magenta), `read` (emerald).
+  Pre-baked copies exist for every file: `<stem>_<type>.png`. Other pixels are final colours.
+* **Tier auras** (loop, 8 frames x 90 ms, 72x88, `origin` [36, 76] = the player's ground point; all 8 directions):
+  `aura_<b|a|s>_back.png` (draw BEFORE the player sprite) + `aura_<b|a|s>_front.png` (draw AFTER).
+  B = subtle sparkle glints + faint shimmer; A = rising flame aura + glints; S = tall flame with white core,
+  lightning crackle, rotating ground ring (back half behind, front half in front of the feet) + big glints.
+* **Effects** (one-shot, `anchor` = frame centre): `clash.png` (8 f, 96x72; A = attacker left half, B = defender right half),
+  `locked_down.png` (10 f, 96x96; hex shield in slot B, steel chains, padlock slams on frame 6, dithers out),
+  `breakthrough.png` (10 f, 96x96; glass shield cracks with an A-coloured impact, shatters on frame 3).
+  Durations in fx.json. Previews: `aura_preview.png`, `effects_preview.png`.
+* **Title cards** (assets/ui, same format as GOAL!, entries in `goal_card.json.cards`): `breakthrough` (BREAKTHROUGH!),
+  `locked_down` (LOCKED DOWN!), `clash` (CLASH!) - team-recolourable like the others (pass the ability colour as the
+  team colour if you like). Tier stamps `tier_b`, `tier_a`, `tier_s`: `card_tier_<t>.png`, 56x56, 8 frames,
+  `fixed_colours: true` (no recolour).

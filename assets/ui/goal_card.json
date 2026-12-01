@@ -176,6 +176,120 @@
     300
    ],
    "loop_from": 4
+  },
+  "breakthrough": {
+   "word": "BREAKTHROUGH!",
+   "file": "card_breakthrough.png",
+   "frame_w": 614,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "locked_down": {
+   "word": "LOCKED DOWN!",
+   "file": "card_locked_down.png",
+   "frame_w": 548,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "clash": {
+   "word": "CLASH!",
+   "file": "card_clash.png",
+   "frame_w": 272,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "tier_b": {
+   "word": "B",
+   "file": "card_tier_b.png",
+   "frame_w": 56,
+   "frame_h": 56,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4,
+   "fixed_colours": true,
+   "note": "ability tier stamp; final colours (no team recolour). B = steel blue, A = crimson + gold rays, S = gold + prismatic rays + sparkles."
+  },
+  "tier_a": {
+   "word": "A",
+   "file": "card_tier_a.png",
+   "frame_w": 56,
+   "frame_h": 56,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4,
+   "fixed_colours": true,
+   "note": "ability tier stamp; final colours (no team recolour). B = steel blue, A = crimson + gold rays, S = gold + prismatic rays + sparkles."
+  },
+  "tier_s": {
+   "word": "S",
+   "file": "card_tier_s.png",
+   "frame_w": 56,
+   "frame_h": 56,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4,
+   "fixed_colours": true,
+   "note": "ability tier stamp; final colours (no team recolour). B = steel blue, A = crimson + gold rays, S = gold + prismatic rays + sparkles."
   }
  },
  "slots": {

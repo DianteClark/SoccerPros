@@ -34,12 +34,14 @@ FONT = {   # 7 wide x 9 tall block letters
     'C': ["..#####", ".##...#", "##.....", "##.....", "##.....", "##.....", "##.....", ".##...#", "..#####"],
     'W': ["##.....##", "##.....##", "##.....##", "##..#..##", "##.###.##", "####.####", "###...###", "##.....##", "#.......#"],
     'R': ["######.", "##...##", "##...##", "##...##", "######.", "##.##..", "##..##.", "##...##", "##...##"],
+    'B': ["######.", "##...##", "##...##", "##..##.", "######.", "##...##", "##...##", "##...##", "######."],
     ' ': ["...", "...", "...", "...", "...", "...", "...", "...", "..."],
 }
 WORD = 'GOAL!'
 FW, FH = 220, 72
 CARDS = {'goal': 'GOAL!', 'save': 'SAVE!', 'foul': 'FOUL!', 'offside': 'OFFSIDE', 'penalty': 'PENALTY', 'kick_off': 'KICK OFF',
-         'half_time': 'HALF TIME', 'full_time': 'FULL TIME', 'win': 'WIN!'}
+         'half_time': 'HALF TIME', 'full_time': 'FULL TIME', 'win': 'WIN!',
+         'breakthrough': 'BREAKTHROUGH!', 'locked_down': 'LOCKED DOWN!', 'clash': 'CLASH!'}
 
 
 def mask(block):
@@ -146,6 +148,11 @@ def main():
                 slots={'team': {t: list(c) for t, c in SLOT.items()}, 'team2': {t: list(c) for t, c in TRIM.items()}},
                 note='Recolour: pixels with a team/team2 slot rgb -> tone(team main / team 2nd colour) using the sprite tone ramp. '
                      'Outline, shine and sparkles are final colours. Frames 0-4 pop in, 5-7 shine; hold the last frame or loop 4-7.')
+    try:                                   # tier stamps etc. (tools/ui/stamps.py) add their own entries
+        import stamps
+        stamps.add(meta)
+    except ImportError:
+        pass
     with open(os.path.join(OUT, 'goal_card.json'), 'w') as f:
         json.dump(meta, f, indent=1)
     frames = [allf[n][-1] for n in CARDS] 
