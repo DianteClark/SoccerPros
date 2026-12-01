@@ -443,6 +443,31 @@ def main():
         boards.append(ad_board(wd, 'stripe' if i % 3 == 0 else 'plain'))
     bsheet = np.concatenate(boards, axis=0)
     Image.fromarray(bsheet, 'RGBA').save(os.path.join(OUT, 'ad_boards.png'))
+    # night: LED boards - darker panels, lettering stays bright with a 1px glow
+    inv = {v: k for k, v in SLOT.items()}
+    nb = bsheet.copy()
+    Hb, Wb = nb.shape[:2]
+    letters = np.zeros((Hb, Wb), bool)
+    for y, x in zip(*np.nonzero(nb[..., 3])):
+        key = tuple(int(v) for v in nb[y, x, :3])
+        if key in inv:
+            b, t = inv[key]
+            if b == 'board':
+                nb[y, x, :3] = SLOT[('board', 'deep' if t != 'hi' else 'shade')]
+            elif b == 'board2':
+                nb[y, x, :3] = SLOT[('board2', 'hi')]; letters[y, x] = True
+        else:
+            r, g, b_ = nb[y, x, :3]
+            nb[y, x, :3] = (int(r * 0.4), int(g * 0.42), int(b_ * 0.55 + 10))
+    glw = np.zeros_like(letters)
+    glw[1:] |= letters[:-1]; glw[:-1] |= letters[1:]; glw[:, 1:] |= letters[:, :-1]; glw[:, :-1] |= letters[:, 1:]
+    for y, x in zip(*np.nonzero(glw & ~letters)):
+        key = tuple(int(v) for v in nb[y, x, :3])
+        if key in inv and inv[key][0] == 'board':
+            nb[y, x, :3] = SLOT[('board2', 'deep')]
+    Image.fromarray(nb, 'RGBA').save(os.path.join(OUT, 'ad_boards_night.png'))
+    meta['files']['ad_boards_night.png'] = dict(kind='ad_boards_night', count=len(boards), board_w=96, board_h=boards[0].shape[0],
+                                                note='LED night version of ad_boards.png (same layout/slots)')
     meta['files']['ad_boards.png'] = dict(kind='ad_boards', count=len(boards), board_w=96, board_h=boards[0].shape[0], words=WORDS,
                                           bases=['board', 'board2'], note='one board per row; tile them side by side along the touchline')
     Image.fromarray(dugout(), 'RGBA').save(os.path.join(OUT, 'dugout.png'))

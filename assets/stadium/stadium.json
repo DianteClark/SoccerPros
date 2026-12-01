@@ -399,6 +399,13 @@
    ],
    "note": "night version: slot pixels use darker tones, phone lights + camera flashes are final colours; draw it without your night overlay (it is already dark)"
   },
+  "ad_boards_night.png": {
+   "kind": "ad_boards_night",
+   "count": 12,
+   "board_w": 96,
+   "board_h": 17,
+   "note": "LED night version of ad_boards.png (same layout/slots)"
+  },
   "ad_boards.png": {
    "kind": "ad_boards",
    "count": 12,

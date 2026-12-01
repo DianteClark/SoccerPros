@@ -97,5 +97,6 @@ with new fixed colours (listed in `slots.json.fx`).
   More cards in the same format: `card_<name>.png` for goal, save, foul, offside, penalty, kick_off, half_time, full_time, win (json `cards`).
   Pixels with `team` slot colours -> tone(team main colour); `team2` -> tone(team 2nd colour); rest final.
 * `assets/stadium/crowd_<side>_<mood>_night.png` - night crowd strips (same layout/slots as the day strips; phone lights + flashes).
+  `ad_boards_night.png` - LED night version of the ad boards (same layout/slots).
   Crowd strips now have solid riser walls between tiers (no transparent gaps).
 * Lying on the back: the head is now drawn above the body so the face stays visible.
