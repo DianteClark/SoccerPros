@@ -85,4 +85,9 @@ with new fixed colours (listed in `slots.json.fx`).
   all other pixels are final colours.
 * `assets/sprites/officials/` - ref_whistle, ref_card_yellow, ref_card_red, ref_point, ref_advantage, linesman_flag_up, linesman_run,
   linesman_sidestep (one 'main' actor; props are in fx.png). Dress them with a referee look.
-* `assets/sprites/base/keeper_dive_{left,right}_{low,high}` - one actor 'main_keeper'.
+* `assets/sprites/base/keeper_dive_{left,right}_{low,high}`, `keeper_ready`, `keeper_jump_catch` - one actor 'main_keeper'.
+* `assets/sprites/base/jog`, `walk`, `pass`, `header`, `trap` - one actor 'main' (no ball in the sheet).
+* `assets/sprites/celebrations/point_to_sky`, `shush`, `muscle_flex`, `knee_punch` - one actor 'main'.
+* `assets/sprites/ball/` - ball_{8,10,13}.png (8 roll frames) + shadow_N.png, see ball.json.
+* `assets/pitch/goal_<side>_team.png` - team-colour net variant (net_slot in pitch.json); goals lean outward (goal_lean).
+* `assets/stadium/` also: floodlight.png (day/night), light_glow.png, track_h/v/corner.png (slot `track`).
