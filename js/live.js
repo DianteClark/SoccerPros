@@ -595,8 +595,8 @@ export class LiveMatch {
     else if (name === 'fall') { a = A.fall; next = A.get_up; }
     else if (name === 'dive') {
       // dives are relative to the keeper's facing (E for home, W for away): facing E, 'right' is screen-down
-      dir = pl.side ? 'W' : 'E';
-      const right = (pl.side ? -1 : 1) * pl.diveDir > 0;
+      dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
+      const right = this.E.dirOf(pl.side) * pl.diveDir > 0;
       a = A[`keeper_dive_${right ? 'right' : 'left'}_${pl.diveHigh ? 'high' : 'low'}`];
       if (!a) { a = A.fall; next = A.get_up; dir = pl.diveDir > 0 ? 'S' : 'N'; } else next = A.get_up;
     }
@@ -654,7 +654,7 @@ export class LiveMatch {
     if (!a || this.speed > 2) { E.highlight = null; return; }
     const pl = h.player;
     const keeperMove = MOVE_CAT[h.move] === 'keeper';
-    const dir = keeperMove ? (pl.side ? 'W' : 'E') : (pl.side ? 'W' : 'E');
+    const dir = E.dirOf(pl.side) > 0 ? 'E' : 'W';
     const cast = { main: { player: pl.p, team: this.kitTeam[pl.side] }, main_keeper: { player: pl.p, team: this.kitTeam[pl.side] } };
     const opps = E.players.filter(o => o.side !== pl.side);
     const near = h.other && h.other.side !== pl.side ? h.other : opps.filter(o => !o.gk).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0];
@@ -665,7 +665,7 @@ export class LiveMatch {
     }
     const jobs = [];
     for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, dir, f, cast));
-    this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: prettyMove(h.move), side: pl.side, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
+    this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: prettyMove(h.move), side: E.dirOf(pl.side) > 0 ? 0 : 1, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
     const cut = this.cut;
     Promise.all(jobs).then(() => { if (this.cut === cut) cut.stage = 'in'; });
   }

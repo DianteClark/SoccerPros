@@ -119,9 +119,11 @@ export class Engine {
     this.events.push({ t: this.clock, min: Math.min(90, Math.floor(this.clock / 60)), type, team: side, player: player ? player.p.id : null, text, ...extra });
   }
   // in a shootout both sides shoot at the right-hand goal
-  dirOf(side) { return this.so ? 1 : side === 0 ? 1 : -1; }
-  goalX(side) { return this.so ? LEN : side === 0 ? LEN : 0; }            // goal this side attacks
-  ownGoalX(side) { return this.so ? LEN : side === 0 ? 0 : LEN; }
+  // ends swap at half-time: 'east' = this side attacks +x right now
+  east(side) { return (side === 0) !== !!this.swap; }
+  dirOf(side) { return this.so ? 1 : this.east(side) ? 1 : -1; }
+  goalX(side) { return this.so ? LEN : this.east(side) ? LEN : 0; }            // goal this side attacks
+  ownGoalX(side) { return this.so ? LEN : this.east(side) ? 0 : LEN; }
   mates(pl) { return this.players.filter(o => o.side === pl.side && o !== pl); }
   opps(pl) { return this.players.filter(o => o.side !== pl.side); }
   keeper(side) { return this.players.find(o => o.side === side && o.gk); }
@@ -138,7 +140,7 @@ export class Engine {
     if (pl === kicker) return [LEN / 2 - this.dirOf(side) * 0.6, WID / 2];
     const [x, y] = this.shape(pl, LEN / 2, WID / 2, false, true);
     const lim = pl.side === side ? 1 : 9.6;                // the defending side stays outside the centre circle
-    let px = pl.side === 0 ? Math.min(x, LEN / 2 - lim) : Math.max(x, LEN / 2 + lim);
+    let px = this.east(pl.side) ? Math.min(x, LEN / 2 - lim) : Math.max(x, LEN / 2 + lim);
     return [px, y];
   }
   setKickoff(side, snap = true) {
@@ -153,7 +155,7 @@ export class Engine {
   // ---------------------------------------------------------------- team shape
   shape(pl, bx, by, attacking, kickoff = false) {
     const d = this.dirOf(pl.side);
-    const rel = pl.side === 0 ? bx : LEN - bx;          // ball distance from own goal
+    const rel = this.east(pl.side) ? bx : LEN - bx;          // ball distance from own goal
     let depth;
     if (pl.gk) {
       const gx = this.ownGoalX(pl.side), dist = hyp(bx - gx, by - WID / 2);
@@ -208,7 +210,7 @@ export class Engine {
     if (this.restart || this.pendingGoal || b.dead) return;
     for (const side of [0, 1]) {
       const gx = this.goalX(side), d = this.dirOf(side);
-      const crossed = side === 0 ? b.x >= LEN : b.x <= 0;
+      const crossed = gx === LEN ? b.x >= LEN : b.x <= 0;
       if (!crossed) continue;
       // posts / crossbar
       const dy = Math.abs(b.y - WID / 2);
@@ -491,7 +493,7 @@ export class Engine {
     this.clock += dt * TIME_SCALE;
     this.hlCooldown -= dt * TIME_SCALE;
     if (Math.floor(this.clock / 60) !== this.lastMin) { this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); }
-    if (this.half === 1 && this.clock >= 2700) { this.half = 2; this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`); this.applySubs(); for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.08); this.setKickoff(1); }
+    if (this.half === 1 && this.clock >= 2700) { this.half = 2; this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`); this.swap = true; this.applySubs(); for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.08); this.setKickoff(1); }
     if (this.so) { this.stepShootout(dt); return; }
     if (this.clock >= 5400 && !this.done && this.knockout && this.score[0] === this.score[1] && !this.pendingGoal) {
       this.log('fulltime', 0, null, `Full-time: ${this.score[0]}-${this.score[1]}. It goes to penalties!`);
