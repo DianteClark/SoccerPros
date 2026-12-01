@@ -1,0 +1,497 @@
+{
+ "name": "crossover",
+ "category": "nes2",
+ "frame_w": 20,
+ "frame_h": 33,
+ "frames": 8,
+ "durations": [
+  90,
+  80,
+  80,
+  100,
+  90,
+  80,
+  80,
+  100
+ ],
+ "dirs": [
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE"
+ ],
+ "origin": {
+  "E": [
+   10,
+   27
+  ],
+  "SE": [
+   10,
+   27
+  ],
+  "S": [
+   10,
+   27
+  ],
+  "SW": [
+   10,
+   27
+  ],
+  "W": [
+   10,
+   27
+  ],
+  "NW": [
+   10,
+   27
+  ],
+  "N": [
+   10,
+   27
+  ],
+  "NE": [
+   10,
+   27
+  ]
+ },
+ "scale": 1,
+ "draw_scale": 2,
+ "layout": "rows = dirs (E,SE,S,SW,W,NW,N,NE), cols = frames",
+ "sheets": {
+  "body": "body.png",
+  "pattern_stripes": "pattern_stripes.png",
+  "pattern_hoops": "pattern_hoops.png",
+  "pattern_halves": "pattern_halves.png",
+  "pattern_sash": "pattern_sash.png",
+  "hair_short": "hair_short.png",
+  "hair_long": "hair_long.png",
+  "hair_afro": "hair_afro.png",
+  "hair_spiky": "hair_spiky.png",
+  "headband_short": "headband_short.png",
+  "headband_long": "headband_long.png",
+  "headband_afro": "headband_afro.png",
+  "headband_spiky": "headband_spiky.png",
+  "headband_bald": "headband_bald.png"
+ },
+ "ball_in_sheet": false,
+ "compose": "fx (under) -> body -> hair_<shape> -> headband_<shape> -> pattern_<p> over jersey/jersey_s only -> recolour slots; ball layer drawn before the body when ball[dir][f][3] is false, after it when true",
+ "ball_sheet": "ball.png",
+ "ball_cell": [
+  40,
+  40
+ ],
+ "ball_anchor": [
+  20,
+  26
+ ],
+ "ball": {
+  "E": [
+   [
+    5.1,
+    2.2,
+    0.0,
+    true
+   ],
+   [
+    5.6,
+    0.6,
+    0.0,
+    true
+   ],
+   [
+    5.6,
+    -1.1,
+    0.0,
+    false
+   ],
+   [
+    5.1,
+    -2.5,
+    0.0,
+    false
+   ],
+   [
+    5.1,
+    -2.2,
+    0.0,
+    false
+   ],
+   [
+    5.6,
+    -0.6,
+    0.0,
+    false
+   ],
+   [
+    5.6,
+    1.1,
+    0.0,
+    true
+   ],
+   [
+    5.1,
+    2.5,
+    0.0,
+    true
+   ]
+  ],
+  "SE": [
+   [
+    1.5,
+    4.3,
+    0.0,
+    true
+   ],
+   [
+    3.4,
+    3.4,
+    0.0,
+    true
+   ],
+   [
+    5.0,
+    2.2,
+    0.0,
+    true
+   ],
+   [
+    6.0,
+    1.0,
+    0.0,
+    true
+   ],
+   [
+    5.7,
+    1.1,
+    0.0,
+    true
+   ],
+   [
+    4.6,
+    2.5,
+    0.0,
+    true
+   ],
+   [
+    2.9,
+    3.8,
+    0.0,
+    true
+   ],
+   [
+    1.3,
+    4.5,
+    0.0,
+    true
+   ]
+  ],
+  "S": [
+   [
+    -3.0,
+    3.9,
+    0.0,
+    true
+   ],
+   [
+    -0.8,
+    4.2,
+    0.0,
+    true
+   ],
+   [
+    1.5,
+    4.2,
+    0.0,
+    true
+   ],
+   [
+    3.3,
+    3.9,
+    0.0,
+    true
+   ],
+   [
+    3.0,
+    3.9,
+    0.0,
+    true
+   ],
+   [
+    0.8,
+    4.2,
+    0.0,
+    true
+   ],
+   [
+    -1.5,
+    4.2,
+    0.0,
+    true
+   ],
+   [
+    -3.3,
+    3.9,
+    0.0,
+    true
+   ]
+  ],
+  "SW": [
+   [
+    -5.7,
+    1.1,
+    0.0,
+    true
+   ],
+   [
+    -4.6,
+    2.5,
+    0.0,
+    true
+   ],
+   [
+    -2.9,
+    3.8,
+    0.0,
+    true
+   ],
+   [
+    -1.3,
+    4.5,
+    0.0,
+    true
+   ],
+   [
+    -1.5,
+    4.3,
+    0.0,
+    true
+   ],
+   [
+    -3.4,
+    3.4,
+    0.0,
+    true
+   ],
+   [
+    -5.0,
+    2.2,
+    0.0,
+    true
+   ],
+   [
+    -6.0,
+    1.0,
+    0.0,
+    true
+   ]
+  ],
+  "W": [
+   [
+    -5.1,
+    -2.2,
+    0.0,
+    false
+   ],
+   [
+    -5.6,
+    -0.6,
+    0.0,
+    false
+   ],
+   [
+    -5.6,
+    1.1,
+    0.0,
+    true
+   ],
+   [
+    -5.1,
+    2.5,
+    0.0,
+    true
+   ],
+   [
+    -5.1,
+    2.2,
+    0.0,
+    true
+   ],
+   [
+    -5.6,
+    0.6,
+    0.0,
+    true
+   ],
+   [
+    -5.6,
+    -1.1,
+    0.0,
+    false
+   ],
+   [
+    -5.1,
+    -2.5,
+    0.0,
+    false
+   ]
+  ],
+  "NW": [
+   [
+    -1.5,
+    -4.3,
+    0.0,
+    false
+   ],
+   [
+    -3.4,
+    -3.4,
+    0.0,
+    false
+   ],
+   [
+    -5.0,
+    -2.2,
+    0.0,
+    false
+   ],
+   [
+    -6.0,
+    -1.0,
+    0.0,
+    false
+   ],
+   [
+    -5.7,
+    -1.1,
+    0.0,
+    false
+   ],
+   [
+    -4.6,
+    -2.5,
+    0.0,
+    false
+   ],
+   [
+    -2.9,
+    -3.8,
+    0.0,
+    false
+   ],
+   [
+    -1.3,
+    -4.5,
+    0.0,
+    false
+   ]
+  ],
+  "N": [
+   [
+    3.0,
+    -3.9,
+    0.0,
+    false
+   ],
+   [
+    0.8,
+    -4.2,
+    0.0,
+    false
+   ],
+   [
+    -1.5,
+    -4.2,
+    0.0,
+    false
+   ],
+   [
+    -3.3,
+    -3.9,
+    0.0,
+    false
+   ],
+   [
+    -3.0,
+    -3.9,
+    0.0,
+    false
+   ],
+   [
+    -0.8,
+    -4.2,
+    0.0,
+    false
+   ],
+   [
+    1.5,
+    -4.2,
+    0.0,
+    false
+   ],
+   [
+    3.3,
+    -3.9,
+    0.0,
+    false
+   ]
+  ],
+  "NE": [
+   [
+    5.7,
+    -1.1,
+    0.0,
+    false
+   ],
+   [
+    4.6,
+    -2.5,
+    0.0,
+    false
+   ],
+   [
+    2.9,
+    -3.8,
+    0.0,
+    false
+   ],
+   [
+    1.3,
+    -4.5,
+    0.0,
+    false
+   ],
+   [
+    1.5,
+    -4.3,
+    0.0,
+    false
+   ],
+   [
+    3.4,
+    -3.4,
+    0.0,
+    false
+   ],
+   [
+    5.0,
+    -2.2,
+    0.0,
+    false
+   ],
+   [
+    6.0,
+    -1.0,
+    0.0,
+    false
+   ]
+  ]
+ },
+ "ball_note": "ball[dir][f] = [dx, dy, h, front]: ball ground point = player origin + (dx, dy) px; h = height of the ball's bottom in px (already drawn into the cell); front = draw the ball after the body. Blit the ball cell so its anchor sits on that ground point. The cell already contains the ball's shadow and any speed streak.",
+ "stride_m": 1.077,
+ "cycle": "distance",
+ "note": "right foot pushes the ball across on f0, left foot receives f3 / pushes back f4, right receives f7"
+}

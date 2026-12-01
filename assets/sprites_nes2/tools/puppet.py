@@ -37,15 +37,16 @@ VIEW = np.array([0.0, 0.8, 0.6])  # towards the camera (oblique: Y*0.75 == Z)
 
 # body dims (world units, x SCALE = px)
 HIP_W = 2.0
-THIGH, SHIN = 4.4, 4.2
-UPPER, FORE = 3.0, 2.8
-SHOULDER = (0.0, 4.2, 5.4)
-HEAD_Z = 10.4
-HEAD_R_PX = 4.6
+K = 1.12  # pose distances (anims2) are scaled by K
+THIGH, SHIN = 4.4 * K, 4.2 * K
+UPPER, FORE = 3.3, 3.0
+SHOULDER = (0.0, 4.1, 7.5)
+HEAD_Z = 14.4
+HEAD_R_PX = 4.3
 
 # pixel widths
-W_THIGH, W_SHIN, W_BOOT = 3.2, 3.0, 3.0
-W_UPPER, W_FORE, W_HAND = 2.6, 2.4, 2.4
+W_THIGH, W_SHIN, W_BOOT = 3.0, 2.8, 2.3
+W_UPPER, W_FORE, W_HAND = 2.5, 2.3, 2.6
 
 
 def v3(x, y, z):
@@ -85,7 +86,7 @@ def two_bone(hip, target, l1, l2, pole):
 # ------------------------------------------------------------------ skeleton
 def skeleton(pose, facing_deg):
     Rf = rot_z(math.radians(facing_deg))
-    pel = v3(*pose["pelvis"])
+    pel = v3(*pose["pelvis"]) * K
     Rhip = rot_z(math.radians(pose.get("hip_yaw", 0)))
     Rt = rot_z(math.radians(pose.get("twist", 0))) @ rot_y(math.radians(pose.get("lean", 0))) @ \
         rot_x(math.radians(-pose.get("roll", 0)))
@@ -95,23 +96,23 @@ def skeleton(pose, facing_deg):
     pelw = W(pel)
     T = lambda q: pelw + Mt @ v3(*q)  # torso local -> world  # noqa: E731
     sk = {"facing": math.radians(facing_deg), "pel": pelw, "Mt": Mt}
-    sk["torso"] = [T((x, y, z)) for x in (-2.3, 2.3) for y in (-3.3, 3.3) for z in (0.6, 5.6)]
+    sk["torso"] = [T((x, y, z)) for x in (-2.3, 2.3) for y in (-3.3, 3.3) for z in (0.8, 8.0)] + [T((x, y, 8.6)) for x in (-1.5, 1.5) for y in (-2.6, 2.6)]
     sk["torso_front"] = [T((x, y, z)) for x in (-2.0, 2.0) for y in (-2.6, 2.6) for z in (-0.2, 6.2)]
     Rp = Rf @ Rhip
     sk["hips_box"] = [pelw + Rp @ v3(x, y, z) for x in (-2.1, 2.1) for y in (-3.1, 3.1) for z in (-1.6, 0.9)]
-    sk["neck"] = (T((0, 0, 5.8)), T((0.2, 0, 7.4)))
+    sk["neck"] = (T((0, 0, 8.0)), T((0.2, 0, 10.0)))
     sk["head"] = T((0.3, 0, HEAD_Z)) + W(v3(*pose.get("head_off", (0, 0, 0))))
 
     def leg(L, sgn):
         hip = pel + Rhip @ v3(0, sgn * HIP_W, -0.3)
-        ank = v3(*L["foot"])
+        ank = v3(*L["foot"]) * K
         pole = Rhip @ v3(*L.get("knee", (1, 0.12 * sgn, 0.25)))
         knee, ank = two_bone(hip, ank, THIGH, SHIN, pole)
         fyaw = math.radians(L.get("foot_yaw", 0) + pose.get("hip_yaw", 0))
         fp = math.radians(L.get("foot_pitch", 0))
         fdir = v3(math.cos(fyaw) * math.cos(fp), math.sin(fyaw) * math.cos(fp), -math.sin(fp))
         heel = ank + v3(0, 0, -0.4) - fdir * 0.6
-        toe = ank + v3(0, 0, -0.4) + fdir * 2.4
+        toe = ank + v3(0, 0, -0.5) + fdir * 2.0
         return {"hip": W(hip), "knee": W(knee), "ank": W(ank), "heel": W(heel), "toe": W(toe)}
 
     sk["legR"] = leg(pose["R"], 1)
@@ -238,7 +239,7 @@ def draw_leg(cv, leg, gx, gy, mats):
     m_bt, _ = cv.seg_mask(heel, toe, W_BOOT)
     mask = m_th | m_sh | m_bt
     fill = np.full(mask.shape, ID["skin"])
-    fill[m_sh & (t_sh > 0.38)] = ID["socks"]
+    fill[m_sh & (t_sh > 0.3)] = ID["socks"]
     fill[m_th & (t_th < 0.42)] = ID["shorts"]
     # shade columns
     sh = (m_th & shade_side(cv, hip, knee, W_THIGH)) | (m_sh & ~m_th & shade_side(cv, knee, ank, W_SHIN))
@@ -349,7 +350,7 @@ def head_layers(cv, sk, gx, gy, hair, band):
 
     head_in, hx, hz, hy = sphere(c, r)
     # hairline: high over the face, low at the back
-    thr = np.where(hx > -0.15, 0.22, np.maximum(-0.75, 0.22 + (hx + 0.15) * 1.6))
+    thr = np.where(hx > -0.1, 0.45, np.maximum(-0.7, 0.45 + (hx + 0.1) * 1.9))
     face = head_in & (hz <= thr)
     sil = head_in.copy()
     hair_m = np.zeros_like(sil)
