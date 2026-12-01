@@ -172,7 +172,7 @@ export class Engine {
     }
     const b = this.ball;
     Object.assign(b, { x: LEN / 2, y: WID / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, shot: null, pass: null, dead: true });
-    this.restart = { kind: 'kickoff', side, t: snap ? 0.8 : 6, taker: null };
+    this.restart = { kind: 'kickoff', side, t: snap ? 0.8 : 1.6, taker: null };
   }
 
   // ---------------------------------------------------------------- team shape
@@ -191,8 +191,9 @@ export class Engine {
     else if (attacking) depth = (8 + pl.fy * 72) * SC + (rel - LEN * 0.476) * 0.42 + mt * 4;
     else depth = (6 + pl.fy * 56) * SC + (rel - LEN * 0.476) * 0.5 + mt * 4;
     depth = clamp(depth, 3, LEN - 4);
-    const width = attacking ? 0.9 : 0.66;
-    let y = WID / 2 + (pl.fx - 0.5) * (WID - 6) * width + (by - WID / 2) * (attacking ? 0.18 : 0.3);
+    // use the width: attacking shapes stretch the pitch, defending shapes shift but don't collapse onto the ball
+    const width = attacking ? 1.0 : 0.72;
+    let y = WID / 2 + (pl.fx - 0.5) * (WID - 6) * width + (by - WID / 2) * (attacking ? 0.1 : 0.24);
     return [this.ownGoalX(pl.side) + d * depth, clamp(y, 2, WID - 2)];
   }
 
@@ -271,7 +272,7 @@ export class Engine {
     const flair = own ? ' (own goal)' : scorer ? this.say('', ' — what a finish!', ' — clinical!', ' — the crowd erupts!', ' — unstoppable!') : '';
     this.log('goal', side, scorer, `GOAL! ${scorer ? scorer.p.name : 'Own goal'}${flair} — ${this.score[0]}-${this.score[1]}`,
       { score: [...this.score], assist: assist ? assist.p.id : null });
-    this.pendingGoal = { side, t: 4.6, t0: 4.6, scorer };
+    this.pendingGoal = { side, t: 3.8, t0: 3.8, scorer };
     b.vx *= 0.15; b.vy *= 0.15; b.vz = Math.min(b.vz, 0); b.owner = null; b.shot = null; b.dead = true; b.inNet = side;
     if (scorer && !own && this.hlCooldown <= 0) this.highlight = { kind: 'celebrate', player: scorer };
   }
@@ -435,7 +436,7 @@ export class Engine {
     pl.cd = 0.6;
     this.anim(pl, b.z > 0.45 ? 'volley' : (fx.acc && fx.acc < 0.7) || fx.curve || d < 12 ? 'shot_placed' : 'shot_power');
     this.stats.shots[pl.side]++;
-    this.log('shot', pl.side, pl, setPiece === 'penalty' ? `${pl.p.name} takes the penalty...` : setPiece ? `${pl.p.name} goes for goal from the free kick!` : `${pl.p.name} shoots${move ? ' — ' + prettyMove(move) + '!' : '!'}`, { move });
+    this.log('shot', pl.side, pl, setPiece === 'penalty' ? `${pl.p.name} takes the penalty...` : setPiece ? `${pl.p.name} goes for goal from the free kick!` : `${pl.p.name} shoots${move ? ' — ' + (move === 'panenka' ? 'Cheeky Chip' : prettyMove(move)) + '!' : '!'}`, { move });
 
   }
 
@@ -469,7 +470,8 @@ export class Engine {
   // announce an ability (cut-in for A/S when allowed, popup otherwise); action runs after the cut-in
   fire(pl, a, action, other = null) {
     this.log('ability', pl.side, pl, `${pl.p.name}: ${a.name}!`, { ability: a.id, tier: a.tier, abType: a.type });
-    const big = a.tier !== 'B' && a.move && this.hlCooldown <= 0;
+    // S-tier always gets its cut-in; A-tier shots get a shorter cooldown so a special strike is never silent
+    const big = a.move && (a.tier === 'S' || (a.tier === 'A' && this.hlCooldown <= (a.cat === 'shot' ? 150 : 0)));
     if (big) {
       const h = { kind: 'ability', player: pl, move: a.move, ability: a, other, pending: action };
       this.hlCooldown = 240;
@@ -479,9 +481,10 @@ export class Engine {
     action();
   }
   fireClash(atk, aAb, def, dAb, result, action) {
-    if (this.hlCooldown <= 60) {
+    const quick = aAb.tier === 'B' && dAb.tier === 'B';          // B vs B: an on-pitch flash, doesn't use up the cut-in budget
+    if (quick || this.hlCooldown <= 60 || aAb.tier === 'S' || dAb.tier === 'S') {
       const h = { kind: 'clash', player: atk, other: def, ability: aAb, dAbility: dAb, result, move: aAb.move, pending: action };
-      this.hlCooldown = 300;
+      if (!quick) this.hlCooldown = 300;
       if (this.deferCuts) { this.highlight = h; atk.cd = 9; def.cd = 9; return; }
       this.highlight = { ...h, pending: null };
     }
@@ -515,7 +518,7 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 2.45 + (gd < 10 ? 0.75 : 0) : -1;
+    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 2.05 + (gd < 10 ? 0.65 : 0) : -1;
     if (shootU > 0) {
       // bodies between the ball and the goal mouth
       let blockers = 0;
@@ -568,6 +571,8 @@ export class Engine {
       const prog = ((m.x - pl.x) * d) / 18;
       const goalNear = 1 - hyp(gx - m.x, WID / 2 - m.y) / 50;
       let u = prog * 0.9 + Math.min(mo, 8) / 10 + goalNear * 0.5 - risk * (1.3 - st.pass / 200) - pd / 65;
+      // switch play: an unmarked team-mate on the far side is worth a lot when the near side is crowded
+      if (Math.abs(m.y - pl.y) > WID * 0.38 && mo > 6.5 && pressure > 0.2) u += 0.22 + (st.pass - 60) / 300;
       let kind = 'ground';
       if (risk > 0.6 && pd > 12 && st.pass > 62) { kind = 'long'; u += 0.35 - (1 - st.pass / 100); }
       if (u > bestU) { bestU = u; best = m; bestKind = kind; bestPt = null; }
@@ -661,7 +666,8 @@ export class Engine {
   // ---------------------------------------------------------------- per-step AI + movement
   step(dt) {
     if (this.highlight) return;                         // the viewer is playing a cut-in
-    this.clock += dt * TIME_SCALE;
+    // the clock stops for goal celebrations and the walk back to kick-off (it used to eat 2-3 match minutes per goal)
+    if (!(this.pendingGoal || (this.restart && this.restart.kind === 'kickoff' && this.clock > 0))) this.clock += dt * TIME_SCALE;
     this.hlCooldown -= dt * TIME_SCALE;
     if (Math.floor(this.clock / 60) !== this.lastMin) {
       this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); this.aiTactics();
@@ -685,8 +691,15 @@ export class Engine {
       R.t -= dt; R.wait += dt;
       let ready = R.t <= 0;
       if (R.kind === 'kickoff') {
-        if (ready) ready = this.players.every(p => hyp(...(([x, y]) => [x - p.x, y - p.y])(this.kickoffSpot(p, R.side))) < 1.2) || R.wait > 9;
-        if (ready && R.wait > 9) for (const p of this.players) { const [x, y] = this.kickoffSpot(p, R.side); if (hyp(x - p.x, y - p.y) > 1.2) { p.x = x; p.y = y; } }
+        // laws of the game, not exact spots: everyone in his own half, the defending side outside the circle, the kicker on the ball
+        const legal = p => {
+          const own = (p.x - LEN / 2) * this.dirOf(p.side) <= 0.6;
+          const circ = p.side === R.side || hyp(p.x - LEN / 2, p.y - WID / 2) > CIRCLE_R - 0.4;
+          const [kx, ky] = this.kickoffSpot(p, R.side), kicker = hyp(kx - LEN / 2, ky - WID / 2) < 1;
+          return own && circ && (!kicker || hyp(kx - p.x, ky - p.y) < 1.2);
+        };
+        if (ready) ready = this.players.every(legal) || R.wait > 5;
+        if (ready && R.wait > 5) for (const p of this.players) if (!legal(p)) { [p.x, p.y] = this.kickoffSpot(p, R.side); }
       } else {
         const [tx, ty] = this.takerSpot(R);
         if (R.wait > 0.7 && !R.placed) { R.placed = true; Object.assign(b, { x: R.spot[0], y: R.spot[1], z: 0, vx: 0, vy: 0, vz: 0 }); }
@@ -704,11 +717,12 @@ export class Engine {
     const chasers = new Set();
     if (!b.owner && !this.restart && !this.pendingGoal && !b.dead) {
       for (const side of [0, 1]) {
-        const ps = this.players.filter(p => p.side === side && !p.gk).map(p => {
+        // a player still on the floor or recovering from a challenge can't chase: the next man goes (no frozen pile-ups)
+        const ps = this.players.filter(p => p.side === side && !p.gk && p.stun <= 0.15).map(p => {
           const t = hyp(p.x - b.x, p.y - b.y) / p.vmax;
           return [p, hyp(p.x - (b.x + b.vx * t * 0.6), p.y - (b.y + b.vy * t * 0.6))];
         }).sort((a, c) => a[1] - c[1]);
-        chasers.add(ps[0][0]); if (b.pass && b.pass.to && b.pass.to.side === side) chasers.add(b.pass.to);
+        if (ps.length) chasers.add(ps[0][0]); if (b.pass && b.pass.to && b.pass.to.side === side) chasers.add(b.pass.to);
       }
     }
     // pressers vs the ball carrier
@@ -745,16 +759,16 @@ export class Engine {
       pl.cd -= dt; pl.stun -= dt; pl.jockey = false;
       let tx, ty, urgency = 0.75;
       const R = this.restart;
-      if (R && R.kind === 'kickoff') { [tx, ty] = this.kickoffSpot(pl, R.side); urgency = 0.62; }
+      if (R && R.kind === 'kickoff') { [tx, ty] = this.kickoffSpot(pl, R.side); urgency = (pl.x - LEN / 2) * this.dirOf(pl.side) > 0 ? 1 : 0.9; }
       else if (this.pendingGoal) {
         const pg = this.pendingGoal;
-        const sc = pg.scorer, mobbing = sc && pl.side === pg.side && sc.side === pg.side && !pl.gk && pg.t > 1.4 && hyp(pl.x - sc.x, pl.y - sc.y) < 28;
+        const sc = pg.scorer, mobbing = sc && pl.side === pg.side && sc.side === pg.side && !pl.gk && pg.t > 1.8 && hyp(pl.x - sc.x, pl.y - sc.y) < 22;
         if (pl === sc) { tx = pl.x + pl.vx * 0.4; ty = pl.y + pl.vy * 0.4; urgency = 0.5; }   // the viewer plays a celebration
         else if (mobbing) {                                   // team-mates sprint over to mob the scorer
           const k = (pl.p.id % 6) / 6 * Math.PI * 2;
           tx = sc.x + Math.cos(k) * 1.3; ty = sc.y + Math.sin(k) * 1.0; urgency = 1;
         }
-        else { [tx, ty] = this.kickoffSpot(pl, 1 - pg.side); urgency = pl.side === pg.side ? 0.5 : 0.35; }
+        else { [tx, ty] = this.kickoffSpot(pl, 1 - pg.side); urgency = 0.9; }
       }
       else if (R && pl === R.taker) { [tx, ty] = this.takerSpot(R); urgency = 0.85; }
       else if (R && R.kind !== 'kickoff' && this.setPieceSpot(pl, R)) { [tx, ty] = this.setPieceSpot(pl, R); urgency = 0.7; }
@@ -866,7 +880,7 @@ export class Engine {
     const P = this.players;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
       const a = P[i], c = P[j], dx = c.x - a.x, dy = c.y - a.y, d = hyp(dx, dy);
-      const min = 0.85;
+      const min = a.side === c.side ? 1.5 : 1.0;             // team-mates give each other room; opponents can get tight
       if (d < min && d > 1e-4) {
         const push = (min - d) / 2, nx = dx / d, ny = dy / d;
         a.x -= nx * push; a.y -= ny * push; c.x += nx * push; c.y += ny * push;
@@ -1190,7 +1204,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.97 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (1.03 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
     let kAbx = null;
     if (s.result === 'break') p *= 0.45;
@@ -1227,7 +1241,7 @@ export class Engine {
       b.vx = b.vy = b.vz = 0; b.z = 0;
       b.owner = gk; b.last = gk; gk.cd = 1.4; b.shot = null;
       this.anim(gk, P.zAt > 1.5 ? 'catch_high' : P.zAt > 0.6 ? 'catch_chest' : 'catch_low');
-      this.log('save', gk.side, gk, this.say(`Great save! ${gk.p.name} holds on.`, `${gk.p.name} gathers it safely.`, `Smothered by ${gk.p.name}!`, `What hands from ${gk.p.name}!`), { move: P.km });
+      { const routine = /catch/.test(P.km || '') && !(P.kAb); this.log('save', gk.side, gk, routine ? this.say(`${gk.p.name} gathers it safely.`, `Comfortable for ${gk.p.name}.`) : this.say(`Great save! ${gk.p.name} holds on.`, `Smothered by ${gk.p.name}!`, `What hands from ${gk.p.name}!`), { move: P.km, routine }); }
     } else {
       const behind = this.r() < 0.4;
       const out = this.dirOf(gk.side) * (behind ? -(2 + this.r() * 2) : 4 + this.r() * 4);

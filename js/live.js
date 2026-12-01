@@ -469,7 +469,19 @@ export class LiveMatch {
     return null;
   }
 
-  start() { this.running = true; this.last = performance.now(); try { this.audio.start(); this.audio.whistle(); } catch (e) { /* no audio */ } requestAnimationFrame(ts => this.loop(ts)); }
+  start() { this.running = true; this.last = performance.now(); try { this.audio.start(); this.audio.whistle(); } catch (e) { /* no audio */ } requestAnimationFrame(ts => this.loop(ts)); this.warmCutins(); }
+  // compose the single-actor A/S cut-in frames in the background so a special never opens on an empty band
+  warmCutins() {
+    const jobs = [];
+    for (const pl of this.E.players) for (const ab of pl.ab || []) {
+      if (ab.tier === 'B' || !ab.move) continue;
+      const a = this.moves[ab.move]; if (!a || a.actors.some(id => id !== 'main' && id !== 'main_keeper')) continue;
+      const t = this.kitTeam[pl.side], cast = { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } };
+      for (const dir of ['E', 'W']) for (let f = 0; f < a.frames; f++) jobs.push([a, dir, f, cast]);
+    }
+    const step = () => { if (!this.running) return; for (let i = 0; i < 4 && jobs.length; i++) this.load(...jobs.shift()); if (jobs.length) setTimeout(step, 30); };
+    setTimeout(step, 1500);
+  }
   stop() { this.running = false; this.audio.stop(); }
 
   skip() {
@@ -524,7 +536,7 @@ export class LiveMatch {
       if (e.type === 'goal') { if (!this.showCard('goal', e.team, { sub: e.text.replace(/^GOAL! /, ''), dur: 2.8 })) this.banner = { text: 'GOAL!', sub: e.text.replace(/^GOAL! /, ''), t: 0, dur: 2.6, big: true }; this.excite = 4; }
       else if (e.type === 'penalty' && this.speed <= 2) this.showCard('penalty', e.team, { dur: 2 });
       else if (e.type === 'offside' && this.speed <= 2) this.showCard('offside', null, { scale: 1, dur: 1.6, y: 60 });
-      else if (e.type === 'save' && e.move && this.speed <= 2) this.showCard('save', e.team, { scale: 1, dur: 1.5, y: 60 });
+      else if (e.type === 'save' && e.move && !e.routine && this.speed <= 2) this.showCard('save', e.team, { scale: 1, dur: 1.5, y: 60 });
       if ((e.type === 'halftime' || e.type === 'fulltime') && !this.E.so) this.statCard = { t: 0, dur: e.type === 'halftime' ? 4 : 5, title: e.type === 'halftime' ? 'HALF-TIME' : 'FULL-TIME' };
       if (['halftime', 'fulltime', 'kickoff'].includes(e.type) && this.statCard && e.type !== 'kickoff') { /* card shows instead of banner */ }
       if (e.type === 'kickoff') this.showCard('kick_off', null, { scale: 1, dur: 1.8, y: 96 });
@@ -575,7 +587,7 @@ export class LiveMatch {
     if (this.goalClip && this.t >= this.replayAt) {
       const clip = this.goalClip; this.goalClip = null;
       const b0 = clip[0].b;
-      this.replay = { clip, i: 0, t: 0, rate: 0.55 };
+      this.replay = { clip, i: 0, t: 0, rate: 0.72 };
       this.rcam = { x: b0[0], y: b0[1], vx: 0, vy: 0 };
       return;
     }
@@ -628,7 +640,7 @@ export class LiveMatch {
     if (this.hist.length > 330) this.hist.shift();
     if (this.clipPending != null && --this.clipPending <= 0) {
       this.clipPending = null;
-      const clip = this.hist.slice(-290);
+      const clip = this.hist.slice(-250);
       (this.goalClips = this.goalClips || []).push({ clip, text: this.lastGoalText || 'GOAL!', min: Math.floor(this.E.clock / 60) });
       if (this.speed <= 2) { this.goalClip = clip; this.replayAt = this.t + 1.4; }
     }
@@ -763,6 +775,17 @@ export class LiveMatch {
     if (this.shake > 0) this.shake -= dt;
   }
   drawFX(g, ox, oy) {
+    if (this.clashPops) {
+      for (const p of this.clashPops) {
+        p.t += 1 / 60; const k = p.t / 0.9, X = Math.round(sx(p.x) - ox), Y = Math.round(sy(p.y) - oy) - 22, col = TYPES[p.win.type].col;
+        g.save(); g.globalAlpha = Math.max(0, 1 - k); g.strokeStyle = rgb(col); g.lineWidth = 3;
+        g.beginPath(); g.arc(X, Y, 8 + k * 34, 0, Math.PI * 2); g.stroke();
+        g.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + p.t * 2, r0 = 10 + k * 20, r1 = r0 + 10; g.beginPath(); g.moveTo(X + Math.cos(a) * r0, Y + Math.sin(a) * r0); g.lineTo(X + Math.cos(a) * r1, Y + Math.sin(a) * r1); g.stroke(); }
+        g.font = 'bold 12px ui-monospace, monospace'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(p.result === 'break' ? 'BREAK!' : 'LOCKED!', X + 1, Y - 30 - k * 10 + 1); g.fillStyle = rgb(col); g.fillText(p.result === 'break' ? 'BREAK!' : 'LOCKED!', X, Y - 30 - k * 10); g.textAlign = 'left';
+        g.restore();
+      }
+      this.clashPops = this.clashPops.filter(p => p.t < 0.9);
+    }
     const T = this.trail;
     if (T && T.length > 1) {
       for (let i = 1; i < T.length; i++) {
@@ -852,7 +875,12 @@ export class LiveMatch {
     const E = this.E, b = E.ball;
     for (const o of this.refs) {
       let tx, ty;
-      if (o.kind === 'ref') { tx = b.x - 7 * Math.sign(b.x - LEN / 2 || 1) * 0.6; ty = b.y + (b.y < WID / 2 ? 6 : -6); }
+      if (o.kind === 'ref') {
+        tx = b.x - 8 * Math.sign(b.x - LEN / 2 || 1); ty = b.y + (b.y < WID / 2 ? 8 : -8);
+        // diagonal system, but never parked inside the play: step away from anyone within 3 m
+        for (const p of E.players) { const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy); if (d < 3 && d > 0.01) { tx += dx / d * (3 - d); ty += dy / d * (3 - d); } }
+        tx = Math.max(1, Math.min(LEN - 1, tx)); ty = Math.max(1, Math.min(WID - 1, ty));
+      }
       else {
         // follow the second-last defender of the side defending this AR's half
         // 8v8 has no offside: linesmen just shadow play in their half
@@ -928,12 +956,18 @@ export class LiveMatch {
     for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, dir, f, cast));
     this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: h.ability ? h.ability.name : prettyMove(h.move), ab: h.ability || null, side: E.dirOf(pl.side) > 0 ? 0 : 1, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
     const cut = this.cut;
-    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; cut.tIn = Math.min(cut.tIn || 0, 0.21); } });
+    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; cut.tIn = 0; } });
   }
 
   beginClash(h) {
     const E = this.E;
     if (this.speed > 2) { E.clearHighlight(); return; }
+    // two B-tier skills: no full-screen cut-in, just a flash on the pitch and the result card
+    if (h.ability.tier === 'B' && h.dAbility.tier === 'B') {
+      (this.clashPops = this.clashPops || []).push({ x: (h.player.x + h.other.x) / 2, y: (h.player.y + h.other.y) / 2, t: 0, win: h.result === 'break' ? h.ability : h.dAbility, result: h.result });
+      this.showCard(h.result === 'break' ? 'breakthrough' : 'locked_down', null, { scale: 1, dur: 1.1, y: 70 });
+      E.clearHighlight(); return;
+    }
     const side = (pl, ab, dir) => {
       const a = this.moves[ab.move] || this.moves[FALLBACK_MOVE[ab.cat]];
       const t = this.kitTeam[pl.side];
@@ -941,8 +975,10 @@ export class LiveMatch {
     };
     const A = side(h.player, h.ability, 'E'), D = side(h.other, h.dAbility, 'W');
     if (!A.a || !D.a) { E.clearHighlight(); return; }
+    // the defender shows his stance while the attacker plays; his ball-winning move only plays if he wins
+    if (D.ab.cat === 'defend' && this.A.jockey) { D.winA = D.a; D.a = this.A.jockey; D.loop = true; }
     const jobs = [];
-    for (const S of [A, D]) for (let f = 0; f < S.a.frames; f++) jobs.push(this.load(S.a, S.dir, f, S.cast));
+    for (const S of [A, D]) for (const a of [S.a, S.winA].filter(Boolean)) for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, S.dir, f, S.cast));
     this.cut = { clash: true, A, D, result: h.result, t: 0, stage: 'load', tIn: 0 };
     const cut = this.cut;
     Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; } });
@@ -955,18 +991,25 @@ export class LiveMatch {
     if (c.stage === 'in') { c.tIn += dt; if (c.tIn > 0.25) { c.stage = 'play'; c.tPlay = 0; } return; }
     if (c.stage === 'play') {
       c.tPlay += dt;
-      for (const S of [c.A, c.D]) { S.ft += dt * 1000; while (S.f < S.a.frames - 1 && S.ft >= S.a.durations[S.f]) { S.ft -= S.a.durations[S.f]; S.f++; } }
-      if (c.tPlay > 1.5) { c.stage = 'result'; c.tRes = 0; if (c.result === 'break') this.audio.roar(); else this.audio.ooh(); }
+      for (const S of [c.A, c.D]) { S.ft += dt * 1000; while ((S.loop || S.f < S.a.frames - 1) && S.ft >= S.a.durations[S.f % S.a.frames]) { S.ft -= S.a.durations[S.f % S.a.frames]; S.f = S.loop ? (S.f + 1) % S.a.frames : S.f + 1; } }
+      if (c.tPlay > 1.5) {
+        c.stage = 'result'; c.tRes = 0; if (c.result === 'break') this.audio.roar(); else this.audio.ooh();
+        if (c.result !== 'break' && c.D.winA) { c.D.a = c.D.winA; c.D.f = 0; c.D.ft = 0; c.D.loop = false; }
+      }
       return;
     }
-    if (c.stage === 'result') { c.tRes += dt; if (c.tRes > 1.3) { c.stage = 'out'; c.tOut = 0; } return; }
+    if (c.stage === 'result') {
+      c.tRes += dt;
+      const S = c.D; if (!S.loop) { S.ft += dt * 1000; while (S.f < S.a.frames - 1 && S.ft >= S.a.durations[S.f]) { S.ft -= S.a.durations[S.f]; S.f++; } }
+      if (c.tRes > 1.1) { c.stage = 'out'; c.tOut = 0; } return;
+    }
     if (c.stage === 'out') { c.tOut += dt; if (c.tOut > 0.35) this.endCut(); }
   }
   updateCut(dt) {
     const c = this.cut;
     if (c.clash) return this.updateClash(dt);
     c.t += dt;
-    if (c.stage === 'load') { c.tIn = Math.min(0.22, (c.tIn || 0) + dt); if (c.t > 1.6) this.endCut(); return; }
+    if (c.stage === 'load') { c.tIn = 0; if (c.t > 1.6) this.endCut(); return; }
     if (c.stage === 'in') { c.tIn = (c.tIn || 0) + dt; if (c.tIn > 0.22) c.stage = 'play'; return; }
     if (c.stage === 'play') {
       c.ft += dt * 1000;
@@ -1160,7 +1203,7 @@ export class LiveMatch {
   drawAtmosphere(g, ox, oy) {
     const W = this.E.weather, VWp = this.VW, VHp = this.VH;
     if (W.night) {
-      g.fillStyle = 'rgba(10,16,48,0.2)'; g.fillRect(0, 0, VWp, VHp);
+      g.fillStyle = 'rgba(10,16,48,0.3)'; g.fillRect(0, 0, VWp, VHp);
       if (this.stadium && this.stadium.night && oy < M) { g.save(); g.beginPath(); g.rect(0, 0, VWp, M - oy - 2); g.clip(); this.drawStands(g, ox, oy); g.restore(); }
       // floodlight pools: rendered once into a pitch-sized light map, then blitted additively (cheap on phones)
       if (!this.lightMap) {
@@ -1169,7 +1212,7 @@ export class LiveMatch {
         for (const [mx, my] of [[-6, -8], [LEN + 6, -8], [-6, WID + 8], [LEN + 6, WID + 8], [LEN / 2, -10]]) {
           const X = sx(mx), Y = sy(my), R = 760;
           const gr = lg.createRadialGradient(X, Y, 10, X, Y, R);
-          gr.addColorStop(0, 'rgba(255,240,200,0.16)'); gr.addColorStop(0.45, 'rgba(255,240,200,0.05)'); gr.addColorStop(1, 'rgba(255,245,215,0)');
+          gr.addColorStop(0, 'rgba(255,240,200,0.24)'); gr.addColorStop(0.45, 'rgba(255,240,200,0.08)'); gr.addColorStop(1, 'rgba(255,245,215,0)');
           lg.fillStyle = gr; lg.fillRect(0, 0, c.width, c.height);
         }
       }
@@ -1238,8 +1281,8 @@ export class LiveMatch {
   }
 
   viewOffset() {
-    const sl = this.slack || [0, 0];
-    const ox = Math.round(Math.max(-sl[0], Math.min(this.pitch.width - this.VW + sl[0], sx(this.cam.x) - (this.VW - (this.padR || 0)) / 2)));
+    const sl = this.slack || [0, 0], sf = this.safe || { l: 0, r: 0 };
+    const ox = Math.round(Math.max(-Math.max(sl[0], sf.l), Math.min(this.pitch.width - this.VW + Math.max(sl[0], sf.r), sx(this.cam.x) - (this.VW - (this.padR || 0)) / 2)));
     const oy = Math.round(Math.max(-sl[1], Math.min(this.pitch.height - this.VH + sl[1], sy(this.cam.y) - this.VH / 2)));
     if (this.shake > 0 && !this.replay) { const k = Math.min(1, this.shake / 0.3) * 3; return [ox + Math.round((Math.random() - 0.5) * 2 * k), oy + Math.round((Math.random() - 0.5) * 2 * k)]; }
     return [ox, oy];
@@ -1328,6 +1371,7 @@ export class LiveMatch {
 
   drawHUD(g) {
     const sf = this.safe || { l: 0, r: 0, t: 0, b: 0 };
+    { const gr = g.createLinearGradient(0, 0, 0, 52 + sf.t); gr.addColorStop(0, 'rgba(6,8,12,0.55)'); gr.addColorStop(1, 'rgba(6,8,12,0)'); g.fillStyle = gr; g.fillRect(0, 0, this.VW, 52 + sf.t); }
     g.save(); g.translate(sf.l, sf.t);
     this.drawHUDLeft(g);
     g.restore();
@@ -1380,6 +1424,15 @@ export class LiveMatch {
     // radar
     {
       const RW = this.VW < 700 ? 96 : 132, RH = Math.round(RW * WID / LEN), X0 = this.VW - RW - 12, Y0 = this.VH - RH - 12;
+      // fade out of the way when the ball, a keeper or a goal mouth is underneath it
+      {
+        const T = g.getTransform(), [vx, vy] = this.viewOffset(), pad = 26;
+        const L0 = X0 + T.e - pad, T0 = Y0 + T.f - pad, R0 = X0 + T.e + RW + pad, B0 = Y0 + T.f + RH + pad;
+        const under = (x, y) => { const X = sx(x) - vx, Y = sy(y) - vy; return X > L0 && X < R0 && Y > T0 && Y < B0; };
+        const hide = under(E.ball.x, E.ball.y) || E.players.some(p => p.gk && under(p.x, p.y)) || under(0, WID / 2) || under(LEN, WID / 2) || (E.ball.owner && under(E.ball.owner.x, E.ball.owner.y));
+        this.mmA = (this.mmA ?? 1) + ((hide ? 0.14 : 1) - (this.mmA ?? 1)) * 0.15;
+        g.globalAlpha = this.mmA;
+      }
       g.fillStyle = 'rgba(10,30,14,0.72)'; g.fillRect(X0 - 2, Y0 - 2, RW + 4, RH + 4);
       g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
       g.strokeRect(X0 + 0.5, Y0 + 0.5, RW - 1, RH - 1);
@@ -1398,6 +1451,7 @@ export class LiveMatch {
         if (pl.gk) { g.fillStyle = '#f2c230'; g.fillRect(px_ - 1, py_ - 1, 3, 3); }
       }
       const b = E.ball; g.fillStyle = '#fff'; g.fillRect(Math.round(X0 + b.x * RW / LEN) - 1, Math.round(Y0 + b.y * RH / WID) - 1, 2, 2);
+      g.globalAlpha = 1;
     }
     if (this.speed > 1) { g.fillStyle = '#0b0f14cc'; g.fillRect(this.VW - 52, 12, 40, 22); g.fillStyle = '#f2c230'; g.font = 'bold 12px ui-monospace, monospace'; g.fillText(`${this.speed}x`, this.VW - 44, 23); }
   }
@@ -1479,6 +1533,10 @@ export class LiveMatch {
         const sc = Math.max(2, Math.min(5, Math.round(bh * 0.5 / 48))), o = S.a.origin[S.dir];
         g.imageSmoothingEnabled = false;
         g.drawImage(img, Math.round((x0 + x1) / 2 - o[0] * sc), Math.round(cy + bh * 0.36 - o[1] * sc), S.a.frame_w * sc, S.a.frame_h * sc);
+        if (S === c.A && !S.a.ball_in_sheet && this.ballArt && !(c.stage === 'result' && c.result !== 'break')) {
+          const BA = this.ballArt, bs = Math.max(1, sc - 1), fr = Math.floor(c.t * 10) % BA.frames;
+          g.drawImage(BA.img, fr * BA.frame, 0, BA.frame, BA.frame, Math.round((x0 + x1) / 2 + 9 * sc - BA.centre[0] * bs), Math.round(cy + bh * 0.36 - BA.frame * bs), BA.frame * bs, BA.frame * bs);
+        }
       }
       g.restore();
     }
@@ -1532,7 +1590,8 @@ export class LiveMatch {
   drawCut(g) {
     const c = this.cut;
     if (c.clash) return this.drawClash(g);
-    const kin = c.stage === 'in' || c.stage === 'load' ? Math.min(1, (c.tIn || 0) / 0.22) : 1;
+    if (c.stage === 'load') return;                       // nothing until the frames are ready (no empty band)
+    const kin = c.stage === 'in' ? Math.min(1, (c.tIn || 0) / 0.22) : 1;
     const kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.45) : 0;
     const vis = kin * (1 - kout);
     g.save();
