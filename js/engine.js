@@ -32,7 +32,7 @@ function xiOf(t) {
 
 // seconds a player stays planted, and the fraction of pace he keeps, while the action animation plays
 // (numbers: [secs, 0.1]; down states keep nothing so bodies on the turf never slide)
-const PLANT = { ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.08], intercept: 0.4, shoulder: 0.4,
+const PLANT = { awe: [0.95, 0.15], ego_steal: [0.75, 0.3], sss_brace: [0.6, 0.1], sss_hold: [1.0, 0], blown_back: [2.4, 0], flash_ball: [0.75, 1], awaken_run: [0.45, 1], ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.08], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
   scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.2], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.05], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], turn_touch: [0.7, 0.1], slide_block: [0.9, 0.3], flick_on: 0.5, sim_dive: [1.6, 0], call: 0.7, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
@@ -220,6 +220,8 @@ export class Engine {
   }
   unlocked(pl, cat) { return unlockedMoves(pl.p, cat); }
   anim(pl, name) {
+    // a Domain tackle plays the aura lunge instead of the ordinary challenge
+    if (pl.egoSteal === this.clock && ['poke', 'shoulder', 'slide_tackle', 'block'].includes(name)) name = 'ego_steal';
     pl.act = name; pl.actN++;
     const p = PLANT[name] ?? (this.actT && this.actT[name] ? [this.actT[name], 0.12] : null); if (p == null) return;
     const [t, k] = Array.isArray(p) ? p : [p, 0.1];
@@ -588,6 +590,14 @@ export class Engine {
   startEgo(pl, kind, sss = false) {
     if (sss) pl.sssHalf = this.half; else { pl.egoDone = true; this.egoCount[pl.side]++; }
     pl.spirit = 100; pl.egoT = this.clock; pl.egoSSS = !!sss;
+    // the awakening itself, without stopping him: an upper-body snap on the run (keepers and set players snap in place)
+    if (!pl.gk && hyp(pl.vx, pl.vy) > 2.5 && !pl.pendingKick) this.anim(pl, 'awaken_run');
+    // everyone nearby who isn't involved stops and stares
+    for (const o of this.players) {
+      if (o === pl || o.gk || this.ball.owner === o || o.stun > 0 || o.pendingKick || o.plant > 0) continue;
+      const dd = hyp(o.x - pl.x, o.y - pl.y), bd = hyp(o.x - this.ball.x, o.y - this.ball.y);
+      if (dd > 4 && dd < (sss ? 22 : 15) && bd > 7 && this.r() < (sss ? 0.6 : 0.35)) { o.aweAt = { x: pl.x, y: pl.y }; this.anim(o, 'awe'); }
+    }
     const D = sss ? SSS[pl.sss] : EGO[kind];
     this.log(sss ? 'sss' : 'ego', pl.side, pl, sss ? `${pl.p.name} — ${D.short}!` : kind === 'metavision' ? `${pl.p.name} sees everything. METAVISION!` : this.say(`${pl.p.name}'s EGO awakens!`, `Something snaps inside ${pl.p.name}... EGO!`, `${pl.p.name} decides this is HIS moment!`), { kind, sss: sss ? pl.sss : null, name: D.name });
   }
@@ -654,6 +664,14 @@ export class Engine {
     // ---- SSS (once a half)
     if (this.sssReady(pl) && this.r() < 0.22) {
       const k = pl.sss;
+      if (k === 'flash_step' && gd > 24 && ahead >= 1) {
+        // Flash Step with the ball: gone, and reappears 12 m on with it at his feet
+        const step = Math.min(13, gd - 14), nx = clamp(pl.x + d * step, 2, LEN - 2), ny = clamp(pl.y + (WID / 2 - pl.y) * 0.25, 4, WID - 4);
+        this.startEgo(pl, k, true); pl.flashFrom = { x: pl.x, y: pl.y, t: this.clock };
+        this.flagCut(pl, true);
+        pl.x = nx; pl.y = ny; pl.stx = nx; pl.sty = ny; pl.vx = d * 3; pl.vy = 0; this.ball.x = nx + d * 0.5; this.ball.y = ny; this.ball.vx = pl.vx; this.ball.vy = 0;
+        this.anim(pl, 'flash_ball'); pl.boost = { k: 1.25, t: 2 }; pl.dribble = [d, 0]; pl.cd = 0.5; return true;
+      }
       if (k === 'field_shot' && inHalf && gd > 22 && ang < 0.8) { this.startEgo(pl, k, true); this.egoCut(pl, true, () => this.egoShoot(pl, this.egoAb(k, true))); return true; }
       if (k === 'phantom' && gd < 62 && ahead >= 2) {
         this.startEgo(pl, k, true);
@@ -728,8 +746,8 @@ export class Engine {
   }
   // Domain (defender Ego / SSS): the next challenge is won outright
   domainCheck(pl, o) {
-    if (pl.sss === 'domain' && this.sssReady(pl)) { this.startEgo(pl, 'domain', true); this.flagCut(pl, true); return true; }
-    if (pl.ego === 'domain' && this.egoReady(pl) && this.egoMoment(pl) && this.r() < 0.5 && hyp(this.goalX(o.side) - o.x, WID / 2 - o.y) < 35) { this.startEgo(pl, 'domain'); this.flagCut(pl, false); return true; }
+    if (pl.sss === 'domain' && this.sssReady(pl)) { this.startEgo(pl, 'domain', true); this.flagCut(pl, true); pl.egoSteal = this.clock; return true; }
+    if (pl.ego === 'domain' && this.egoReady(pl) && this.egoMoment(pl) && this.r() < 0.5 && hyp(this.goalX(o.side) - o.x, WID / 2 - o.y) < 35) { this.startEgo(pl, 'domain'); this.flagCut(pl, false); pl.egoSteal = this.clock; return true; }
     return false;
   }
 
@@ -1794,12 +1812,13 @@ export class Engine {
     if (gk.sss === 'absolute' && this.sssReady(gk) && !s.pen) { p = s.sss ? 0.5 : 0.98; this.startEgo(gk, 'absolute', true); this.flagCut(gk, true); }
     else if (gk.ego === 'wall' && this.egoReady(gk) && this.egoMoment(gk) && p < 0.8 && !s.sss && this.r() < 0.5) { p = Math.min(0.94, p + 0.4); this.startEgo(gk, 'wall'); this.flagCut(gk, false); }
     const save = this.r() < p;
+    if (s.sss) { gk.sssShot = { save }; this.anim(gk, 'sss_brace'); }
     const hold = save && this.r() < (st.catch || 60) / 130 && zAt < 2;
     // the keeper moves across his line toward where the ball will cross it (dives if it is far)
     const lineX = gx + this.dirOf(gk.side) * 0.5;
     const reachY = save ? yAt : gk.y + clamp(yAt - gk.y, -reach * 0.8, reach * 0.8) * 0.7;
     s.plan = { gk, save, hold, yAt, zAt, dx: (gk.x + lineX) / 2, dy: reachY, km: null };
-    if (Math.abs(yAt - gk.y) > 1.2) { gk.diveDir = Math.sign(yAt - gk.y); gk.diveHigh = zAt > 1.3; gk.flying = Math.abs(yAt - gk.y) > 2.3 && zAt > 1.0; this.anim(gk, 'dive'); }
+    if (Math.abs(yAt - gk.y) > 1.2 && !s.sss) { gk.diveDir = Math.sign(yAt - gk.y); gk.diveHigh = zAt > 1.3; gk.flying = Math.abs(yAt - gk.y) > 2.3 && zAt > 1.0; this.anim(gk, 'dive'); }
     const kms = this.unlocked(gk, 'keeper');
     let km = null;
     if (zAt > 1.8) km = kms.find(m => m === 'keeper_tip_post') || kms.find(m => m === 'keeper_fingertip');
@@ -1816,11 +1835,13 @@ export class Engine {
     const P = s.plan, gk = P.gk;
     if (Math.abs(b.x - gk.x) > 0.9 && (b.x - gk.x) * this.dirOf(gk.side) > 0) return;   // not there yet
     P.done = true;
+    if (s.sss && gk.sssShot) { const sv = gk.sssShot.save; gk.sssShot = null; if (!sv) { this.anim(gk, 'blown_back'); gk.stun = Math.max(gk.stun, 2.2); } else { this.anim(gk, 'sss_hold'); P.sssHeld = true; } }
     if (!P.save) return;                                    // beaten: the ball carries on into the net
+    if (P.sssHeld) P.hold = true;                           // he survives an SSS shot: driven back, but it stays in his hands
     if (P.hold) {
       b.vx = b.vy = b.vz = 0; b.z = 0;
       b.owner = gk; b.last = gk; gk.cd = 1.4; b.shot = null;
-      this.anim(gk, P.zAt > 1.5 ? 'catch_high' : P.zAt > 0.6 ? 'catch_chest' : 'catch_low');
+      if (!P.sssHeld) this.anim(gk, P.zAt > 1.5 ? 'catch_high' : P.zAt > 0.6 ? 'catch_chest' : 'catch_low');
       { const routine = /catch/.test(P.km || '') && !(P.kAb); this.log('save', gk.side, gk, routine ? this.say(`${gk.p.name} gathers it safely.`, `Comfortable for ${gk.p.name}.`) : this.say(`Great save! ${gk.p.name} holds on.`, `Smothered by ${gk.p.name}!`, `What hands from ${gk.p.name}!`), { move: P.km, routine }); }
     } else {
       const behind = this.r() < 0.4;

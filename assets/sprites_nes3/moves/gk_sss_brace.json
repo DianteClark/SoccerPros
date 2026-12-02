@@ -1,0 +1,437 @@
+{
+ "name": "gk_sss_brace",
+ "durations": [
+  80,
+  80,
+  70,
+  70,
+  80,
+  80,
+  80,
+  60
+ ],
+ "loop": false,
+ "ball_solve": true,
+ "solver_no_mirror": true,
+ "ball_hidden_allow": {
+  "N": 12,
+  "NE": 12,
+  "NW": 12
+ },
+ "root_local_px": [
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   -0.4,
+   0
+  ],
+  [
+   -0.4,
+   0
+  ],
+  [
+   -0.6,
+   0
+  ],
+  [
+   -0.6,
+   0
+  ]
+ ],
+ "events": {
+  "set": 2,
+  "hands_up": 4,
+  "pressure": 5,
+  "hand_contact": 7
+ },
+ "atlas": {
+  "note": "keeper sets against an SSS shot (~0.6 s): low wide base, both gloves up in front, the shot's aura pushes on him (tint layers: flare + crackle grow; tint with the SHOOTER's colour), the studs drag back a little. Ends at the moment of contact (f7): chain gk_blown_back (beaten) or gk_sss_hold (saved). Align the engine's ball with ball[0..7].",
+  "ball_owner": "anim until hand_contact"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.6,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.6,
+     1.0
+    ]
+   },
+   "armR": [
+    45,
+    30,
+    70
+   ],
+   "armL": [
+    45,
+    30,
+    70
+   ],
+   "gloves": true,
+   "ball": [
+    47.34,
+    0.0,
+    13.28
+   ]
+  },
+  {
+   "armL": [
+    57.5,
+    30.0,
+    55.0
+   ],
+   "L": {
+    "foot": [
+     0.4,
+     -2.9000000000000004,
+     1.0
+    ]
+   },
+   "pelvis": [
+    0.0,
+    0.0,
+    6.9
+   ],
+   "R": {
+    "foot": [
+     0.4,
+     2.9000000000000004,
+     1.0
+    ]
+   },
+   "squash": 0.04,
+   "roll": 0.0,
+   "yaw": 0.0,
+   "twist": 0.0,
+   "armR": [
+    57.5,
+    30.0,
+    55.0
+   ],
+   "lean": 16.0,
+   "gloves": true,
+   "ball": [
+    41.34,
+    0.0,
+    13.08
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.6
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.08,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -3.2,
+     1.0
+    ]
+   },
+   "armR": [
+    70,
+    30,
+    40
+   ],
+   "armL": [
+    70,
+    30,
+    40
+   ],
+   "gloves": true,
+   "ball": [
+    35.34,
+    0.0,
+    12.88
+   ]
+  },
+  {
+   "armL": [
+    86.5,
+    17.25,
+    32.5
+   ],
+   "L": {
+    "foot": [
+     0.09999999999999998,
+     -3.2,
+     1.0
+    ]
+   },
+   "pelvis": [
+    -0.15000000000000002,
+    0.0,
+    6.6
+   ],
+   "R": {
+    "foot": [
+     0.4,
+     3.2,
+     1.0
+    ]
+   },
+   "squash": 0.020000000000000004,
+   "roll": 0.0,
+   "yaw": 0.0,
+   "twist": 0.0,
+   "armR": [
+    86.5,
+    17.25,
+    32.5
+   ],
+   "lean": 9.0,
+   "gloves": true,
+   "ball": [
+    29.34,
+    0.0,
+    12.68
+   ],
+   "aura_flare": 1,
+   "crackle": 1
+  },
+  {
+   "pelvis": [
+    -0.2,
+    0,
+    6.6
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -3.2,
+     1.0
+    ]
+   },
+   "armR": [
+    92,
+    13,
+    30
+   ],
+   "armL": [
+    92,
+    13,
+    30
+   ],
+   "gloves": true,
+   "ball": [
+    23.34,
+    0.0,
+    12.48
+   ],
+   "aura_flare": 1,
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    -0.3,
+    0.2,
+    6.5
+   ],
+   "lean": 2,
+   "twist": 0,
+   "roll": 3,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.3,
+     3.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     -0.2,
+     -3.2,
+     1.0
+    ]
+   },
+   "armR": [
+    94,
+    13,
+    28
+   ],
+   "armL": [
+    94,
+    13,
+    28
+   ],
+   "gloves": true,
+   "ball": [
+    17.34,
+    0.0,
+    12.28
+   ],
+   "aura_flare": 1,
+   "crackle": 3,
+   "dust": [
+    [
+     -0.6,
+     3.2,
+     1.4
+    ],
+    [
+     -0.6,
+     -3.2,
+     1.4
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    -0.3,
+    -0.2,
+    6.6
+   ],
+   "lean": 0,
+   "twist": 0,
+   "roll": -3,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.3,
+     3.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     -0.4,
+     -3.2,
+     1.0
+    ]
+   },
+   "armR": [
+    95,
+    13,
+    26
+   ],
+   "armL": [
+    95,
+    13,
+    26
+   ],
+   "gloves": true,
+   "ball": [
+    11.34,
+    0.0,
+    12.08
+   ],
+   "aura_flare": 2,
+   "crackle": 4
+  },
+  {
+   "pelvis": [
+    -0.4,
+    0,
+    6.6
+   ],
+   "lean": -4,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.2,
+     3.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     -0.6,
+     -3.2,
+     1.0
+    ]
+   },
+   "armR": [
+    95,
+    11,
+    25
+   ],
+   "armL": [
+    95,
+    11,
+    25
+   ],
+   "gloves": true,
+   "ball": [
+    5.34,
+    0.0,
+    11.88
+   ],
+   "aura_flare": 2,
+   "crackle": 5,
+   "dust": [
+    [
+     -1.0,
+     3.4,
+     1.8
+    ],
+    [
+     -1.0,
+     -3.4,
+     1.8
+    ]
+   ]
+  }
+ ]
+}

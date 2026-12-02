@@ -18,7 +18,7 @@ const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // cut-in art for abilities without their own move (B tier) in clashes
 // engine action -> live one-actor animation (assets/sprites/live), and the frame to start on so the foot meets the ball
 const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
-const LIVE_ACT = { ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
+const LIVE_ACT = { sss_brace: 'gk_sss_brace', blown_back: 'gk_blown_back', sss_hold: 'gk_sss_hold', awe: 'awe_look', ego_steal: 'ego_steal', flash_ball: 'sss_flash_step_ball', awaken_run: 'ego_awaken_run', ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
   poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', rabona: 'rabona', turn_touch: 'turn_touch', slide_block: 'slide_block', flick_on: 'flick_on', sim_dive: 'sim_dive', call: 'call', pen_runup: 'pen_runup', miss_hands: 'miss_hands', wall_jump: 'wall_jump', kneel: 'kneel', cramp: 'cramp', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
@@ -747,6 +747,7 @@ export class LiveMatch {
         L.act.ft += dt * 1000 * (L.act.rate || 1);
         while (L.act && L.act.ft >= L.act.a.durations[L.act.f]) {
           L.act.ft -= L.act.a.durations[L.act.f]; L.act.f++;
+          if (L.act.f >= L.act.a.frames && L.act.loopFrom != null && (L.act.loopUntil == null || E.clock < L.act.loopUntil) && (!L.act.holdEnd || E.pendingGoal)) { L.act.f = L.act.loopFrom; continue; }
           if (L.act.f >= L.act.a.frames && L.act.holdEnd && E.pendingGoal) { L.act.f = L.act.a.frames - 1; L.act.ft = 0; break; }   // a pose held while the celebration lasts
           if (L.act.f >= L.act.a.frames) {
             if (L.act.endTurn) { const i = DIRS8.indexOf(L.act.dir); L.dir = DIRS8[(i + L.act.endTurn + 8) % 8]; L.cand = null; }
@@ -773,7 +774,7 @@ export class LiveMatch {
         } else L.cand = null;
       }
       // stride-synced run cycle: ~3.9 m per 8 frames at sprint, never slower than a jog cadence
-      L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.injured = !!pl.injured; L.tired = pl.stamina < 0.5; L.carrier = E.ball.owner === pl; L.solo = L.carrier && pl.soloUntil > E.clock; L.ego = !L.carrier && !!pl.egoRun && !pl.egoRun.carry;
+      L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.injured = !!pl.injured; L.tired = pl.stamina < 0.5; L.carrier = E.ball.owner === pl; L.solo = L.carrier && pl.soloUntil > E.clock; L.ego = !L.carrier && !!pl.egoRun && !pl.egoRun.carry; L.egoCarry = L.carrier && ((pl.egoRun && pl.egoRun.carry) || (pl.gauntlet && pl.gauntlet.ego && pl.gauntlet.until > E.clock));
       // gait with hysteresis so players near a threshold don't flip walk/jog/run every frame
       const gt = L.gait || 'walk';
       L.gait = gt === 'walk' ? (sp > 2.5 ? (sp > 5.4 ? 'run' : 'jog') : 'walk')
@@ -789,8 +790,9 @@ export class LiveMatch {
     if (E.pendingGoal && E.pendingGoal.scorer && !this.celebrated) {
       this.celebrated = E.pendingGoal;
       const pl = E.pendingGoal.scorer, L = this.lookOf(pl);
-      const a = this.A[CELEB[Math.floor(Math.random() * CELEB.length)]];
-      if (a && pl.side === E.pendingGoal.side) L.act = { a, f: 0, ft: 0, dir: pl.side ? 'SW' : 'SE', hold: true, holdEnd: a.name === 'cel_slide_pose' };
+      const egoGoal = pl.egoT != null && E.clock - pl.egoT < 90 && this.L.cel_ego_pose;
+      const a = egoGoal ? this.L.cel_ego_pose : this.A[CELEB[Math.floor(Math.random() * CELEB.length)]];
+      if (a && pl.side === E.pendingGoal.side) L.act = { a, f: 0, ft: 0, dir: pl.side ? 'SW' : 'SE', hold: true, holdEnd: egoGoal || a.name === 'cel_slide_pose', loopFrom: egoGoal ? (a.loop_from ?? 8) : null };
     }
     if (!E.pendingGoal) this.celebrated = null;
   }
@@ -1003,11 +1005,17 @@ export class LiveMatch {
       const f0 = pk ? 0 : Math.max(0, Math.min(a.frames - 1, cf ? cf - 2 : 0));
       let rate = 1;
       if (pk && cf) { const toC = a.durations.slice(0, cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.8, Math.min(1.35, toC / Math.max(0.05, pk.t))); }
+      if (name === 'awe' && pl.aweAt) dir = dirFromVec((pl.aweAt.x - pl.x) * PX, (pl.aweAt.y - pl.y) * PY);       // row = toward the awakened player
+      if ((name === 'sss_brace' || name === 'sss_hold' || name === 'blown_back') ) dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
+      if (name === 'sss_brace') next = null;
+      if (name === 'awaken_run') next = this.L.ego_aura_run || null;
       L.dir = dir;
       if (!next && /^diving_/.test(name)) next = this.A.get_up;
       if (!next && this._chain[name] && !pl.injured) next = this.L[this._chain[name]] || this.A[this._chain[name]] || null;
       if (name === 'cramp') next = this.L.hobble_up || null;
-      L.act = { a, f: f0, ft: 0, dir, next, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
+      L.act = { a, f: name === 'awe' ? 3 : f0, ft: 0, dir, next, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
+      if (name === 'awe') { L.act.loopFrom = 7; L.act.loopUntil = this.E.clock + 12; }
+      if (name === 'blown_back') { L.act.holdEnd = true; }
       for (let f = 0; f < a.frames; f++) this.req(a, dir, f, L.cast);
       return;
     }
@@ -1545,6 +1553,7 @@ export class LiveMatch {
     else if (L.runA) a = L.runA;
     else if (L.pl && L.pl.gk && A.gk_rush_out && L.speed > 3.6 && !L.carrier) a = A.gk_rush_out;
     else if (L.injured && A.limp) a = A.limp;
+    else if (L.egoCarry && this.L.ego_dribble && L.speed > 1.2) a = this.L.ego_dribble;
     else if (L.ego && this.L.ego_aura_run && L.speed > 3) a = this.L.ego_aura_run;
     else if (L.solo && A.solo_charge) a = A.solo_charge;
     else if (L.carrier && A.dribble && L.speed > 1.2) a = A.dribble;
@@ -1860,12 +1869,12 @@ export class LiveMatch {
     const behind = it => { const x = it.pl ? it.pl.x : it.o ? it.o.x : it.ball ? b.x : 50; return x < -0.05 || x > LEN + 0.05; };
     const order = this.goalArt ? [...items.filter(behind), { goals: true }, ...items.filter(it => !behind(it))] : items;
     if (!this.fxShadows) {
-      for (const pl of E.players) this.shadow(g, Math.round(sx(pl.x) - ox), Math.round(sy(pl.y) - oy));
+      for (const pl of E.players) { const La = this.look.get(pl), ac = La && La.act; if (ac && ac.a.shadow_hidden && ac.a.shadow_hidden.includes(ac.f)) continue; this.shadow(g, Math.round(sx(pl.x) - ox), Math.round(sy(pl.y) - oy)); }
       for (const o of this.refs) this.shadow(g, Math.round(sx(o.x) - ox), Math.round(sy(o.y) - oy));
     }
     const R = E.restart;
     const ownerL = b.owner && this.look.get(b.owner);
-    const sheetBall = ownerL && ownerL.act && ownerL.act.hideBall && ownerL.act.f >= 3;
+    const sheetBall = ownerL && ownerL.act && ((ownerL.act.hideBall && ownerL.act.f >= 3) || (ownerL.act.a.ball_vanish && ownerL.act.a.ball_vanish.includes(ownerL.act.f)));
     const ballHidden = sheetBall ? true : this.replayHide != null ? this.replayHide : b.dead && !E.pendingGoal && R && R.kind === 'kickoff' && R.wait < 1.2 && b.inNet != null;   // ball boys: never show it snapping
     // ball shadow shrinks as it rises
     if (!ballHidden && this.ballArt) {

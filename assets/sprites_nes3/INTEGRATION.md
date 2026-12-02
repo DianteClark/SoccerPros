@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 155 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 164 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -314,8 +314,22 @@ in `fx_sss/` (see `fx_sss/fx_sss.json`; same formats as assets/fx auras and asse
 | defender_spun | 12 | 30x37 (15,29) | one-shot, `root_local_m` [-0.07, 0.02] m, `end_turn` -3 | turned 1, spin 3, down 7, stun_until 11 | - | `fx.png`, `fx_over.png` |
 | defender_left_behind | 10 | 30x37 (15,30) | one-shot, `root_local_m` [0.05, -0.1] m, `end_turn` -2 | bite 2, late_turn 3, reach 6, stun_until 8 | - | `fx.png` |
 
+### Batch Q: SSS keeper payoff, awe, ego dribble / steal / celebration, awakening on the run
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| gk_sss_brace | 8 | 28x38 (14,29) | one-shot, `root_local_m` [-0.12, 0.0] m | set 2, hands_up 4, pressure 5, hand_contact 7 | anim until hand_contact | `fx.png`, `fx_tint.png`, `fx_tint_over.png` |
+| gk_blown_back | 12 | 38x51 (19,33) | one-shot, `root_local_m` [-1.8, 0.0] m | impact 0, airborne 1, land 6, slump 9 | - | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png` |
+| gk_sss_hold | 12 | 28x39 (14,29) | one-shot, `root_local_m` [-0.6, 0.0] m | impact 0, slide 1, stop 7, secure 9 | anim (held) | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png` |
+| awe_look | 10 | 24x36 (12,30) | one-shot, in place | notice 1, turn 3, freeze 5, hold_from 7 | - | ; loop_from 7 |
+| ego_dribble | 10 | 24x39 (12,30) | loop, distance `stride_m` 2.0 | touch_R [9] | anim | `fx_tint.png`, `fx_tint_over.png`; mirrored rows NW/N |
+| ego_steal | 10 | 36x41 (18,29) | one-shot, `root_local_m` [0.44, 0.0] m | lunge 2, contact 4, steal_window [2, 5], control 8 | anim (ends at the defender's feet) | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png`; mirrored rows N |
+| sss_flash_step_ball | 10 | 66x58 (33,34) | one-shot, `root_m` 3.9 m | load 2, vanish 3, reappear 6, touch_R [6], run 7 | anim | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png`; mirrored rows NW |
+| cel_ego_pose | 12 | 30x41 (15,32) | one-shot, in place | turn 2, point_self 6, loop_from 8 | - | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png`; loop_from 8 |
+| ego_awaken_run | 8 | 28x43 (14,33) | one-shot, distance `stride_m` 3.255 | snap 1, flare 2, drive 4 | - | `fx_over.png`, `fx_tint.png`, `fx_tint_over.png` |
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..p>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..q>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch P adds tint keys `aura_trail`, `aura_flare`, `eyes`, `crackle`, `ring` and `vanish` (fx_tint layers; `tools/fx_sss.py` builds `fx_sss/`). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.
