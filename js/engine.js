@@ -1207,9 +1207,25 @@ export class Engine {
         const gk = this.keeper(side); if (!gk) continue;
         const og = this.ownGoalX(side), dd = this.dirOf(side);
         const toward = b.vx * -dd > 1.5, depth = (b.x - og) * dd;
-        if (!toward || depth > BOX_D + 5) continue;
+        if (!toward || depth > BOX_D + (gk.p.build === 'gk_sweeper' || (gk.s.position || 0) >= 78 ? 12 : 6)) continue;     // sweeper keepers come a long way out
         const tg = hyp(gk.x - b.x, gk.y - b.y) / (gk.vmax || 6), ta = Math.min(...this.players.filter(p => p.side !== side).map(p => hyp(p.x - b.x, p.y - b.y) / (p.vmax || 7)));
         if (tg < ta * 0.85) sweep[side] = true;
+      }
+    }
+    // keeper outside his box (no hands): a sliding clearance; keeper down after a parry: scramble across his line to smother it
+    if (!b.owner && !b.dead && !this.restart && b.z < 0.6) for (const side of [0, 1]) {
+      const gk = this.keeper(side); if (!gk) continue;
+      const og = this.ownGoalX(side), dd = this.dirOf(side), depth = (b.x - og) * dd, dg = hyp(gk.x - b.x, gk.y - b.y);
+      const att = this.players.filter(p => p.side !== side && hyp(p.x - b.x, p.y - b.y) < 4).length;
+      if (sweep[side] && gk.plant <= 0.2 && depth > BOX_D - 1 && depth < BOX_D + 7 && dg < 2.6 && gk.stun <= 0) {
+        gk.face = [b.x - gk.x, b.y - gk.y]; this.anim(gk, 'gk_sweep');
+        const a = Math.atan2(b.y - WID / 2, 1) * 0.4 + (dd > 0 ? 0 : Math.PI) + this.r.norm(0, 0.4);
+        b.vx = Math.cos(a) * 15; b.vy = Math.sin(a) * 15 * 0.6 + (b.y < WID / 2 ? -4 : 4); b.vz = 2.5; b.last = gk; b.pass = null; gk.cd = 0.8;
+        this.log('clear', side, gk, this.say(`${gk.p.name} races out and slides it clear!`, `Sweeper-keeper! ${gk.p.name} clears outside his box.`));
+      } else if (gk.plant > 0.15 && depth < SIX_D + 2 && dg < 2.6 && att && (gk.scrT || -99) < this.clock - 20 && this.r() < 0.12) {
+        gk.scrT = this.clock; gk.stun = 0; gk.plant = 0; gk.diveFly = null; gk.face = [b.x - gk.x, b.y - gk.y]; this.anim(gk, 'gk_scramble');
+        b.vx = b.vy = b.vz = 0; b.z = 0; b.owner = gk; b.last = gk; gk.cd = 1.2; b.shot = null;
+        this.log('save', side, gk, this.say(`${gk.p.name} scrambles across and smothers it!`, `What reactions! ${gk.p.name} gets back to claim it on the line.`));
       }
     }
     if (this.leaving && this.leaving.length) {
@@ -1589,6 +1605,14 @@ export class Engine {
       if (d < reach && d < bd) { bd = d; best = pl; }
     }
     if (!best) return;
+    // a keeper beyond his box can't use his hands: with someone closing in he slides it clear
+    if (best.gk && Math.abs(b.x - this.ownGoalX(best.side)) > BOX_D + 0.3 && this.opps(best).some(o => hyp(o.x - b.x, o.y - b.y) < 5)) {
+      const dd = this.dirOf(best.side), a = (dd > 0 ? 0 : Math.PI) + (b.y < WID / 2 ? -0.5 : 0.5) + this.r.norm(0, 0.25);
+      best.face = [b.x - best.x, b.y - best.y]; this.anim(best, 'gk_sweep');
+      b.vx = Math.cos(a) * 16; b.vy = Math.sin(a) * 16; b.vz = 2.8; b.last = best; b.pass = null; best.cd = 0.8;
+      this.log('clear', best.side, best, this.say(`${best.p.name} races out and slides it clear!`, `Sweeper-keeper! ${best.p.name} clears outside his box.`));
+      return;
+    }
     // fast balls can bounce off
     const skill = best.gk ? (best.s.catch || 60) : (best.s.dribble * 0.5 + best.s.pass * 0.5);
     if (bs > 14 && this.r() > skill / 140) { b.vx *= -0.3; b.vy *= -0.3; b.last = best; best.cd = 0.3; return; }
