@@ -500,6 +500,7 @@ export class Engine {
     const gd = hyp(this.goalX(pl.side) - pl.x, WID / 2 - pl.y), an = b.z > 0.45 ? null : this.shotStyle(pl, gd);
     pl.kickAim = [this.goalX(pl.side), WID / 2];
     pl.shotStyle = an;
+    if (an && b.owner === pl) { pl.vx *= 0.7; pl.vy *= 0.7; }   // he sets himself for the strike
     this.windup(pl, an ? ((this.contactT && this.contactT[an]) || ({ toe_poke: 0.22, curler: 0.38, trivela: 0.4, knuckle: 0.45 }[an]) || (gd < 12 ? 0.36 : 0.53)) : 0, an, fn);
   }
   // which strike the art shows (and how the ball flies): the shooter's tools decide
@@ -517,8 +518,10 @@ export class Engine {
     if (kind === 'throw' || pl.pendingKick) return this.kickNow(pl, tx, ty, kind, target, abx);
     const an = this.kickAnimName(pl, kind, tx, ty, abx);
     const secs = (this.contactT && this.contactT[an]) || { gk_volley: 0.35, backheel: 0.3, no_look: 0.3, trivela_pass: 0.3, rabona: 0.45, pass: 0.34, through: 0.25, lofted: 0.47, cross: 0.46, goal_kick: 0.47, punt: 0.45, clear: 0.45 }[an] || 0.3;
-    if (this.ball.owner === pl && secs && !this.noWindup) { pl.vx *= 0.55; pl.vy *= 0.55; }   // he plants his standing foot to pass
+    const plantPass = this.ball.owner === pl && secs && !this.noWindup;
+    if (plantPass) { pl.vx *= 0.55; pl.vy *= 0.55; }   // he plants his standing foot to pass
     this.windup(pl, secs, an, () => this.kickNow(pl, tx, ty, kind, target, abx));
+    if (plantPass && pl.pendingKick) pl.plantK = 0.03;   // ...and stops on it
   }
   kickNow(pl, tx, ty, kind, target = null, abx = null) {
     const b = this.ball, st = pl.s, fx = abx ? abx.ab.fx : {};
@@ -678,7 +681,7 @@ export class Engine {
     for (const o of this.players) {
       if (o === pl || o.gk || this.ball.owner === o || o.stun > 0 || o.pendingKick || o.plant > 0) continue;
       const dd = hyp(o.x - pl.x, o.y - pl.y), bd = hyp(o.x - this.ball.x, o.y - this.ball.y);
-      if (dd > 4 && dd < (sss ? 22 : 15) && bd > 7 && this.r() < (sss ? 0.6 : 0.35)) { o.aweAt = { x: pl.x, y: pl.y }; this.anim(o, 'awe'); }
+      if (dd > 4 && dd < (sss ? 22 : 15) && bd > 7 && this.r() < (sss ? 0.6 : 0.35)) { o.aweAt = { x: pl.x, y: pl.y }; o.vx *= 0.3; o.vy *= 0.3; this.anim(o, 'awe'); }
     }
     const D = sss ? SSS[pl.sss] : EGO[kind];
     this.log(sss ? 'sss' : 'ego', pl.side, pl, sss ? `${pl.p.name} — ${D.short}!` : kind === 'metavision' ? `${pl.p.name} sees everything. METAVISION!` : this.say(`${pl.p.name}'s EGO awakens!`, `Something snaps inside ${pl.p.name}... EGO!`, `${pl.p.name} decides this is HIS moment!`), { kind, sss: sss ? pl.sss : null, name: D.name });
@@ -973,7 +976,7 @@ export class Engine {
     const pressure = clamp(1 - od / 6, 0, 1);
     // vision players take a look before they play: shoulder checks, then the pass that opens the game
     if (!pl.gk && !this.restart && pressure < 0.25 && this.abType(pl, 'read') && b.z < 0.3 && (pl.scanT || -99) < this.clock - 9 && this.r() < 0.35) {
-      pl.scanT = this.clock; this.anim(pl, 'scan'); pl.cd = 0.55; return;
+      pl.scanT = this.clock; pl.vx *= 0.4; pl.vy *= 0.4; this.anim(pl, 'scan'); pl.cd = 0.55; return;
     }
     if (pl.gk) {
       // distribution: throw it out to a free defender, or go long
@@ -1556,7 +1559,7 @@ export class Engine {
     const want = d > 0.05 ? Math.min(vmax, Math.max(d * 2.2, d > 0.6 ? 1.6 : 0)) : 0;   // arrive smoothly, but walk with purpose
     const wx = d > 0.05 ? dx / d * want : 0, wy = d > 0.05 ? dy / d * want : 0;
     // planted players brake hard (a body in a pose must not slide); down on the turf they stop dead
-    const ax = wx - pl.vx, ay = wy - pl.vy, al = hyp(ax, ay), amax = pl.acc * dt * (pl.plant > 0 ? (pl.plantK === 0 ? 8 : pl.plantK <= 0.12 ? 6 : 3.5) : 1);
+    const ax = wx - pl.vx, ay = wy - pl.vy, al = hyp(ax, ay), amax = pl.acc * dt * (pl.plant > 0 ? (pl.plantK === 0 ? 8 : pl.plantK <= 0.03 ? 10 : pl.plantK <= 0.12 ? 6 : 3.5) : 1);
     if (al > amax) { pl.vx += ax / al * amax; pl.vy += ay / al * amax; } else { pl.vx = wx; pl.vy = wy; }
     pl.x = clamp(pl.x + pl.vx * dt, -2, LEN + 2); pl.y = clamp(pl.y + pl.vy * dt, -2, WID + 2);
     const v = hyp(pl.vx, pl.vy);

@@ -790,6 +790,10 @@ export class LiveMatch {
         else if (L.act.f >= cf - 1 && E.rt - L.act.rt0 < 0.6 && !(b.last !== pl && (b.touchT || -9) >= L.act.rt0)) { L.act.f = cf - 1; L.act.ft = Math.min(L.act.ft, (L.act.a.durations[cf - 1] || 80) * 0.95); }
         else if (E.rt - L.act.rt0 >= 0.6 || (b.last !== pl && (b.touchT || -9) >= L.act.rt0)) L.act.waitTouch = false;   // someone else got there
       }
+      if (L.act && L.act.waitBall) {
+        const cf = L.act.a.contactF, bd = Math.hypot(b.x - pl.x, b.y - pl.y), near = bd < 1.5 || b.owner || E.rt - L.act.rt0 > 0.7;
+        if (near) { if (L.act.f < cf - 1) { L.act.f = cf - 1; L.act.ft = (L.act.a.durations[cf - 1] || 80) * 0.6; } L.act.waitBall = false; }
+      }
       if (L.act) {
         L.act.ft += dt * 1000 * (L.act.rate || 1);
         while (L.act && L.act.ft >= L.act.a.durations[L.act.f]) {
@@ -801,12 +805,13 @@ export class LiveMatch {
             this.chainAct(L);
           }
         }
+        if (L.act && L.act.waitBall && L.act.f >= L.act.a.contactF - 1) { L.act.f = L.act.a.contactF - 1; L.act.ft = Math.min(L.act.ft, (L.act.a.durations[L.act.f] || 80) * 0.95); }
         if (L.act && L.act.waitTouch && L.act.f >= L.act.a.contactF && !(b.last === pl && (b.touchT || -9) >= L.act.rt0)) { L.act.f = L.act.a.contactF - 1; L.act.ft = (L.act.a.durations[L.act.f] || 80) * 0.95; }
         // a planted follow-through never slides across the grass: once the touch is done and he is
         // running again, hand straight back to the run cycle
         if (L.act && !L.act.hold && !L.act.holdEnd && !pl.rootAct && !pl.lunge && !pl.diveFly && !MOVING_ACT.test(L.act.a.name || '')) {
           const cf = L.act.a.contactF, past = cf != null ? L.act.f > cf : L.act.f >= 2, rsp = Math.hypot(pl.vx, pl.vy);
-          if (past && rsp > 1.5 && !(pl.plant > 0)) L.act = null;
+          if (past && rsp > 1.2 && !(pl.plant > 0)) L.act = null;
         } else if (L.act && !L.act.hold && /(_run|aura_run|charge|surge)$/.test(L.act.a.name || '') && Math.hypot(pl.vx, pl.vy) > 1.5) {
           L.act.dir = dirFromVec(pl.vx * PX, pl.vy * PY);        // a run-cycle act steers with the runner
         } else if (L.act && !L.act.hold && !pl.lunge && !pl.diveFly && !pl.rootAct && !/^(gk_|keeper|diving|cel_)/.test(L.act.a.name || '') && (L.act.a.contactF == null || L.act.f > L.act.a.contactF) && Math.hypot(pl.vx, pl.vy) > 2) {
@@ -831,7 +836,7 @@ export class LiveMatch {
         // neighbours (that reset used to leave runners facing 90 degrees away); a big turn snaps at once
         if (want !== L.dir && Math.abs(da) > Math.PI / 8 + 0.14) {
           L.cand = want; L.candT += dt;
-          const hold = L.faceBall ? (Math.abs(da) > 2 ? 0.1 : 0.22) : Math.abs(da) > 1.15 ? 0 : sp > 3 ? 0.03 : 0.08;
+          const hold = L.faceBall ? (Math.abs(da) > 2 ? 0.1 : 0.22) : Math.abs(da) > 1.15 ? 0 : sp > 3 ? 0.03 : 0.05;
           if (L.candT > hold) { L.dir = want; L.cand = null; L.candT = 0; }
         } else { L.cand = null; L.candT = 0; }
       }
@@ -878,7 +883,7 @@ export class LiveMatch {
     if (pl.injured && pl.stun > 0.35 && A.injured_down) { L.mode = 'injured'; L.modeA = A.injured_down; L.downed = true; return; }
     if (L.downed && A.get_up) { L.downed = false; L.act = A.side_roll ? { a: A.side_roll, f: 0, ft: 0, dir: L.dir, next: A.get_up, rev: true } : { a: A.get_up, f: 0, ft: 0, dir: L.dir, next: null }; return; }
     { const R = E.restart;
-      if (R && (R.kind === 'freekick' || R.kind === 'corner') && R.taker === pl && R.placed && (R.kind === 'corner' ? LV.corner_signal : LV.freekick_setup)) { L.fkT = (L.fkT || 0) + dt; const a = R.kind === 'corner' ? LV.corner_signal : LV.freekick_setup; L.mode = 'fk'; L.modeA = a; L.fkF = this.frameAt(a, L.fkT); L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
+      if (R && (R.kind === 'freekick' || R.kind === 'corner') && R.taker === pl && R.placed && sp < 1.1 && (R.kind === 'corner' ? LV.corner_signal : LV.freekick_setup)) { L.fkT = (L.fkT || 0) + dt; const a = R.kind === 'corner' ? LV.corner_signal : LV.freekick_setup; L.mode = 'fk'; L.modeA = a; L.fkF = this.frameAt(a, L.fkT); L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
       L.fkT = 0;
       if (pl.gk && R && R.kind === 'freekick' && R.wall && R.side !== pl.side && (LV.gk_wall_shout || LV.gk_organise_wall)) { const WA = (pl.p.id % 2 && LV.gk_wall_shout) || LV.gk_organise_wall || LV.gk_wall_shout; L.orgT = (L.orgT || 0) + dt; L.mode = 'fk'; L.modeA = WA; L.fkF = this.frameAt(WA, L.orgT); L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
       L.orgT = 0;
@@ -1127,6 +1132,7 @@ export class LiveMatch {
     if (!a) return;
     L.dir = dir;
     L.act = { a, f: 0, ft: 0, dir, next, rate: name === 'dive' && L.diveRate ? L.diveRate : 1 }; L.diveRate = 0;
+    if (name === 'dive' && a && a.contactF > 1) { L.act.waitBall = true; L.act.rt0 = this.E.rt || 0; }   // the glove meets the ball when it gets there
     for (let f = 0; f < a.frames; f++) this.req(a, dir, f, L.cast);
     if (next) for (let f = 0; f < next.frames; f++) this.req(next, dir, f, L.cast);
   }
