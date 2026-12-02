@@ -403,6 +403,10 @@ export class LiveMatch {
       const a = this.L[k]; if (!a || !a.root_local_m || !a.durations || /run|sprint|chase|dash|burst|cel_|aura|engine|sweeper|dribble|charge|knee_slide|airplane|flash|gauntlet|steal|lunge|dive|flight|scramble|slide/.test(k)) continue;
       this.E.rootM[n] = { d: a.durations, r: a.root_local_m, cf: a.contactF ?? null };
     }
+    // skill moves: the carrier's feet travel exactly as the art steps them up to the burst
+    for (const k of ['roulette', 'heel_chop', 'cruyff', 'drag_back', 'scoop_turn', 'nutmeg', 'la_croqueta', 'ball_roll', 'sombrero_flick', 'stepover', 'crossover', 'elastico']) {
+      const a = this.L[k]; if (a && a.root_local_m && a.durations) this.E.rootM['nes:' + k] = { d: a.durations, r: a.root_local_m, cf: a.contactF ?? null };
+    }
     for (const [n, k] of Object.entries(LIVE_ACT)) if (this.L[k]) this.E.actT[n] = dur(this.L[k]);
     this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
     // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
@@ -1087,8 +1091,10 @@ export class LiveMatch {
       if (HEAD_ACT.has(name) && pl.face) dir = dirFromVec(pl.face[0] * PX, pl.face[1] * PY);
       if (name.startsWith('nes:') && pl.skillFace) { dir = dirFromVec(pl.skillFace[0] * PX, pl.skillFace[1] * PY); pl.skillFace = null; }
       const pk = pl.pendingKick || (pl.actLead ? { t: pl.actLead } : null), cf = a.contactF ?? (CONTACT[name] ? CONTACT[name] : 0); pl.actLead = 0;
-      // instant contacts (the touch already happened in the engine): open one frame before the touch, most of it already spent
-      const f0 = pk ? 0 : Math.max(0, Math.min(a.frames - 1, cf ? cf - 1 : 0)), ft0 = !pk && cf ? 0.65 * (a.durations[f0] || 0) : 0;
+      // a skill plays from its first frame (its beat is timed from there); instant contacts (the touch already happened
+      // in the engine) open one frame before the touch, most of it already spent
+      const full = pk || pl.fromStartN === pl.actN;
+      const f0 = full ? 0 : Math.max(0, Math.min(a.frames - 1, cf ? cf - 1 : 0)), ft0 = !full && cf ? 0.65 * (a.durations[f0] || 0) : 0;
       let rate = 1;
       if (pk && cf) { const toC = a.durations.slice(0, cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.8, Math.min(1.35, toC / Math.max(0.05, pk.t))); }
       if (name === 'awe' && pl.aweAt) dir = dirFromVec((pl.aweAt.x - pl.x) * PX, (pl.aweAt.y - pl.y) * PY);       // row = toward the awakened player

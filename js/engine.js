@@ -248,7 +248,7 @@ export class Engine {
     pl.rootAct = null;
     // a Domain tackle plays the aura lunge instead of the ordinary challenge
     if (pl.egoSteal === this.clock && ['poke', 'shoulder', 'slide_tackle', 'block'].includes(name)) name = pl.hunterT === this.clock ? 'hunter_lunge' : 'ego_steal';
-    pl.act = name; pl.actN++;
+    pl.act = name; pl.actN++; pl.fromStartN = pl.fromStart ? pl.actN : -1; pl.fromStart = false;
     const RM = this.rootM && this.rootM[name];
     if (RM && !pl.lunge && !pl.diveFly) {
       // facing: where he is looking (face), else running, else toward the ball -- snapped to the art's 8 rows
@@ -257,7 +257,7 @@ export class Engine {
       const lead = pl.pendingKick ? pl.pendingKick.t : pl.actLead || 0;
       let f0 = 0, rate = 1;
       if (lead && RM.cf) { const toC = RM.d.slice(0, RM.cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.8, Math.min(1.35, toC / Math.max(0.05, lead))); }
-      else if (RM.cf) f0 = Math.max(0, RM.cf - 2);
+      else if (RM.cf && pl.fromStartN !== pl.actN) f0 = Math.max(0, RM.cf - 2);
       pl.rootAct = { RM, f: f0, ft: 0, rate, c: Math.cos(ang), s: Math.sin(ang) };
     }
     const p = PLANT[name] ?? (this.actT && this.actT[name] ? [this.actT[name], 0.12] : null); if (p == null) return;
@@ -313,6 +313,14 @@ export class Engine {
       const k = Math.max(0, 1 - dt * 2.5); b.vx *= k; b.vy *= k;
       return;
     }
+    if (b.owner && (b.owner.throwing || (b.owner.setTaker && b.owner.pendingKick))) {
+      // a set piece being taken: in his hands over his head on the touchline, or still on the spot as he strikes it --
+      // it stays in play until it leaves him
+      const o = b.owner; if (o.throwing) { b.x = o.x; b.y = clamp(o.y, 0.05, WID - 0.05); } b.z = 0; b.vx = b.vy = b.vz = 0; b.spin = 0;
+      if (!o.pendingKick) o.throwing = false;
+      return;
+    }
+    if (b.owner && b.owner.setTaker && !b.owner.pendingKick) b.owner.setTaker = false;
     if (b.owner) {
       const o = b.owner, sp = hyp(o.vx, o.vy);
       const fx = sp > 0.3 ? o.vx / sp : this.dirOf(o.side), fy = sp > 0.3 ? o.vy / sp : 0;
@@ -433,7 +441,7 @@ export class Engine {
     this.restart = null; b.dead = false;
     Object.assign(b, { x: R.spot[0], y: R.spot[1], z: 0, vx: 0, vy: 0, vz: 0 });
     tk.vx = tk.vy = 0;
-    b.owner = tk; b.last = tk; tk.cd = 0;
+    b.owner = tk; b.last = tk; tk.cd = 0; tk.setTaker = true;
     // the kick itself animates through its wind-up when he plays it; only the throw-in starts here
     if (R.kind === 'penalty' || (R.kind === 'freekick' && R.direct)) {
       if (R.wall) for (const w of R.wall) if (w.p) this.anim(w.p, 'wall_jump');
@@ -458,7 +466,7 @@ export class Engine {
       // a long throw into the box: launched like a cross
       const box = this.mates(tk).filter(m => !m.gk && Math.abs(m.x - this.goalX(tk.side)) < BOX_D).sort(() => this.r() - 0.5)[0];
       const tx = this.goalX(tk.side) - this.dirOf(tk.side) * (6 + this.r() * 5), ty = WID / 2 + (this.r() - 0.5) * 8;
-      this.anim(tk, 'long_throw'); tk.pendingKick = { t: (this.contactT && this.contactT.long_throw) || 0.7, t0: 0.7, fn: () => this.kickNow(tk, box ? box.x : tx, box ? box.y : ty, 'cross', box || null) }; tk.cd = 1.0;
+      this.anim(tk, 'long_throw'); tk.throwing = true; tk.pendingKick = { t: (this.contactT && this.contactT.long_throw) || 0.7, t0: 0.7, fn: () => this.kickNow(tk, box ? box.x : tx, box ? box.y : ty, 'cross', box || null) }; tk.cd = 1.0;
       this.log('throw', tk.side, tk, `${tk.p.name} launches a long throw into the box!`);
     } else {
       const ms = this.mates(tk).filter(m => m !== tk).sort((a, c) => (a.gk - c.gk) || hyp(a.x - tk.x, a.y - tk.y) - hyp(c.x - tk.x, c.y - tk.y));
@@ -466,7 +474,7 @@ export class Engine {
       if (t) {
         // the ball leaves his hands on the art's release frame (showmen flip it in first)
         const flip = tk.s.dribble > 78 && this.r() < 0.25, an = flip ? 'flip_throw' : 'throw', ct = (this.contactT && this.contactT[an]) || (flip ? 0.75 : 0.5);
-        tk.pendingKick = { t: ct, t0: ct, fn: () => this.kickNow(tk, t.x, t.y, 'throw', t) }; tk.cd = ct + 0.2;
+        tk.pendingKick = { t: ct, t0: ct, fn: () => this.kickNow(tk, t.x, t.y, 'throw', t) }; tk.cd = ct + 0.2; tk.throwing = true;
         this.anim(tk, an);
       }
       else { b.owner = tk; tk.x = clamp(tk.x, 0.5, LEN - 0.5); tk.y = clamp(tk.y, 0.5, WID - 0.5); }   // nobody to throw to: he takes it himself
@@ -525,6 +533,7 @@ export class Engine {
   }
   kickNow(pl, tx, ty, kind, target = null, abx = null) {
     const b = this.ball, st = pl.s, fx = abx ? abx.ab.fx : {};
+    pl.throwing = false; pl.setTaker = false;
     if (b.owner && b.owner !== pl) return;                       // dispossessed during the wind-up
     const pass = (st.pass || st.coaching || 60) / 100;
     // lead a moving team-mate: play it where he will be, not where he is
@@ -1213,7 +1222,7 @@ export class Engine {
       this.log('fulltime', 0, null, `Full-time: ${this.score[0]}-${this.score[1]}. It goes to penalties!`);
       this.startShootout(); return;
     }
-    if (this.clock >= 5400 && !this.done) { this.done = true; if (this.score[0] !== this.score[1]) { const lo = this.score[0] < this.score[1] ? 0 : 1; for (const p of this.players) if (p.side === lo && this.r() < 0.6) this.anim(p, 'kneel'); } this.log('fulltime', 0, null, `Full-time: ${this.teams[0].name} ${this.score[0]}-${this.score[1]} ${this.teams[1].name}`); return; }
+    if (this.clock >= 5400 && !this.done) { this.done = true; for (const p of this.players) { p.vx = p.vy = 0; p.rootAct = null; p.lunge = null; } if (this.score[0] !== this.score[1]) { const lo = this.score[0] < this.score[1] ? 0 : 1; for (const p of this.players) if (p.side === lo && this.r() < 0.6) this.anim(p, 'kneel'); } this.log('fulltime', 0, null, `Full-time: ${this.teams[0].name} ${this.score[0]}-${this.score[1]} ${this.teams[1].name}`); return; }
     if (this.done) return;
     const b = this.ball;
     if (this.pendingGoal) {
@@ -1855,7 +1864,7 @@ export class Engine {
         pl.stun = ST.beat + stunAfter;
         this.anim(pl, !skill && this.r() < 0.3 ? 'slide_tackle' : 'whiff');
         pl.pendingReact = { t: Math.max(0.05, ST.beat - 0.12), name: react, crossed: skill };
-        o.skillFace = [burst.vx, burst.vy]; o.vx *= 0.45; o.vy *= 0.45; this.anim(o, 'nes:' + sk); o.plant = ST.beat; o.plantK = 0.15; o.cd = ST.beat + 0.1; o.dribble = null;
+        o.skillFace = [burst.vx, burst.vy]; o.vx *= 0.45; o.vy *= 0.45; o.fromStart = true; this.anim(o, 'nes:' + sk); o.plant = ST.beat; o.plantK = 0.15; o.cd = ST.beat + 0.1; o.dribble = null;
         o.pendingBurst = { t: ST.beat, ...burst };
       }
       if (o.gauntlet && this.clock < o.gauntlet.until) { o.gauntlet.beaten++; this.log('beaten', o.side, o, o.gauntlet.beaten >= 2 ? `${o.p.name} beats ${o.gauntlet.beaten} in a row!` : `${pl.p.name} is left for dead!`, { victim: pl.p.id, count: o.gauntlet.beaten }); }
