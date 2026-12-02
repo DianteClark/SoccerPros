@@ -1160,13 +1160,13 @@ export class LiveMatch {
       // the opponent he is about to destroy, in the panel beside him (keepers face the shooter)
       const other = E.players.filter(o => o.side !== pl.side && (pl.gk ? true : !o.gk)).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0];
       const col = sss ? [255, 240, 160] : this.typeCol(pl);
-      this.cut = { shout: true, pl, other: h.ego === 'gauntlet' || h.ego === 'domain' || sss ? other : null, text: sss ? 'SSS' : D.text, sub: sss ? `${pl.p.name} · ${D.short}` : `${pl.p.name} ${D.sub}`, t: 0, dur: sss ? 2.2 : 1.7, col, zone: true, sss };
+      this.cut = { shout: true, pl, other: h.ego === 'gauntlet' || h.ego === 'domain' || sss ? other : null, text: sss ? 'SSS' : D.text, sub: sss ? `${pl.p.name} · ${D.short}` : `${pl.p.name} ${D.sub}`, t: 0, dur: sss ? 2.2 : 1.7, col, zone: true, sss, cardKind: sss ? 'tier_sss' : h.ego === 'metavision' ? null : 'ego' };
       this.audio.roar && this.audio.roar(); return;
     }
     if (h.kind === 'zone') {
       if (this.speed > 2) { E.clearHighlight(); return; }
       const pl = h.player, col = this.typeCol(pl);
-      this.cut = { shout: true, pl, text: 'ZONE!', sub: `${pl.p.name} has awakened`, t: 0, dur: 1.9, col, zone: true };
+      this.cut = { shout: true, pl, text: 'ZONE!', sub: `${pl.p.name} has awakened`, t: 0, dur: 1.9, col, zone: true, cardKind: 'awakening' };
       this.audio.roar && this.audio.roar(); return;
     }
     const a = this.moves[h.move];
@@ -1246,6 +1246,16 @@ export class LiveMatch {
     // the name, slammed in
     const pop = t < 0.14 ? 1.8 - t / 0.14 * 0.8 : 1, shake = t < 0.4 ? (Math.random() - 0.5) * 4 : 0;
     const size = Math.round(Math.min(60, VW * 0.075) * pop);
+    // drawn title cards for Ego / SSS / awakenings; the text banner is the fallback
+    const ck = S.cardKind, M_ = ck && this.cardMeta && this.cardMeta.cards[ck], cimg = M_ && this.cardCanvas(ck, S.pl ? S.pl.side : null);
+    if (cimg) {
+      let ms = t * 1000, f = 0; const tot = M_.durations.reduce((a, b) => a + b, 0);
+      if (ms < tot) { while (f < M_.frames - 1 && ms >= M_.durations[f]) { ms -= M_.durations[f]; f++; } } else f = M_.loop_from + Math.floor((ms - tot) / 80) % (M_.frames - M_.loop_from);
+      const sc = Math.max(1, Math.floor(Math.min(VW * 0.62 / M_.frame_w, VH * 0.3 / M_.frame_h))), w = M_.frame_w * sc, h = M_.frame_h * sc;
+      g.imageSmoothingEnabled = false; g.drawImage(cimg, f * M_.frame_w, 0, M_.frame_w, M_.frame_h, Math.round(VW / 2 - w / 2 + shake), Math.round(VH * 0.8 - h / 2 + shake), w, h);
+      if (S.sub) { g.font = '14px BoldPixels, ui-monospace, monospace'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(S.sub, VW / 2 + 1, VH * 0.8 - h / 2 - 7); g.fillStyle = rgb(col); g.fillText(S.sub, VW / 2, VH * 0.8 - h / 2 - 8); }
+      g.restore(); return;
+    }
     g.translate(VW / 2 + shake, VH * 0.8 + shake); g.transform(1, 0, -0.22, 1, 0, 0);
     g.font = `${size}px BoldPixels, ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineJoin = 'round'; g.strokeStyle = '#000'; g.lineWidth = 12; g.strokeText(S.text, 4, 4);

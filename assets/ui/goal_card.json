@@ -290,6 +290,61 @@
    "loop_from": 4,
    "fixed_colours": true,
    "note": "ability tier stamp; final colours (no team recolour). B = steel blue, A = crimson + gold rays, S = gold + prismatic rays + sparkles."
+  },
+  "ego": {
+   "word": "EGO!",
+   "file": "card_ego.png",
+   "frame_w": 182,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "awakening": {
+   "word": "AWAKENING!",
+   "file": "card_awakening.png",
+   "frame_w": 468,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "tier_sss": {
+   "word": "SSS",
+   "file": "card_tier_sss.png",
+   "frame_w": 100,
+   "frame_h": 56,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4,
+   "fixed_colours": true
   }
  },
  "slots": {

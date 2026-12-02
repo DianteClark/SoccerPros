@@ -147,12 +147,13 @@ function levelRewards(p, ups, log, r) {
     log.push({ p, lv, breakthrough: brk });
   }
 }
-// SSS awakening: only S-rank players (overall 90+), only at big milestones, at most one per squad
+// SSS awakening: only S-rank players (overall 90+), only at big milestones, and the chance is slim.
+// No cap per squad: build enough stars over enough runs and you will collect a few.
 export function awaken(squad, res, side, win, levels, r) {
-  if (squad.some(hasSSS)) return null;
   const ratings = res.ratings || {}, ego = new Set((res.events || []).filter(e => e.type === 'ego' && e.team === side).map(e => e.player));
   for (const p of squad.slice().sort((a, b) => overall(b) - overall(a))) {
     if (overall(p) < 90) break;
+    if (p.sss) continue;
     const rolls = (ego.has(p.id) ? 1 : 0) + (levels.some(l => l.p === p && l.breakthrough) ? 1 : 0) + (win && (ratings[p.id] ?? 0) >= 8 ? 1 : 0);
     for (let i = 0; i < rolls; i++) if (r() < SSS_CHANCE) { p.sss = sssFor(p); return { p, kind: p.sss }; }
   }
@@ -225,6 +226,9 @@ export function spendPoint(p, stat) {
 export function graduate(W, how, { name, clubId } = {}) {
   const run = W.run, players = run.squad.map(p => ({ ...p, rookie: false }));
   W.clubs = W.clubs || []; W.pool = W.pool || [];
+  // graduation day: every S-rank graduate gets one last, slim chance to awaken
+  const r = rnd(); W.news = W.news || [];
+  for (const p of players) if (!p.sss && overall(p) >= 90 && r() < SSS_CHANCE * 1.7) { p.sss = sssFor(p); W.news.push(`AWAKENING! ${p.name} graduated with an SSS skill.`); (W.lastAwaken = W.lastAwaken || []).push(p.id); }
   (W.runs = W.runs || []).push({ name: run.name, record: run.record, hero: players.find(p => p.hero)?.name, survivors: players.length });
   if (how === 'club') {
     const id = 1000 + W.clubs.length + (W.runs.length * 10);

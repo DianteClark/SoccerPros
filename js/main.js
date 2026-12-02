@@ -293,7 +293,7 @@ function screenGuide(s) {
       el('p', {}, 'Once a player reaches 85 in his build\'s key stat, he has an Ego: once a match, in a big moment (behind, level late on, a knockout), he takes over in his own style.'),
       ...Object.values(EGO).map(e => el('div', { class: 'guiderow' }, el('b', {}, e.name.replace('Ego: ', '')), ' ', el('span', { class: 'dim' }, `(${OUTFIELD_LABELS[e.stat] || GK_LABELS[e.stat]}) `), e.sub))),
     el('div', { class: 'panel' }, el('h2', {}, 'SSS skills'),
-      el('p', {}, `Beyond S. Only S-rank players (overall 90+) can awaken one, with a ${Math.round(SSS_CHANCE_UI * 100)}% chance at big milestones (an Ego moment, a breakthrough level, a man-of-the-match win). At most one per team. Each can be used once a half, and they chain: a Flash Step runner and a Zero-Error passer on the same team combine.`),
+      el('p', {}, `Beyond S. Only S-rank players (overall 90+) can awaken one, with a ${Math.round(SSS_CHANCE_UI * 100)}% chance at big milestones (an Ego moment, a breakthrough level, a man-of-the-match win, and graduation day). The chance is slim, but there is no limit per team: keep building stars and you will collect a few. Each can be used once a half, and they chain: a Flash Step runner and a Zero-Error passer on the same team combine.`),
       ...Object.values(SSS).map(e => el('div', { class: 'guiderow' }, el('b', {}, e.name.replace('SSS: ', '')), ' ', e.desc))),
     el('div', { class: 'panel' }, el('h2', {}, 'Traits'),
       ...Object.values(TRAITS).map(t => el('div', { class: 'guiderow' }, el('b', {}, t.name), ' ', el('span', { class: 'dim' }, `Lv ${t.lv} · `), t.desc))));
@@ -432,6 +432,11 @@ function campaignGraduate(s) {
 function screenClubs(s) {
   const clubs = W.clubs || [], pool = W.pool || [];
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'My clubs'), el('p', { class: 'dim' }, 'Clubs built from Academy graduates. Your players keep earning experience here (full-size matches pay the most), so this is where a star becomes a 100. No subs and no rest days: players only recover when they sit a match out. Run the Academy again to add players.')));
+  if (W.lastAwaken && W.lastAwaken.length) {
+    const ps = (W.clubs || []).flatMap(c => c.players).concat(W.pool || []).filter(p => W.lastAwaken.includes(p.id));
+    s.append(el('div', { class: 'panel sssawake' }, ...ps.map(p => el('div', {}, el('b', {}, 'AWAKENING! '), `${p.name} graduated with an SSS skill: `, sssChip(p, true)))));
+    W.lastAwaken = null; save();
+  }
   if (!clubs.length) s.append(el('div', { class: 'panel' }, el('p', {}, 'No clubs yet. Graduate an Academy run to found one.'), el('button', { class: 'gold', onclick: () => show('campaign') }, 'Go to the Academy')));
   for (const c of clubs) {
     CAMP.fitClub(c);

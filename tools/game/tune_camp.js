@@ -5,7 +5,7 @@ import { Engine } from '../../js/engine.js';
 import * as C from '../../js/campaign.js';
 const N = +process.argv[2] || 10, MODE = process.argv[3] || 'real', SPEND = process.argv[4] || 'balanced';
 const W = newWorld(77); syncPID(W);
-const ends = [], wins = [], tops = [], lv = [], sq = [];
+const ends = [], wins = [], tops = [], lv = [], sq = []; let sssN = 0;
 for (let i = 0; i < N; i++) {
   const hero = C.newHero(C.ROLES[(i * 3 + 1) % C.ROLES.length]); C.startRun(W, hero);
   let w = 0;
@@ -31,7 +31,7 @@ for (let i = 0; i < N; i++) {
       for (const p of t.lineup) for (let k = 0; k < 6; k++) ev.push({ player: p, type: ['dribble', 'shot', 'tackle', 'link', 'save', 'dash'][(k + p) % 6] });
       res = { hg: win ? 2 : 0, ag: win ? 0 : 2, events: ev, scorers: [], ratings: Object.fromEntries(t.lineup.map(id => [id, win ? 7 : 6.2])), lineups: [t.lineup, []] };
     }
-    const out = C.afterMatch(W, res, 0);
+    const out = C.afterMatch(W, res, 0); if (out.sss) sssN++;
     if (out.win) w++;
     if (W.run && W.run.phase === 'draft') C.draftPick(W.run, W.run.draft[0]);
   }
@@ -41,4 +41,4 @@ for (let i = 0; i < N; i++) {
   W.run = null;
 }
 const avg = a => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
-console.log(`${MODE}/${SPEND}: hero overall avg ${avg(ends)} [${ends.map(v => grade(v) + v).join(' ')}]  wins ${avg(wins)}/18  final rung ${avg(tops)}  level ${avg(lv)}  rookies avg ${avg(sq)}`);
+console.log(`${MODE}/${SPEND}: hero overall avg ${avg(ends)} [${ends.map(v => grade(v) + v).join(' ')}]  wins ${avg(wins)}/18  final rung ${avg(tops)}  level ${avg(lv)}  rookies avg ${avg(sq)}  SSS awakenings ${sssN} in ${N} runs`);
