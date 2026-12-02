@@ -1,6 +1,7 @@
 // Academy ladder: one hero you create, rookies who grow. Nine rungs from 3v3 to 11v11 over a fixed run of matches:
 // a win climbs a rung (and drafts a rookie when the next format needs one more body), a loss drops a rung.
 // Everyone earns experience; levels give the hero points to spend, and stats you use in matches grow by themselves.
+import { BUILDS, buildOf, defaultBuild, pointCost, USE_CAP, shapeHero, fixLoadout, isCore } from './builds.js';
 import { RNG, makePlayer, makeTeam, autoLineup, formationsFor, overall, OUTFIELD_STATS, GK_STATS, ROLE_BOOST, CITY_NAMES, KIT_COLOURS, PATTERNS } from './data.js';
 
 export const STAGES = [3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -14,10 +15,10 @@ const rnd = () => RNG((Math.random() * 1e9) >>> 0);
 export const XP_NEED = lv => 60 + 8 * lv;          // experience from level lv to lv + 1
 export const POINTS_PER_LEVEL = 8;
 export const BREAKTHROUGH_EVERY = 5, BREAKTHROUGH_POINTS = 5;
-export const MAX_LEVEL = 40;
+export const MAX_LEVEL = 45;
 // what a match pays: bigger formats pay more, a loss still pays a little
 export function matchXP(rung, win, rating = 6.4, goals = 0, motm = false) {
-  const base = (90 + 17 * rung) * (win ? 1 : 0.5);
+  const base = (90 + 21 * rung) * (win ? 1 : 0.5);
   return Math.round(base + Math.max(0, Math.min(40, (rating - 6) * 15)) + goals * 10 + (motm ? 20 : 0));
 }
 function addXP(p, xp) {
@@ -47,29 +48,35 @@ function usageGrowth(p, events) {
     const g = Math.min(1, Math.floor(c / 3), budget);
     if (g <= 0) continue;
     const before = p.stats[k];
-    p.stats[k] = Math.min(statCap(p, k), p.stats[k] + g);
+    p.stats[k] = Math.max(before, Math.min(statCap(p, k), USE_CAP + (isCore(p, k) ? 5 : 0), p.stats[k] + g));
     if (p.stats[k] > before) { grew[k] = p.stats[k] - before; budget -= grew[k]; }
     if (budget <= 0) break;
   }
   return grew;
 }
-// rookies' ceilings come from their potential; the hero can push any stat to 99 with points
-export function statCap(p, k) { return p.hero ? 99 : Math.min(99, Math.max(60, (p.potential || 70) + ((ROLE_BOOST(p.role)[k] || 0) > 0 ? 6 : 0))); }
+// rookies' ceilings come from their potential (core stats of their build go higher); the hero has no ceiling below 100
+export function statCap(p, k) {
+  if (p.hero) return 100;
+  const core = isCore(p, k) || (ROLE_BOOST(p.role)[k] || 0) > 0;
+  return Math.min(100, Math.max(60, (p.potential || 70) + (core ? 8 : -4)));
+}
 
 // a fresh rookie: base stats, real potential
 export function rookie(role, level = 52, r = rnd()) {
   const p = makePlayer(r, role, level, null, r.int(2, 39));
-  p.age = r.int(16, 18); p.potential = Math.min(97, overall(p) + r.int(20, 38)); p.rookie = true; p.level = 1; p.xp = 0;
+  p.age = r.int(16, 18); p.potential = Math.min(97, overall(p) + r.int(20, 38)); p.rookie = true; p.level = 1; p.xp = 0; p.build = defaultBuild(role);
   return p;
 }
-export function newHero(role) {
+export function newHero(role, build = null) {
   const r = rnd(), p = makePlayer(r, role, 55, null, 10);
-  // every hero starts on the same footing (overall 55, a D): the position shapes the spread, not the total
-  const keys = Object.keys(p.stats), sh = 55 - keys.reduce((a, k) => a + p.stats[k], 0) / keys.length;
-  for (const k of keys) p.stats[k] = Math.max(30, Math.min(75, Math.round(p.stats[k] + sh)));
-  p.age = 17; p.potential = 99; p.hero = true; p.rookie = true; p.level = 1; p.xp = 0;
+  p.build = build && BUILDS[build] ? build : defaultBuild(role);
+  // every hero starts on the same footing (overall 55, a D): the build shapes the spread, not the total
+  shapeHero(p);
+  p.age = 17; p.potential = 100; p.hero = true; p.rookie = true; p.level = 1; p.xp = 0; p.points = 0;
+  fixLoadout(p, overall(p));
   return p;
 }
+export function setBuild(p, build) { p.build = build; shapeHero(p); p.loadout = null; fixLoadout(p, overall(p)); }
 export function rerollLook(p) { const q = makePlayer(rnd(), p.role, 50, null, p.num); p.look = q.look; }
 export function rerollName(p) { p.name = makePlayer(rnd(), p.role, 50, null, 1).name; }
 
@@ -97,7 +104,11 @@ export function startRun(W, hero) {
 }
 // runs saved before the ladder: carry on with the new rules
 export function migrateRun(run) {
-  if (!run || run.v === 2) return;
+  if (!run) return;
+  const h = run.squad.find(p => p.hero);
+  if (h && !h.build) { h.build = defaultBuild(h.role); h.points = (h.points || 0) + (run.points || 0); run.points = 0; fixLoadout(h, overall(h)); }
+  for (const p of run.squad) if (!p.build) p.build = defaultBuild(p.role);
+  if (run.v === 2) return;
   run.v = 2; run.played = run.record.length; run.top = run.stage;
   run.stage = Math.min(run.stage, STAGES.length - 1);
   if (run.phase === 'graduation' && run.played < MATCHES) run.phase = 'lobby';
@@ -120,13 +131,22 @@ export function makeOpponent(W, stage) {
   return t;
 }
 
+// what each new level gives: points for the hero, automatic growth for everyone else
+function levelRewards(p, ups, log, r) {
+  for (const lv of ups) {
+    const brk = lv % BREAKTHROUGH_EVERY === 0;
+    const pts = POINTS_PER_LEVEL + (brk ? BREAKTHROUGH_POINTS : 0);
+    if (p.hero) p.points = (p.points || 0) + pts; else grow(p, pts - 1, r);
+    log.push({ p, lv, breakthrough: brk });
+  }
+}
 // rookies spend their own level-up points, mostly on what their position needs
 function grow(p, amount, r) {
   const keys = p.role === 'GK' ? GK_STATS : OUTFIELD_STATS, prof = ROLE_BOOST(p.role);
   for (let i = 0; i < amount; i++) {
     const open = keys.filter(k => p.stats[k] < statCap(p, k));
     if (!open.length) return;
-    const w = open.map(k => Math.max(0.4, 1 + (prof[k] || 0) / 8));
+    const w = open.map(k => Math.max(0.4, 1 + (prof[k] || 0) / 8) * (isCore(p, k) ? 2.2 : 1));
     let x = r() * w.reduce((a, b) => a + b, 0), k = open[0];
     for (let j = 0; j < open.length; j++) { x -= w[j]; if (x <= 0) { k = open[j]; break; } }
     p.stats[k]++;
@@ -148,12 +168,8 @@ export function afterMatch(W, res, ourSide) {
     out.xp[p.id] = Math.round(xp);
     const ups = addXP(p, Math.round(xp));
     if (played.has(p.id)) { const u = usageGrowth(p, res.events); if (p.hero) out.usage = u; }
-    for (const lv of ups) {
-      const brk = lv % BREAKTHROUGH_EVERY === 0;
-      const pts = POINTS_PER_LEVEL + (brk ? BREAKTHROUGH_POINTS : 0);
-      if (p.hero) run.points += pts; else grow(p, pts - 1, r);
-      out.levels.push({ p, lv, breakthrough: brk });
-    }
+    levelRewards(p, ups, out.levels, r);
+    if (p.hero) fixLoadout(p, overall(p));
     if (overall(p) > before) out.grew.push({ p, d: overall(p) - before });
   }
   run.record.push({ stage: rung, n: STAGES[rung], opp: run.opp.name, gf, ga, win, pens: out.pens });
@@ -178,10 +194,12 @@ export function draftPool(run) {
 }
 export function draftPick(run, p) { run.squad.push(p); run.draft = null; run.phase = 'lobby'; }
 
-export function spendPoint(run, stat) {
-  const hero = run.squad.find(p => p.hero); if (!hero || run.points <= 0) return false;
-  if ((hero.stats[stat] || 0) >= 99) return false;
-  hero.stats[stat] = (hero.stats[stat] || 50) + 1; run.points--; return true;
+// spend a hero's points on a stat: cost depends on the build (see builds.js)
+export function spendPoint(p, stat) {
+  if (!p) return false;
+  const c = pointCost(p, stat);
+  if (!isFinite(c) || (p.points || 0) < c) return false;
+  p.stats[stat] = (p.stats[stat] || 50) + 1; p.points -= c; fixLoadout(p, overall(p)); return true;
 }
 
 // graduation: survivors found a club, join one, or wait in the pool
@@ -207,8 +225,17 @@ export function fitClub(t, max = 11) {
   autoLineup(t); t.lineup = t.lineup.slice(0, n);
 }
 // no subs on a thin squad: fitness only comes back when a player sits a match out
-export function clubAfterMatch(t, res) {
+export function clubAfterMatch(t, res, side = 0) {
   const played = new Set(res.lineups ? res.lineups.flat() : t.lineup);
+  // graduates keep growing at their club: full-size matches pay top-rung experience
+  const gf = side === 0 ? res.hg : res.ag, ga = side === 0 ? res.ag : res.hg, r = rnd(), lv = [];
+  for (const p of t.players) {
+    if (!played.has(p.id)) continue;
+    const goals = (res.scorers || []).filter(s => s.id === p.id).length;
+    const ups = addXP(p, matchXP(STAGES.length - 1, gf > ga, (res.ratings || {})[p.id] ?? 6.4, goals) * (gf === ga ? 0.75 : 1) | 0);
+    usageGrowth(p, res.events); levelRewards(p, ups, lv, r); if (p.hero) fixLoadout(p, overall(p));
+  }
+  res.levelUps = (res.levelUps || []).concat(lv);
   for (const p of t.players) {
     if (played.has(p.id)) p.fitness = Math.max(40, (p.fitness ?? 100) - 16);
     else p.fitness = Math.min(100, (p.fitness ?? 100) + 25);

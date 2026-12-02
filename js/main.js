@@ -7,7 +7,8 @@ import { VERSION, BUILD } from './version.js';
 import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, HAIR_SHAPES } from './nes3.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
-import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions } from './abilities.js';
+import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions, ABILITY_BY_ID } from './abilities.js';
+import { BUILDS, buildsFor, buildOf, pointCost, isCore, TRAITS, activeOptions, passiveOptions, fixLoadout, slotCount, slotLabel, slotDesc, lockedTraits } from './builds.js';
 import * as CAMP from './campaign.js';
 import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover, aiTransfers, newBoard, boardReact, boardSeasonEnd, jobOffers } from './career.js';
 
@@ -275,9 +276,59 @@ function screenGuide(s) {
         el('li', {}, el('b', {}, 'Levels'), `: each level gives ${CAMP.POINTS_PER_LEVEL} points to spend anywhere. Every ${CAMP.BREAKTHROUGH_EVERY}th level is a breakthrough worth ${CAMP.BREAKTHROUGH_POINTS} more.`),
         el('li', {}, el('b', {}, 'Use it to grow it'), ': stats you use a lot in a match (dribbles, tackles, shots, saves...) go up by themselves.'),
         el('li', {}, el('b', {}, 'Building'), ': a specialist (two or three stats in the 90s) wins moments; a balanced player has the higher overall. Higher stats also unlock new moves and abilities.'),
-        el('li', {}, el('b', {}, 'Ceilings'), ': your own player can reach 99 in anything. Rookies are limited by their potential.'))));
+        el('li', {}, el('b', {}, 'No fake caps'), ': your own player can reach 100 in every stat. Rookies are limited by their potential. Stats grow from use up to 90 (95 for core stats); beyond that it takes points.'),
+        el('li', {}, el('b', {}, 'Point costs'), ': core stats of your build cost 1 point up to 95, then 2. Other stats cost 1 up to 85, 2 up to 95, then 3. A perfect Academy run ends around overall 90; a perfect 100 means carrying on at your club to max level.'))),
+    el('div', { class: 'panel' }, el('h2', {}, 'Builds'),
+      el('p', { class: 'dim' }, 'Picked when you create your player. A build sets your starting spread, which stats are core (cheap to max), what grows on its own and which traits you unlock.'),
+      ...['GK', 'DF', 'MF', 'FW'].map(g => el('div', { class: 'guiderow' }, el('b', {}, { GK: 'Goalkeepers', DF: 'Defenders', MF: 'Midfielders', FW: 'Forwards' }[g]),
+        ...Object.values(BUILDS).filter(b => b.group === g).map(b => el('div', {}, el('span', { class: 'buildtag' }, b.name), ' ', el('span', { class: 'dim' }, `${b.core.map(k => (OUTFIELD_LABELS[k] || GK_LABELS[k])).join(' + ')}: `), b.desc))))),
+    el('div', { class: 'panel' }, el('h2', {}, 'Ability slots'),
+      el('ul', {},
+        el('li', {}, el('b', {}, 'Active (1)'), ': your signature A or S ability, the one with the cut-in. Unlocked by reaching 80 (A) or 90 (S) in its stat.'),
+        el('li', {}, el('b', {}, 'Passive (2, 3 at overall S)'), ': always on. Either a trait from your build (unlocked by level) or a B ability (unlocked at 70 in its stat).'),
+        el('li', {}, el('b', {}, 'Counter wheel'), ': ⚡Speed beats 🧠Read beats 🎩Technique beats 💪Power beats ⚡Speed when abilities clash.'))),
+    el('div', { class: 'panel' }, el('h2', {}, 'Traits'),
+      ...Object.values(TRAITS).map(t => el('div', { class: 'guiderow' }, el('b', {}, t.name), ' ', el('span', { class: 'dim' }, `Lv ${t.lv} · `), t.desc))));
 }
 const GRADES_INFO = [['S', 90, 100], ['A', 80, 89], ['B', 70, 79], ['C', 60, 69], ['D', 50, 59], ['E', 40, 49], ['F', 30, 39], ['G', 0, 29]];
+
+
+// ---------------------------------------------------------------- hero panel: build, level, points, loadout (Academy and clubs)
+function heroPanel(p, redraw) {
+  const b = buildOf(p), keys = p.role === 'GK' ? GK_STATS : OUTFIELD_STATS, labels = p.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
+  const need = CAMP.XP_NEED(p.level || 1), box = el('div', { class: 'heropanel' });
+  box.append(el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, el('b', {}, `★ ${p.name}`), b ? el('span', { class: 'buildtag' }, b.name) : '',
+    el('span', {}, gradeEl(overall(p)), ` ${overall(p)}`)),
+    el('div', { class: 'xprow' }, el('b', {}, (p.level || 1) >= CAMP.MAX_LEVEL ? 'Lv MAX' : `Lv ${p.level || 1}`), el('div', { class: 'xpbar' }, el('i', { style: `width:${Math.round(100 * (p.xp || 0) / need)}%` })), el('span', { class: 'dim' }, `${p.xp || 0}/${need} XP`)));
+  if ((p.points || 0) > 0) {
+    const spend = (k, n) => { for (let i = 0; i < n; i++) if (!CAMP.spendPoint(p, k)) break; save(); redraw(); };
+    box.append(el('div', { class: 'points' }, el('b', {}, `${p.points} point${p.points > 1 ? 's' : ''} to spend`), ' · ', el('a', { href: '#', onclick: e => { e.preventDefault(); show('guide'); } }, 'what do stats do?'),
+      el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:4px' }, ...keys.map(k => { const c = pointCost(p, k);
+        return el('span', { class: 'spendgrp' + (isCore(p, k) ? ' core' : '') },
+          el('button', { class: 'small', disabled: !isFinite(c) || c > p.points ? '' : null, onclick: () => spend(k, 1) }, `${labels[k]} `, gradeEl(p.stats[k]), ` ${p.stats[k]} `, isFinite(c) ? (c > 1 ? `+1 (${c} pts)` : '+1') : 'MAX'),
+          isFinite(c) && p.points >= 5 * c ? el('button', { class: 'small', onclick: () => spend(k, 5) }, '+5') : ''); })),
+      el('div', { class: 'dim', style: 'font-size:11px;margin-top:4px' }, b ? `Core stats (${b.core.map(k => labels[k]).join(', ')}) cost 1 point up to 95. Others cost 2 past 85 and 3 past 95.` : '')));
+  }
+  if (b) {
+    fixLoadout(p, overall(p));
+    const lo = p.loadout, n = slotCount(p, overall(p)).passive, pOpts = passiveOptions(p), aOpts = activeOptions(p);
+    const sel = (val, opts, on, used = []) => el('select', { onchange: e => { on(e.target.value || null); save(); redraw(); } },
+      el('option', { value: '' }, '— empty —'), ...opts.map(([v, label]) => el('option', v === val ? { value: v, selected: '' } : used.includes(v) ? { value: v, disabled: '' } : { value: v }, label)));
+    const pLabel = x => x.startsWith('t:') ? `◆ ${TRAITS[x.slice(2)].name} (trait)` : `B ${ABILITY_BY_ID[x].name}`;
+    const rows = [el('div', { class: 'slotrow' }, el('span', { class: 'slotname act' }, 'ACTIVE'),
+      sel(lo.active, aOpts.map(a => [a.id, `${a.tier} ${a.name}`]), v => { lo.active = v; }), el('div', { class: 'dim slotdesc' }, lo.active ? slotDesc(lo.active) : aOpts.length ? '' : 'Reach 80 in a stat to unlock an A ability.'))];
+    for (let i = 0; i < 3; i++) {
+      if (i >= n) { rows.push(el('div', { class: 'slotrow locked' }, el('span', { class: 'slotname' }, `PASSIVE ${i + 1}`), el('span', { class: 'dim' }, '🔒 opens at overall S (90)'))); continue; }
+      rows.push(el('div', { class: 'slotrow' }, el('span', { class: 'slotname' }, `PASSIVE ${i + 1}`),
+        sel(lo.passive[i] || null, pOpts.map(x => [x, pLabel(x)]), v => { lo.passive[i] = v; lo.passive = lo.passive.filter(Boolean); }, lo.passive.filter((x, j) => j !== i)),
+        el('div', { class: 'dim slotdesc' }, slotDesc(lo.passive[i]))));
+    }
+    const nextT = lockedTraits(p)[0];
+    box.append(el('div', { class: 'loadout' }, el('div', { class: 'dim' }, 'ABILITY SLOTS'), ...rows,
+      nextT ? el('div', { class: 'dim', style: 'font-size:11px' }, `Next trait: ${TRAITS[nextT].name} at Lv ${TRAITS[nextT].lv}`) : ''));
+  }
+  return box;
+}
 
 // ---------------------------------------------------------------- Academy (survival campaign)
 let heroDraft = null;
@@ -302,11 +353,16 @@ function campaignCreate(s) {
   const draw = () => {
     s.innerHTML = '';
     s.append(el('div', { class: 'panel campintro' }, el('h2', {}, 'The Academy'),
-      el('p', {}, `Create one player. You start with two rookies in a 3v3 cage and climb a ladder all the way to 11v11. Every run is ${CAMP.MATCHES} matches. `, el('b', {}, 'Win'), ' and you go up a rung (drafting a rookie when the bigger format needs one). ', el('b', {}, 'Lose'), ' and you drop a rung. Everyone earns experience, more at bigger formats and less for a loss. A perfect run turns your player into an A or S rank; a rough one still graduates them at B.')));
+      el('p', {}, `Create one player. You start with two rookies in a 3v3 cage and climb a ladder all the way to 11v11. Every run is ${CAMP.MATCHES} matches. `, el('b', {}, 'Win'), ' and you go up a rung (drafting a rookie when the bigger format needs one). ', el('b', {}, 'Lose'), ' and you drop a rung. Everyone earns experience, more at bigger formats and less for a loss. A perfect run makes your player an S (90+); a rough one still graduates them at B. After that they keep growing at your club, all the way to 100.')));
     const roleRow = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Position'),
       ...CAMP.ROLES.map(ro => el('button', { class: 'small' + (heroDraft.role === ro ? ' on' : ''), onclick: () => { const nm = heroDraft.name, lk = heroDraft.look; heroDraft = CAMP.newHero(ro); heroDraft.name = nm; heroDraft.look = lk; draw(); } }, ro)));
-    const card = el('div', { class: 'panel herobuild' }, el('h2', {}, 'Your player'), roleRow,
-      el('div', { class: 'row', style: 'gap:14px;margin-top:10px;align-items:flex-start' }, pcard(heroDraft, kit),
+    const labels = heroDraft.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
+    const buildRow = el('div', { class: 'buildgrid' }, ...buildsFor(heroDraft.role).map(b => el('div', { class: 'buildcard' + (heroDraft.build === b.id ? ' on' : ''), onclick: () => { CAMP.setBuild(heroDraft, b.id); draw(); } },
+      el('b', {}, b.name), el('div', { class: 'dim', style: 'font-size:11px' }, 'Core: ', b.core.map(k => labels[k]).join(' + '), ` · grows ${labels[b.support]}`),
+      el('div', { style: 'font-size:12px' }, b.desc), el('div', { class: 'dim', style: 'font-size:11px' }, 'Traits: ', b.traits.map(t => `${TRAITS[t].name} (Lv ${TRAITS[t].lv})`).join(', ')))));
+    const card = el('div', { class: 'panel herobuild' }, el('h2', {}, 'Your player'), roleRow, el('div', { class: 'dim', style: 'margin-top:8px' }, 'Build'), buildRow,
+      el('div', { class: 'row', style: 'gap:14px;margin-top:10px;align-items:flex-start' }, el('div', {}, pcard(heroDraft, kit),
+        el('div', { class: 'startstats' }, ...Object.keys(heroDraft.stats).map(k => el('div', { class: isCore(heroDraft, k) ? 'core' : '' }, `${labels[k]} `, gradeEl(heroDraft.stats[k]), ` ${heroDraft.stats[k]}`)))),
         el('div', {}, el('div', { class: 'dim' }, 'Name'), renameBox(heroDraft, null),
           el('div', { class: 'row', style: 'gap:6px;margin-top:8px' }, el('button', { class: 'small', onclick: () => { CAMP.rerollLook(heroDraft); draw(); } }, '🎲 New look'), el('button', { class: 'small', onclick: () => { CAMP.rerollName(heroDraft); draw(); } }, '🎲 New name')),
           el('div', { class: 'dim', style: 'margin-top:8px' }, `Every level gives you ${CAMP.POINTS_PER_LEVEL} points to spend (more at breakthroughs), and the stats you use in matches grow by themselves. Rookies level up on their own. `, el('a', { href: '#', onclick: e => { e.preventDefault(); show('guide'); } }, 'Stats guide ›')),
@@ -321,22 +377,13 @@ function campaignLobby(s) {
   const run = W.run, n = CAMP.STAGES[run.stage], t = CAMP.runTeam(run), opp = run.opp, hero = run.squad.find(p => p.hero);
   s.append(el('div', { class: 'panel stagebar' }, ...CAMP.STAGES.map((k, i) => el('div', { class: 'stg' + (i === run.stage ? ' now' : i <= (run.top || 0) ? ' won' : '') }, `${k}v${k}`))));
   const top = el('div', { class: 'grid2' });
-  const need = hero ? CAMP.XP_NEED(hero.level || 1) : 1;
   const mine = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 26), ' ', run.name)),
     el('div', { class: 'dim' }, `Match ${run.played + 1}/${CAMP.MATCHES} · ${n}v${n} · ${run.record.filter(r => r.win).length}W-${run.record.filter(r => !r.win).length}L · squad ${run.squad.length}${run.squad.length < n ? ` — short-handed (${run.squad.length}v${n})!` : ''}`),
-    hero ? el('div', { class: 'xprow' }, el('b', {}, `Lv ${hero.level || 1}`), el('div', { class: 'xpbar' }, el('i', { style: `width:${Math.round(100 * (hero.xp || 0) / need)}%` })), el('span', { class: 'dim' }, `${hero.xp || 0}/${need} XP`)) : '');
+    hero ? heroPanel(hero, () => show('campaign')) : '');
   const grid = el('div', { class: 'pgrid' }); for (const p of run.squad) grid.append(pcard(p, t)); mine.append(grid);
   const shapes = formationsFor(Math.max(2, Math.min(n, run.squad.length)));
   mine.append(el('div', { class: 'row', style: 'gap:6px;margin-top:8px;flex-wrap:wrap' }, el('span', { class: 'dim' }, 'Shape'),
     ...shapes.map(f => el('button', { class: 'small' + (t.formation === f ? ' on' : ''), onclick: () => { run.formation = f; save(); show('campaign'); } }, f))));
-  if (run.points > 0 && hero) {
-    const keys = hero.role === 'GK' ? GK_STATS : OUTFIELD_STATS, labels = hero.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
-    const spend = (k, n) => { for (let i = 0; i < n; i++) if (!CAMP.spendPoint(run, k)) break; save(); show('campaign'); };
-    mine.append(el('div', { class: 'points' }, el('b', {}, `${hero.name}: ${run.points} point${run.points > 1 ? 's' : ''} to spend`), ' ', el('a', { href: '#', onclick: e => { e.preventDefault(); show('guide'); } }, 'what do stats do?'),
-      el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:4px' }, ...keys.map(k => el('span', { class: 'spendgrp' },
-        el('button', { class: 'small', onclick: () => spend(k, 1) }, `${labels[k]} `, gradeEl(hero.stats[k]), ` ${hero.stats[k]} +1`),
-        run.points >= 5 ? el('button', { class: 'small', onclick: () => spend(k, 5) }, '+5') : '')))));
-  }
   const ace = opp.lineup.map(id => opp.players.find(p => p.id === id)).filter(p => p && p.role !== 'GK').sort((a, b) => overall(b) - overall(a))[0];
   const them = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(opp, 26), ' ', opp.name)),
     el('div', { class: 'dim' }, `${opp.formation} · strength `, gradeEl(teamStrength(opp)), ` ${teamStrength(opp)}`),
@@ -373,7 +420,7 @@ function campaignGraduate(s) {
 }
 function screenClubs(s) {
   const clubs = W.clubs || [], pool = W.pool || [];
-  s.append(el('div', { class: 'panel' }, el('h2', {}, 'My clubs'), el('p', { class: 'dim' }, 'Clubs built from Academy graduates. No subs and no rest days: players only recover when they sit a match out, so thin squads play tired. Run the Academy again to add players.')));
+  s.append(el('div', { class: 'panel' }, el('h2', {}, 'My clubs'), el('p', { class: 'dim' }, 'Clubs built from Academy graduates. Your players keep earning experience here (full-size matches pay the most), so this is where a star becomes a 100. No subs and no rest days: players only recover when they sit a match out. Run the Academy again to add players.')));
   if (!clubs.length) s.append(el('div', { class: 'panel' }, el('p', {}, 'No clubs yet. Graduate an Academy run to found one.'), el('button', { class: 'gold', onclick: () => show('campaign') }, 'Go to the Academy')));
   for (const c of clubs) {
     CAMP.fitClub(c);
@@ -381,6 +428,7 @@ function screenClubs(s) {
       el('div', { class: 'dim' }, `${c.players.length} players · plays ${c.lineup.length}v${c.lineup.length} · ${c.formation} · strength `, gradeEl(teamStrength(c)), ` ${teamStrength(c)}`));
     const grid = el('div', { class: 'pgrid' });
     for (const p of c.players) grid.append(pcard(p, c, [el('div', { class: 'fitbar' }, el('i', { style: `width:${Math.round(p.fitness ?? 100)}%;background:${(p.fitness ?? 100) > 70 ? '#2f9e44' : (p.fitness ?? 100) > 50 ? '#f2c230' : '#c92a2a'}` })), p.injured > 0 ? el('div', { class: 'inj' }, `injured ${p.injured}`) : '']));
+    for (const h of c.players.filter(p => p.hero)) box.append(heroPanel(h, () => show('clubs')));
     box.append(grid, el('div', { class: 'row', style: 'gap:8px;margin-top:8px;flex-wrap:wrap' },
       el('button', { class: 'gold', onclick: () => { exSel.home = c.id; exSel.hf = null; show('exhibition'); } }, icon('play', 'sm'), ' Play a friendly'),
       pool.length ? el('button', { onclick: () => { c.players.push(...pool.splice(0)); CAMP.fitClub(c); save(); show('clubs'); } }, `Sign the free pool (${pool.length})`) : ''));
@@ -757,7 +805,7 @@ async function screenMatch(s, { watch, fixture = null }) {
     if (nf.campaign) { res.camp = CAMP.afterMatch(W, res, 0); res.evos = checkEvolutions(W.run ? W.run.squad : nf.home.players); CAMP.restClubs(W); save(); return; }
     if (nf.exhibition) {
       res.evos = [];
-      for (const [side, t] of [[0, nf.home], [1, nf.away]]) { const real = (W.clubs || []).find(c => c.id === t.id); if (real) { CAMP.clubAfterMatch(real, { ...res, lineups: [res.lineups ? res.lineups[side] : t.lineup] }); CAMP.restClubs(W, real); res.evos.push(...checkEvolutions(real.players)); } }
+      for (const [side, t] of [[0, nf.home], [1, nf.away]]) { const real = (W.clubs || []).find(c => c.id === t.id); if (real) { CAMP.clubAfterMatch(real, { ...res, lineups: [res.lineups ? res.lineups[side] : t.lineup] }, side); CAMP.restClubs(W, real); res.evos.push(...checkEvolutions(real.players)); } }
       save(); return;
     }
     if (nf.cup) playCup(res); else playWeek(res);

@@ -3,6 +3,7 @@
 import { RNG, FORMATIONS, formationRoles, unlockedMoves, prettyMove, ROLE_GROUP, overall } from './data.js';
 import { abilitiesOf, TIERS, TYPES, clashPower, typeEdge } from './abilities.js';
 import { nesMoveFor } from './nes3.js';
+import { TRAITS } from './builds.js';
 
 export const GOAL_W = 7.32, GOAL_H = 2.44;
 // pitch size follows the format: 3v3 is a cage, 8v8 is the full small-sided pitch (live bindings: importers see the change)
@@ -62,6 +63,8 @@ export class Engine {
     for (const side of [0, 1]) {
       const t = this.teams[side], F = FORMATIONS[t.formation];
       for (const s of xiOf(t)) this.players.push(this.makePl(s.p, t, side, s.role, F[s.slot][0], F[s.slot][1]));
+      if (this.players.some(q => q.side === side && q.gk && q.flags.organiser))
+        for (const q of this.players) if (q.side === side && !q.gk && ROLE_GROUP[q.role] === 'DF') q.s.defense = Math.min(110, q.s.defense + 3);
     }
     this.appeared = new Set(this.players.map(p => p.p.id));
     // each side's ace: the best outfielder on the pitch
@@ -84,7 +87,14 @@ export class Engine {
     // every engine player gets a full stat block; keepers get outfield stand-ins derived from GK stats
     const st = gk ? { ...raw, speed: (raw.reaction || 60) * 0.8, offense: 20, defense: raw.block || 60, pass: raw.coaching || 60,
       shoot: 30, dribble: 35 } : { ...raw };
-    return {
+    // passive traits in the player's loadout: in-match stat edges plus behaviour flags
+    const flags = {};
+    for (const x of (p.loadout && p.loadout.passive) || []) {
+      const T = x && x.startsWith('t:') && TRAITS[x.slice(2)]; if (!T) continue;
+      for (const [k, v] of Object.entries(T.boost || {})) st[k] = Math.min(110, (st[k] ?? 60) + v);
+      if (T.flag) flags[T.flag] = true;
+    }
+    return { flags,
       p, s: st, team: t, side, role, fx, fy, gk,
       x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0,
       vmax: gk ? 6.6 + (st.reaction || 60) / 60 : 6.4 + (st.speed / 100) * 3.2,
@@ -190,6 +200,7 @@ export class Engine {
   // ---------------------------------------------------------------- helpers
   say(...opts) { return opts[Math.floor(this.tr() * opts.length)]; }
   log(type, side, player, text, extra = {}) {
+    if (type === 'save' && player && player.flags && player.flags.second_wind && (player.swN = (player.swN || 0) + 1) <= 4) player.s.save = Math.min(110, player.s.save + 2);
     this.events.push({ t: this.clock, min: Math.min(90, Math.floor(this.clock / 60)), type, team: side, player: player ? player.p.id : null, text, ...extra });
   }
   // in a shootout both sides shoot at the right-hand goal
@@ -665,7 +676,8 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    let shootU = gd < 28 + this.bigK * 1.5 ? (st.shoot / 100) * (1 - gd / (31 + this.bigK * 1.5)) * Math.cos(ang) * 4.2 * (1 - this.smallK * 0.12 + this.bigK * 0.32) + (gd < 10 ? 0.7 : 0) : -1;
+    const lr = pl.flags && pl.flags.long_shot ? 6 : 0;
+    let shootU = gd < 28 + this.bigK * 1.5 + lr ? (st.shoot / 100) * (1 - gd / (31 + this.bigK * 1.5 + lr)) * Math.cos(ang) * 4.2 * (1 - this.smallK * 0.12 + this.bigK * 0.32) + (gd < 10 ? 0.7 : 0) : -1;
     if (shootU > 0) {
       // bodies between the ball and the goal mouth
       let blockers = 0;
@@ -881,6 +893,10 @@ export class Engine {
       this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); this.aiTactics(); this.zoneCheck();
       for (const p of this.players) p.spirit = Math.min(100, p.spirit + 1.3 + (this.ment[p.side] > 0 ? 0.3 : 0));
     }
+    if (!this.lastStand && this.clock >= 4500) {
+      this.lastStand = true;
+      for (const q of this.players) if (q.flags && q.flags.last_stand) for (const k of ['defense', 'save', 'block', 'position', 'reaction']) if (q.s[k] != null) q.s[k] = Math.min(110, q.s[k] + 6);
+    }
     if (this.half === 1 && this.clock >= 2700) { this.half = 2; this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`); this.swap = true; this.applySubs(); for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.08); this.setKickoff(1); }
     if (this.so) { this.stepShootout(dt); return; }
     if (this.clock >= 5400 && !this.done && this.knockout && this.score[0] === this.score[1] && !this.pendingGoal) {
@@ -980,7 +996,7 @@ export class Engine {
         if (b.owner !== pl) pl.pendingKick = null;                  // tackled mid wind-up
         else { k.t -= dt; if (k.t <= 0) { pl.pendingKick = null; k.fn(); } }
       }
-      pl.cd -= dt; pl.stun -= dt; pl.jockey = false; if (pl.plant > 0) pl.plant -= dt;
+      pl.cd -= dt; pl.stun -= pl.flags && pl.flags.unshakeable ? dt * 2 : dt; pl.jockey = false; if (pl.plant > 0) pl.plant -= dt;
       if (!pl.gk && pl.stamina < 0.36 && this.clock > 3600 && !(pl.crampT) && b.owner !== pl && !this.restart && this.r() < dt * 0.004) {
         pl.crampT = this.clock; this.anim(pl, 'cramp'); pl.stun = Math.max(pl.stun, 3.2); pl.vx = pl.vy = 0;
         this.log('cramp', pl.side, pl, `${pl.p.name} is down with cramp.`);
@@ -1164,7 +1180,7 @@ export class Engine {
     if (al > amax) { pl.vx += ax / al * amax; pl.vy += ay / al * amax; } else { pl.vx = wx; pl.vy = wy; }
     pl.x = clamp(pl.x + pl.vx * dt, -2, LEN + 2); pl.y = clamp(pl.y + pl.vy * dt, -2, WID + 2);
     const v = hyp(pl.vx, pl.vy);
-    pl.stamina = clamp(pl.stamina - (0.00055 + Math.max(0, v - 4) * 0.00035) * (pl.gk ? 0.3 : 1) * dt * TIME_SCALE / 12 * (1.12 - pl.s.speed / 600), 0.3, 1);
+    pl.stamina = clamp(pl.stamina - (pl.flags && pl.flags.engine ? 0.7 : 1) * (0.00055 + Math.max(0, v - 4) * 0.00035) * (pl.gk ? 0.3 : 1) * dt * TIME_SCALE / 12 * (1.12 - pl.s.speed / 600), 0.3, 1);
   }
 
   // a settled player still moves his position (stamina/clamps) without walking

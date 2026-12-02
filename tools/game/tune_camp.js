@@ -13,11 +13,11 @@ for (let i = 0; i < N; i++) {
   const core = keys.slice().sort((a, b) => (prof[b] || 0) - (prof[a] || 0)).slice(0, 2);
   while (W.run && W.run.phase !== 'graduation') {
     const run = W.run;
-    for (let k = 0; run.points > 0 && k < 400; k++) {
-      let opts = keys.filter(s => hero.stats[s] < 99);
+    for (let k = 0; hero.points > 0 && k < 400; k++) {
+      let opts = keys.filter(s => hero.stats[s] < 100);
       if (SPEND === 'focused') { const c = core.filter(s => hero.stats[s] < 99); if (c.length) opts = c; }
       opts.sort((a, b) => hero.stats[a] - hero.stats[b]);
-      if (!opts.length || !C.spendPoint(run, opts[0])) break;
+      if (!opts.length || !C.spendPoint(hero, opts[0])) break;
     }
     const t = C.runTeam(run), stage = run.stage;
     let res;

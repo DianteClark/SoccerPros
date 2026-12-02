@@ -102,6 +102,11 @@ export function checkEvolutions(players) {
 
 // a player's abilities (max 3): best tier per category his stats allow; variety by player id
 export function abilitiesOf(p, raw = false) {
+  // a player with a chosen loadout uses exactly what is equipped (the active plus any B abilities in passive slots)
+  if (p.loadout) {
+    const eq = [p.loadout.active, ...(p.loadout.passive || [])].filter(x => x && !x.startsWith('t:')).map(id => ABILITY_BY_ID[id]).filter(Boolean);
+    return raw ? eq : eq.map(a => evolved(a, evoLevel(p, a.id)));
+  }
   const gk = p.role === 'GK';
   const cats = gk ? ['keeper'] : ['pass', 'shot', 'dribble', 'defend'];
   const out = [];
