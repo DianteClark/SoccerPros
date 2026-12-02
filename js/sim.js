@@ -120,4 +120,3 @@ export function weeklyUpdate(world, r, focus = {}) {
     }
   }
 }
-export const roundStats = p => { for (const k in p.stats) p.stats[k] = Math.round(p.stats[k] * 10) / 10; };

@@ -21,7 +21,6 @@ const TONE = {
   deep: ([r, g, b]) => [r * 0.42 + 4, g * 0.38 + 2, b * 0.46 + 18],
 };
 const FIXED = { outline: [20, 12, 28], eye: [24, 16, 20], eye_white: [236, 236, 228] };
-const lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
 export function toneRGB(base, tone, bases) {
   if (tone === 'fixed' || !bases[base]) return FIXED[base] || [20, 12, 28];
   return (TONE[tone] || TONE.mid)(bases[base]).map(v => Math.max(0, Math.min(255, Math.round(v))));

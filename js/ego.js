@@ -1,7 +1,6 @@
 // Ego moments (awakenings) and SSS skills.
 // Ego: once per match, an elite player (A or better in his build's key stat) takes over a big moment in his own style.
 // SSS: ultra-rare, rule-breaking skills a few S-rank players awaken. Once per half each. At most one per team.
-import { ROLE_GROUP } from './data.js';
 
 // every build has its own awakening
 const BUILD_EGO = {
@@ -68,4 +67,3 @@ export function sssFor(p) {
 }
 export const hasSSS = p => !!(p && p.sss && SSS[p.sss]);
 export const SSS_CHANCE = 0.03;         // per qualifying milestone, once a player's overall is S (90+)
-export const isOutfieldGroup = r => ROLE_GROUP[r] !== 'GK';

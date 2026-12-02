@@ -1,7 +1,7 @@
 // Live match engine: real ball physics + team AI. Pure simulation (no DOM) so it can run headless.
 // Units: metres, seconds. Pitch grows with the format (3v3 44 x 28 .. 11v11 105 x 68), no offside. Home (side 0) attacks +x, away attacks -x.
 import { RNG, FORMATIONS, formationRoles, unlockedMoves, prettyMove, ROLE_GROUP, overall } from './data.js';
-import { abilitiesOf, TIERS, TYPES, clashPower, typeEdge } from './abilities.js';
+import { abilitiesOf, TIERS, clashPower, typeEdge } from './abilities.js';
 import { nesMoveFor } from './nes3.js';
 import { TRAITS } from './builds.js';
 import { EGO, SSS, egoKind } from './ego.js';
@@ -1168,20 +1168,10 @@ export class Engine {
     pl.cd = 0.45 + this.r() * 0.2;
   }
 
-  // attackers in an offside position when a team-mate plays the ball (not from throw-ins/corners/goal kicks)
-  offsideSet(pl, kind) {
-    return null;                                         // offside is switched off in 8v8
-    const d = this.dirOf(pl.side), gx = this.goalX(pl.side);
-    const depth = x => (x - this.ownGoalX(pl.side)) * d;               // distance upfield for the attacking side
-    const defs = this.players.filter(o => o.side !== pl.side).map(o => depth(o.x)).sort((a, c) => c - a);
-    const line = Math.max(defs[1] ?? 0, depth(this.ball.x));
-    const set = new Set();
-    for (const m of this.mates(pl)) if (depth(m.x) > line + 0.3 && depth(m.x) > LEN / 2) set.add(m);
-    return set.size ? set : null;
-  }
 
   // ---------------------------------------------------------------- per-step AI + movement
   step(dt) {
+    this.rt = (this.rt || 0) + dt;                       // real (physics) seconds: for anything timed against animations
     if (this.highlight) return;                         // the viewer is playing a cut-in
     // the clock stops for goal celebrations and the walk back to kick-off (it used to eat 2-3 match minutes per goal)
     if (!(this.pendingGoal || (this.restart && this.restart.kind === 'kickoff' && this.clock > 0))) this.clock += dt * TIME_SCALE;
@@ -1482,12 +1472,22 @@ export class Engine {
   }
 
   move(pl, dt, urgency) {
+    // a dive waiting for its moment: launch it so the contact frame lands on the ball's arrival
+    const PD = pl.pendingDive;
+    if (PD && (this.rt || 0) >= PD.at) {
+      pl.pendingDive = null;
+      if (!this.restart) {
+        const left = Math.max(0.12, PD.arrive - this.rt);
+        pl.actLead = left; this.anim(pl, 'dive');
+        pl.diveFly = { t0: this.rt, dur: left, fx: pl.x, fy: pl.y, tx: PD.tx, ty: PD.ty, land: this.rt + left + 0.5 };
+      }
+    }
     // keeper in flight: follow the dive arc, nothing else moves him until he lands
     const F = pl.diveFly;
     if (F) {
-      if (this.clock > F.land || this.restart) pl.diveFly = null;
+      if (this.rt > F.land || this.restart) pl.diveFly = null;
       else {
-        const u = clamp((this.clock - F.t0) / F.dur, 0, 1), e = 1 - (1 - u) * (1 - u) * (1 - u);
+        const u = clamp((this.rt - F.t0) / F.dur, 0, 1), e = 1 - (1 - u) * (1 - u) * (1 - u);
         const nx = F.fx + (F.tx - F.fx) * e, ny = F.fy + (F.ty - F.fy) * e;
         pl.vx = (nx - pl.x) / Math.max(dt, 1e-4); pl.vy = (ny - pl.y) / Math.max(dt, 1e-4); pl.x = nx; pl.y = ny;
         if (u >= 1) { pl.vx *= 0.2; pl.vy *= 0.2; }
@@ -1584,7 +1584,7 @@ export class Engine {
     const v2 = b.vx * b.vx + b.vy * b.vy; if (v2 < 4) return;
     let best = null, bt = 0.6;
     for (const pl of this.players) {
-      if (pl.gk || pl.stun > 0 || pl.plant > 0 || (pl.headAnt && this.clock - pl.headAnt < 1.2) || b.last === pl) continue;
+      if (pl.gk || pl.stun > 0 || pl.plant > 0 || (pl.headAnt && this.rt - pl.headAnt < 1.0) || b.last === pl) continue;
       const t = ((pl.x - b.x) * b.vx + (pl.y - b.y) * b.vy) / v2;
       if (t < 0.14 || t > bt) continue;
       const lx = b.x + b.vx * t - pl.x, ly = b.y + b.vy * t - pl.y, z = b.z + b.vz * t - 0.5 * G * t * t;
@@ -1595,7 +1595,7 @@ export class Engine {
     const gx = this.goalX(best.side), inBox = Math.abs(best.x - gx) < BOX_D && Math.abs(best.y - WID / 2) < BOX_HW - 2, ours = b.last && b.last.side === best.side;
     let rival = null, rd = 1.6;
     for (const o of this.players) if (o.side !== best.side && !o.gk && !(o.stun > 0)) { const d = hyp(o.x - best.x, o.y - best.y); if (d < rd) { rd = d; rival = o; } }
-    best.headAnt = this.clock; best.actLead = bt;
+    best.headAnt = this.rt; best.actLead = bt;
     best.face = [b.vx ? -b.vx : 1, -b.vy];
     this.anim(best, rival ? 'aerial_win' : ours && !inBox ? 'flick_on' : inBox && ours ? (this.r() < 0.4 ? 'header_down' : 'header_attack') : 'header_defend');
     best.headAntName = best.act;
@@ -1628,7 +1628,7 @@ export class Engine {
     const scorp = diving && !(inBox && b.last && b.last.side === best.side) && best.s.dribble > 72 && this.r() < 0.3;
     let rival = null, rd = 1.6;
     for (const o of this.players) if (o.side !== best.side && !o.gk && !(o.stun > 0)) { const d = hyp(o.x - best.x, o.y - best.y); if (d < rd) { rd = d; rival = o; } }
-    const pre = best.headAnt && this.clock - best.headAnt < 0.8;       // already rising for it (anticipated): keep that animation
+    const pre = best.headAnt && this.rt - best.headAnt < 0.75;       // already rising for it (anticipated): keep that animation
     if (pre && !diving) { if (rival && best.headAntName === 'aerial_win') { this.anim(rival, 'aerial_lose'); rival.stun = Math.max(rival.stun, 0.7); } }
     else if (rival && !diving) {                           // they both go up: the winner rises higher, the loser is bumped
       this.anim(best, 'aerial_win'); this.anim(rival, 'aerial_lose'); rival.stun = Math.max(rival.stun, 0.7);
@@ -1713,7 +1713,7 @@ export class Engine {
       else if (intercepting && bd > 1.35) this.anim(best, 'flying_intercept');
       else if (intercepting && bd > 0.75) this.anim(best, bd > 0.85 && b.z < 0.4 && this.r() < 0.5 ? 'int_dive' : 'intercept');
       else if (hyp(best.vx, best.vy) < 3 && (b.vx * this.dirOf(best.side)) < -2 && this.nearestOpp(best)[1] < 3.5) this.anim(best, 'turn_touch');   // back to goal, man on: turn him
-      else if (bs > 7) this.anim(best, 'trap');
+      else if (bs > 7 && hyp(best.vx, best.vy) < 2.6) this.anim(best, 'trap');                 // a running receiver takes it in stride (the dribble cycle)
     }
     b.owner = best; b.last = best; b.pass = null; b.shot = null; best.cd = 0.45 + this.r() * 0.55 - (best.s.pass + best.s.dribble) / 1000; best.dribble = null;
   }
@@ -2019,10 +2019,11 @@ export class Engine {
     const reachY = save ? yAt : gk.y + clamp(yAt - gk.y, -reach * 0.8, reach * 0.8) * 0.7;
     s.plan = { gk, save, hold, yAt, zAt, dx: (gk.x + lineX) / 2, dy: reachY, km: null };
     if (Math.abs(yAt - gk.y) > 1.2 && !s.sss) {
-      gk.diveDir = Math.sign(yAt - gk.y); gk.diveHigh = zAt > 1.3; gk.flying = Math.abs(yAt - gk.y) > 2.3 && zAt > 1.0; gk.penDive = !!s.pen; gk.actLead = tx; this.anim(gk, 'dive');
-      // a real dive: he launches after a beat and flies ACROSS the goal, arriving with the ball (or just short of it)
-      const fly = Math.max(0.22, tx - 0.1), to = clamp(reachY - gk.diveDir * 0.35, WID / 2 - GOAL_W / 2 - 0.6, WID / 2 + GOAL_W / 2 + 0.6);
-      gk.diveFly = { t0: this.clock + 0.06, dur: fly, fx: gk.x, fy: gk.y, tx: (gk.x + lineX) / 2, ty: to, land: this.clock + 0.06 + fly + 0.5 };
+      // the dive is launched late enough that the glove meets the ball on the art's contact frame (~0.42 s in),
+      // after a set step toward it: no floaty slow-motion dives, no early flop
+      gk.diveDir = Math.sign(yAt - gk.y); gk.diveHigh = zAt > 1.3; gk.flying = Math.abs(yAt - gk.y) > 2.3 && zAt > 1.0; gk.penDive = !!s.pen;
+      const to = clamp(reachY - gk.diveDir * 0.35, WID / 2 - GOAL_W / 2 - 0.6, WID / 2 + GOAL_W / 2 + 0.6), now = this.rt || 0, lead = Math.min(tx, 0.42);
+      gk.pendingDive = { at: now + Math.max(0, tx - lead), arrive: now + tx, tx: (gk.x + lineX) / 2, ty: to };
     }
     const kms = this.unlocked(gk, 'keeper');
     let km = null;

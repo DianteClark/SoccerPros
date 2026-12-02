@@ -8,18 +8,22 @@ import { EGO, SSS } from './ego.js';
 import { ARENAS } from './engine.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
-import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, nesPrefetch, NES_BASE, NES_LIVE, setTint, nesTrim } from './nes3.js';
-import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js';
+import { nesReady, nesAtlas, nesFrame, nesLook, nesPrefetch, NES_BASE, NES_LIVE, setTint, nesTrim } from './nes3.js';
+import { ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
+// the ball's drawn height. The sprites are ~11.5 px per metre tall (a head at ~19 px) while the goal art is 20 px per metre
+// (crossbar at 49 px): below head height the ball uses the players' scale so headers and chest traps touch the body,
+// then it climbs to meet the crossbar at its real height, and above it uses the goal's scale.
+const ZH = 1.6, ZB = 2.44;
+function zpx(z) { return z <= ZH ? z * 11.5 : z <= ZB ? ZH * 11.5 + (z - ZH) * ((ZB * 20 - ZH * 11.5) / (ZB - ZH)) : ZB * 20 + (z - ZB) * 20; }
 const VW = 960, VH = 540;
 const CELEB = ['cel_robot', 'cel_cartwheel', 'cel_heart_hands', 'cel_salute', 'cel_arms_crossed', 'cel_finger_wag', 'badge_kiss', 'slide_pose', 'slide_pose', 'knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip', 'point_to_sky', 'shush', 'muscle_flex', 'knee_punch'];
 const sx = x => M + x * PX, sy = y => M + y * PY;
 const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // cut-in art for abilities without their own move (B tier) in clashes
 // engine action -> live one-actor animation (assets/sprites/live), and the frame to start on so the foot meets the ball
-const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
-const LIVE_ACT = { predator_snap: 'predator_snap', tiki_one_two: 'tiki_one_two', engine_surge: 'engine_surge', hunter_lunge: 'hunter_lunge', overlap_whip: 'overlap_whip', commander_roar: 'commander_roar', fortress_set: 'fortress_set', sweeper_charge: 'sweeper_charge', gk_volley: 'gk_side_volley', gk_roll_sprint: 'gk_quick_roll_sprint', long_throw: 'long_throw', gk_sweep: 'gk_sweeper_slide', gk_scramble: 'gk_scramble_line', knuckle: 'knuckleball_shot', trivela: 'trivela_shot', trivela_pass: 'trivela_pass', curler: 'finesse_curler', panenka: 'panenka', no_look: 'no_look_pass', toe_poke: 'toe_poke', flying_volley: 'flying_volley', backheel: 'backheel_flick', header_down: 'header_down', chest_trap: 'chest_trap', gk_top_R: 'gk_fingertip_topcorner_R', gk_top_L: 'gk_fingertip_topcorner_L', gk_low_R: 'gk_flight_low_R', gk_low_L: 'gk_flight_low_L', gk_pen_R: 'gk_pen_dive_R', gk_pen_L: 'gk_pen_dive_L', gk_scramble: 'gk_scramble_line', gk_sweep: 'gk_sweeper_slide', gk_punch1: 'gk_punch_one', int_dive: 'interception_dive', shoulder_battle: 'shoulder_battle', shirt_tug: 'shirt_tug', shirt_tugged: 'shirt_tugged', nutmegged: 'nutmegged', sombreroed: 'sombreroed', elastico_fall: 'elastico_fall', gk_chipped: 'gk_chipped', sss_brace: 'gk_sss_brace', blown_back: 'gk_blown_back', sss_hold: 'gk_sss_hold', awe: 'awe_look', ego_steal: 'ego_steal', flash_ball: 'sss_flash_step_ball', awaken_run: 'ego_awaken_run', ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
+const LIVE_ACT = { predator_snap: 'predator_snap', tiki_one_two: 'tiki_one_two', engine_surge: 'engine_surge', hunter_lunge: 'hunter_lunge', overlap_whip: 'overlap_whip', commander_roar: 'commander_roar', fortress_set: 'fortress_set', sweeper_charge: 'sweeper_charge', gk_volley: 'gk_side_volley', gk_roll_sprint: 'gk_quick_roll_sprint', long_throw: 'long_throw', knuckle: 'knuckleball_shot', trivela: 'trivela_shot', trivela_pass: 'trivela_pass', curler: 'finesse_curler', panenka: 'panenka', no_look: 'no_look_pass', toe_poke: 'toe_poke', flying_volley: 'flying_volley', backheel: 'backheel_flick', header_down: 'header_down', chest_trap: 'chest_trap', gk_top_R: 'gk_fingertip_topcorner_R', gk_top_L: 'gk_fingertip_topcorner_L', gk_low_R: 'gk_flight_low_R', gk_low_L: 'gk_flight_low_L', gk_pen_R: 'gk_pen_dive_R', gk_pen_L: 'gk_pen_dive_L', gk_scramble: 'gk_scramble_line', gk_sweep: 'gk_sweeper_slide', gk_punch1: 'gk_punch_one', int_dive: 'interception_dive', shoulder_battle: 'shoulder_battle', shirt_tug: 'shirt_tug', shirt_tugged: 'shirt_tugged', nutmegged: 'nutmegged', sombreroed: 'sombreroed', elastico_fall: 'elastico_fall', gk_chipped: 'gk_chipped', sss_brace: 'gk_sss_brace', blown_back: 'gk_blown_back', sss_hold: 'gk_sss_hold', awe: 'awe_look', ego_steal: 'ego_steal', flash_ball: 'sss_flash_step_ball', awaken_run: 'ego_awaken_run', ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_trap', intercept: 'intercept_stretch',
   poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', rabona: 'rabona', turn_touch: 'turn_touch', slide_block: 'slide_block', flick_on: 'flick_on', sim_dive: 'sim_dive', call: 'call', pen_runup: 'pen_runup', miss_hands: 'miss_hands', wall_jump: 'wall_jump', kneel: 'kneel', cramp: 'cramp', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
@@ -28,7 +32,6 @@ const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_
   goal_kick: 3, roll_out: 3, throw_overarm: 3, shoulder: 2, punch: 3, parry: 2, kick: 1 };
 const BALL_DIR = new Set(['knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'flying_volley', 'header_down', 'rabona', 'turn_touch', 'flick_on', 'aerial_win', 'scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
 const FACE_BALL = new Set(['chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
-const FALLBACK_MOVE = { pass: 'driven_pass', shot: 'power_shot', dribble: 'body_feint', defend: 'standing_tackle', keeper: 'keeper_low_dive' };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const STEP = 1 / 60;
 const DIR_I = { E: 0, SE: 1, S: 2, SW: 3, W: 4, NW: 5, N: 6, NE: 7 };
@@ -167,7 +170,7 @@ async function loadArtPitch(home, away, deco = true, weather = {}, week = null) 
     const pick = weather.snow && V.snow ? V.snow : weather.rain && V.wet ? V.wet : week != null && week >= 24 && V.worn ? V.worn : [null, V.checker, V.diagonal, V.rings][home.id % 4] || null;
     let base;
     // arena turf drawn by the art team (assets/pitch/arenas/<name>/), when it exists for this surface
-    const AR = weather.snow ? 'snow' : weather.dome ? 'dome' : { worn: 'worn_park', turf: 'artificial_turf', dry: 'desert_heat' }[weather.surface] || (weather.arena === 'stadium' ? 'lush_stripes' : null);
+    const AR = weather.snow || weather.arena === 'alpine' ? 'snow' : weather.dome ? 'dome' : { worn: 'worn_park', turf: 'artificial_turf', dry: 'desert_heat' }[weather.surface] || 'lush_stripes';
     if (AR && LEN > 72) { try { base = await img(`arenas/${AR}/pitch_base.png`); } catch (e) { base = null; } }
     if (!base) try { base = await img(pick || meta.base || meta.image); } catch (e) { base = await img(meta.base || meta.image); }
     // smaller formats: centred crop of the grass plus the real edges (surround, goal-mouth shadows) from the art
@@ -317,7 +320,7 @@ export class LiveMatch {
     this.speed = 1; this.acc = 0; this.t = 0; this.evSeen = 0; this.running = false;
     this.ready = new Map(); this.promises = new Map();
     this.cam = { x: LEN / 2, y: WID / 2, vx: 0, vy: 0 };
-    this.banner = null; this.cut = null; this.excite = 0; this.ballRoll = 0;
+    this.banner = null; this.excite = 0; this.ballRoll = 0;
     // kit clash: the away side changes kit (render-only clone of the team)
     const cd = (a, c) => Math.hypot(...KIT_COLOURS[a].map((v, i) => v - KIT_COLOURS[c][i]));
     const hk = home.kit, ak = away.kit;
@@ -415,19 +418,11 @@ export class LiveMatch {
         g.putImageData(d, 0, 0); this.ballArt.img = c;
       }
     } catch (e) { this.ballArt = null; }
-    // special-move atlases for everything the 22 players can do (json only; frames are dressed on demand)
-    this.moves = {};
-    const want = new Set();
-    for (const pl of this.E.players) for (const cat of ['shots', 'dribbles', 'defense', 'passes', 'keeper']) for (const m of this.E.unlocked(pl, cat)) want.add(m);
-    want.add('set_piece_kick');
+    // ability FX sheets used by the in-match bursts (clash / breakthrough / locked down)
     for (const pl of this.E.players) for (const a of pl.ab || []) {
-      if (a.move) want.add(a.move);
       const typ = a.type === 'tech' ? 'technique' : a.type;
       for (const e_ of ['clash', 'breakthrough', 'locked_down']) this.fxImg(`${e_}_${typ}.png`);
     }
-    for (const m of Object.values(FALLBACK_MOVE)) want.add(m);
-    // cut-ins: with NES3 art every special maps onto the matching NES3 move
-    await Promise.all([...want].map(async m => { const cat = MOVE_CAT[m]; if (!cat) return; const n = nesMoveFor(m, cat); if (n) this.moves[m] = await nesAtlas(n); }));
     // dress run + idle for everyone up front (so nobody pops in)
     const all = [...this.E.players.map(pl => this.lookOf(pl).cast), ...this.refs.map(o => o.look.cast)];
     let n = 0;
@@ -552,19 +547,7 @@ export class LiveMatch {
     return null;
   }
 
-  start() { this.running = true; this.last = performance.now(); try { this.audio.start(); this.audio.whistle(); } catch (e) { /* no audio */ } requestAnimationFrame(ts => this.loop(ts)); this.warmCutins(); }
-  // compose the single-actor A/S cut-in frames in the background so a special never opens on an empty band
-  warmCutins() {
-    const jobs = [];
-    for (const pl of this.E.players) for (const ab of pl.ab || []) {
-      if (ab.tier === 'B' || !ab.move) continue;
-      const a = this.moves[ab.move]; if (!a || a.actors.some(id => id !== 'main' && id !== 'main_keeper')) continue;
-      const t = this.kitTeam[pl.side], cast = { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } };
-      for (const dir of ['E', 'W']) for (let f = 0; f < a.frames; f++) jobs.push([a, dir, f, cast]);
-    }
-    const step = () => { if (!this.running) return; for (let i = 0; i < 4 && jobs.length; i++) this.load(...jobs.shift()); if (jobs.length) setTimeout(step, 30); };
-    setTimeout(step, 1500);
-  }
+  start() { this.running = true; this.last = performance.now(); try { this.audio.start(); this.audio.whistle(); } catch (e) { /* no audio */ } requestAnimationFrame(ts => this.loop(ts)); }
   stop() {
     this.running = false; this.audio.stop(); if (this.hud) { this.hud.remove(); this.hud = null; this.hudG = null; }
     if (this.keepAfterStop) return;                     // the highlights reel still needs its art
@@ -682,13 +665,18 @@ export class LiveMatch {
       if (Math.abs(r.width - f[0]) > 2 || Math.abs(r.height - f[1]) > 2) { this.fit(); this.onRefit && this.onRefit(); }
     }
     if (this.paused) { this.last = performance.now(); this.updateCamera(dt); return; }
-    if (this.cut) { this.updateCut(dt); return; }
     if (this.replay) {
       const R = this.replay;
-      R.i += dt * 60 * R.rate; R.t += dt;
+      // broadcast-style: real time through the build-up, slow motion and a tight zoom around the strike, then the net
+      if (R.shotI == null) R.shotI = this.findShot(R.clip);
+      const di = R.shotI != null ? (R.i - R.shotI) : 999, slowW = di > -40 && di < 50;
+      const wantRate = (R.base || R.rate || 0.75) * (slowW ? 0.38 : 1), wantZ = slowW ? 1.75 : 1.15;
+      R.r = (R.r ?? wantRate) + (wantRate - (R.r ?? wantRate)) * Math.min(1, dt * 5);
+      R.zk = (R.zk ?? 1) + (wantZ - (R.zk ?? 1)) * Math.min(1, dt * 3);
+      R.i += dt * 60 * R.r; R.t += dt;
       const S = R.clip[Math.min(R.clip.length - 1, Math.floor(R.i))];
-      const c = this.rcam, tx = S.b[0], ty = S.b[1];
-      c.vx += ((tx - c.x) * 6.25 - c.vx * 5) * dt; c.vy += ((ty - c.y) * 6.25 - c.vy * 5) * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+      const c = this.rcam, tx = S.b[0], ty = S.b[1] - zpx(S.b[2] || 0) / PY;
+      c.vx += ((tx - c.x) * 9 - c.vx * 6) * dt; c.vy += ((ty - c.y) * 9 - c.vy * 6) * dt; c.x += c.vx * dt; c.y += c.vy * dt;
       if (R.i >= R.clip.length - 1 || R.skip) { this.replay = null; this.last = performance.now(); }
       return;
     }
@@ -696,7 +684,7 @@ export class LiveMatch {
       const next = this.reel.shift();
       if (!next) { this.reel = null; this.running = false; const f = this.onReelEnd; this.onReelEnd = null; f && f(); return; }
       const b0 = next.clip[0].b;
-      this.replay = { clip: next.clip, i: 0, t: 0, rate: 0.7, caption: next.text };
+      this.replay = { clip: next.clip, i: 0, t: 0, rate: 0.7, base: 0.8, caption: next.text };
       this.rcam = { x: b0[0], y: b0[1], vx: 0, vy: 0 };
       setTimeout(() => this.audio.roar(), 2600);
       return;
@@ -704,7 +692,7 @@ export class LiveMatch {
     if (this.goalClip && this.t >= this.replayAt) {
       const clip = this.goalClip; this.goalClip = null;
       const b0 = clip[0].b;
-      this.replay = { clip, i: 0, t: 0, rate: 0.72 };
+      this.replay = { clip, i: 0, t: 0, rate: 0.72, base: 0.8 };
       this.rcam = { x: b0[0], y: b0[1], vx: 0, vy: 0 };
       return;
     }
@@ -735,6 +723,12 @@ export class LiveMatch {
     this.updateCamera(dt);
   }
 
+  // the frame of the decisive strike in a replay clip: the last time a player released the ball before it went in
+  findShot(clip) {
+    let shot = null;
+    for (let i = 1; i < clip.length; i++) { const a = clip[i - 1].b, c = clip[i].b; if (a[4] && !c[4]) shot = i; }
+    return shot;
+  }
   snapshot() {
     const E = this.E, b = E.ball, R = E.restart;
     const lk = L => [L.dir, L.phase, L.speed, L.act ? { a: L.act.a, f: L.act.f, dir: L.act.dir } : null, L.cyc || 0];
@@ -802,11 +796,13 @@ export class LiveMatch {
         // angular hysteresis: only turn once the heading is clearly in the next sector (stops N/NE/N flicker)
         const want = dirFromVec(fvx, fvy), cur = DIRS8.indexOf(L.dir) * Math.PI / 4;
         let da = Math.atan2(fvy, fvx) - cur; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+        // off by more than a sector: time spent off-heading accumulates even if the wanted sector wobbles between two
+        // neighbours (that reset used to leave runners facing 90 degrees away); a big turn snaps at once
         if (want !== L.dir && Math.abs(da) > Math.PI / 8 + 0.14) {
-          if (want === L.cand) L.candT += dt; else { L.cand = want; L.candT = 0; }
-          const hold = L.faceBall ? (Math.abs(da) > 2 ? 0.12 : 0.28) : Math.abs(da) > 1.9 ? 0 : sp > 3 ? 0.04 : 0.1;
-          if (L.candT > hold) { L.dir = want; L.cand = null; }
-        } else L.cand = null;
+          L.cand = want; L.candT += dt;
+          const hold = L.faceBall ? (Math.abs(da) > 2 ? 0.1 : 0.22) : Math.abs(da) > 1.15 ? 0 : sp > 3 ? 0.03 : 0.08;
+          if (L.candT > hold) { L.dir = want; L.cand = null; L.candT = 0; }
+        } else { L.cand = null; L.candT = 0; }
       }
       // stride-synced run cycle: ~3.9 m per 8 frames at sprint, never slower than a jog cadence
       L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.injured = !!pl.injured; L.tired = pl.stamina < 0.5; L.carrier = E.ball.owner === pl; L.solo = L.carrier && pl.soloUntil > E.clock; L.ego = !L.carrier && !!pl.egoRun && !pl.egoRun.carry;
@@ -981,13 +977,13 @@ export class LiveMatch {
       for (let i = 1; i < T.length; i++) {
         const p = T[i - 1], q = T[i], a = Math.max(0, 1 - q.t / 0.22) * (i / T.length);
         g.globalAlpha = a * 0.7; g.strokeStyle = q.c || '#ffffff'; g.lineWidth = 1 + Math.round(a * 2);
-        g.beginPath(); g.moveTo(Math.round(sx(p.x) - ox), Math.round(sy(p.y) - oy - p.z * ZP) - 3); g.lineTo(Math.round(sx(q.x) - ox), Math.round(sy(q.y) - oy - q.z * ZP) - 3); g.stroke();
+        g.beginPath(); g.moveTo(Math.round(sx(p.x) - ox), Math.round(sy(p.y) - oy - zpx(p.z)) - 3); g.lineTo(Math.round(sx(q.x) - ox), Math.round(sy(q.y) - oy - zpx(q.z)) - 3); g.stroke();
       }
       g.globalAlpha = 1;
     }
     if (this.parts) for (const p of this.parts) {
       g.globalAlpha = Math.max(0, 1 - p.t / p.life); g.fillStyle = p.c;
-      g.fillRect(Math.round(sx(p.x) - ox), Math.round(sy(p.y) - oy - p.z * ZP), 2, 2);
+      g.fillRect(Math.round(sx(p.x) - ox), Math.round(sy(p.y) - oy - zpx(p.z)), 2, 2);
     }
     g.globalAlpha = 1;
   }
@@ -1078,7 +1074,7 @@ export class LiveMatch {
       // full-flight saves from the new art first: penalty dives, top-corner fingertips, low full-stretch
       a = (pl.penDive && Lk['gk_pen_dive_' + LR]) || (pl.diveHigh && Lk['gk_fingertip_topcorner_' + LR]) || (!pl.diveHigh && Lk['gk_flight_low_' + LR])
         || (pl.flying && A[right ? 'gk_air_denial_R' : 'gk_air_denial_L']) || A[`keeper_dive_${right ? 'right' : 'left'}_${pl.diveHigh ? 'high' : 'low'}`];
-      if (a && a.contactF != null && pl.actLead) { const toC = a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000; L.diveRate = Math.max(0.6, Math.min(1.6, toC / Math.max(0.08, pl.actLead))); }
+      if (a && a.contactF != null && pl.actLead) { const toC = a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000; L.diveRate = Math.max(0.35, Math.min(3, toC / Math.max(0.05, pl.actLead))); }
       pl.actLead = 0;
       if (!a) { a = A.fall; next = A.get_up; dir = pl.diveDir > 0 ? 'S' : 'N'; } else next = A[right ? 'gk_get_up_R' : 'gk_get_up_L'] || A.get_up;
     }
@@ -1132,7 +1128,7 @@ export class LiveMatch {
     const ks = 1 - Math.exp(-dt / 0.35);
     this.slack = this.slack || [0, 0];
     this.slack[0] += (want[0] - this.slack[0]) * ks; this.slack[1] += (want[1] - this.slack[1]) * ks;
-    const by = b.y - b.z * (ZP / PY);                    // a lofted ball is drawn higher up the screen: frame where it is drawn
+    const by = b.y - zpx(b.z) / PY;                    // a lofted ball is drawn higher up the screen: frame where it is drawn
     // a re-spotted ball (restart placement, centre spot after a goal) jumps: glide there instead of snapping
     const jump = this.lastBall ? Math.hypot(b.x - this.lastBall[0], b.y - this.lastBall[1]) : 0;
     if (jump > 15) { c.x = b.x; c.y = by; c.vx = c.vy = 0; this.aim = { x: b.x, y: by }; this.camGlide = 0; }          // a long re-spot: cut, like TV does
@@ -1142,8 +1138,10 @@ export class LiveMatch {
     let ax, ay;
     if (RS && placed) { ax = RS.spot[0]; ay = RS.spot[1]; this.cvx *= 0.8; this.cvy *= 0.8; }
     else if (E.pendingGoal && E.pendingGoal.scorer && E.pendingGoal.t > 1.4) { const sc = E.pendingGoal.scorer; ax = (sc.x + b.x) / 2; ay = (sc.y + by) / 2; }   // the celebration, ball still in shot
-    else if (b.owner) { ax = b.x + b.owner.vx * 0.45; ay = by + b.owner.vy * 0.3; }
+    else if (b.owner) { ax = b.x + b.owner.vx * 0.45 + (this.atkBias || 0); ay = by + b.owner.vy * 0.3; }
     else { const lead = Math.min(1, 9 / Math.max(9, Math.hypot(this.cvx, this.cvy))); ax = b.x + this.cvx * 0.32 * lead; ay = by + this.cvy * 0.22 * lead; }
+    // broadcast look-ahead: show a little more of the pitch in front of the team on the ball (eased, so turnovers don't whip it)
+    { const want = b.owner && !RS && !E.pendingGoal ? E.dirOf(b.owner.side) * 3.2 : 0; this.atkBias = (this.atkBias || 0) + (want - (this.atkBias || 0)) * (1 - Math.exp(-dt / 0.9)); }
     const ka = 1 - Math.exp(-dt / 0.14);
     if (this.aim == null) this.aim = { x: ax, y: ay };
     this.aim.x += (ax - this.aim.x) * ka; this.aim.y += (ay - this.aim.y) * ka;
@@ -1168,7 +1166,7 @@ export class LiveMatch {
         if (nd < 3.4 || shooting) { wantZ = shooting ? 1.35 : 1.45; focus = near && nd < 3.4 ? [(o.x * 0.35 + near.x * 0.25 + b.x * 0.4), (o.y * 0.35 + near.y * 0.25 + by * 0.4)] : [b.x, by]; }
       }
       if (this.zoomHold > this.t && b.owner) { wantZ = Math.max(wantZ, 1.4); focus = focus || [b.x, by]; }
-      if (this.cut || this.speed > 2 || (!this.spot && Math.hypot(b.vx, b.vy) > 11)) wantZ = 1;
+      if (this.speed > 2 || (!this.spot && Math.hypot(b.vx, b.vy) > 11)) wantZ = 1;
       // spotlight close-up: right in on the real moment (subject, opponent/keeper and ball)
       if (this.spot && this.speed <= 2) {
         const S = this.spot, P = S.pl, O = S.other, bw = b.owner ? 0.35 : 0.6;
@@ -1280,375 +1278,10 @@ export class LiveMatch {
     g.restore();
   }
 
-  // ---------------------------------------------------------------- cut-ins (legacy panels; the spotlight replaced them)
-  beginHighlight(h) {
-    const E = this.E;
-    if (h.kind === 'celebrate') { E.clearHighlight(); return; }
-    if (h.kind === 'clash') return this.beginClash(h);
-    if (h.kind === 'gauntlet') {
-      if (this.speed > 2) { E.clearHighlight(); return; }
-      const pl = h.player;
-      this.cut = { shout: true, pl, text: `1 VS ${h.n}!`, sub: `${pl.p.name} · ${h.ability.name}`, t: 0, dur: 1.35, col: TYPES[h.ability.type].col };
-      return;
-    }
-    if (h.kind === 'ego' || h.kind === 'sss') {
-      if (this.speed > 2) { E.clearHighlight(); return; }
-      const pl = h.player, sss = h.kind === 'sss', D = sss ? SSS[h.sss] : EGO[h.ego];
-      // the opponent he is about to destroy, in the panel beside him (keepers face the shooter)
-      const other = E.players.filter(o => o.side !== pl.side && (pl.gk ? true : !o.gk)).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0];
-      const col = sss ? [255, 240, 160] : this.typeCol(pl);
-      this.cut = { shout: true, pl, other: h.ego === 'gauntlet' || h.ego === 'domain' || sss ? other : null, text: sss ? 'SSS' : D.text, sub: sss ? `${pl.p.name} · ${D.short}` : `${pl.p.name} ${D.sub}`, t: 0, dur: sss ? 2.2 : 1.7, col, zone: true, sss, cardKind: sss ? 'tier_sss' : h.ego === 'metavision' ? null : 'ego' };
-      this.audio.roar && this.audio.roar(); return;
-    }
-    if (h.kind === 'zone') {
-      if (this.speed > 2) { E.clearHighlight(); return; }
-      const pl = h.player, col = this.typeCol(pl);
-      this.cut = { shout: true, pl, text: 'ZONE!', sub: `${pl.p.name} has awakened`, t: 0, dur: 1.9, col, zone: true, cardKind: 'awakening' };
-      this.audio.roar && this.audio.roar(); return;
-    }
-    const a = this.moves[h.move];
-    if (!a || this.speed > 2) { E.clearHighlight(); return; }
-    const pl = h.player;
-    const keeperMove = MOVE_CAT[h.move] === 'keeper';
-    let dir = E.dirOf(pl.side) > 0 ? 'E' : 'W';
-    if (a.name === 'bicycle_kick') dir = OPP_DIR[dir];          // the overhead kick goes back over his head
-    const cast = { main: { player: pl.p, team: this.kitTeam[pl.side] }, main_keeper: { player: pl.p, team: this.kitTeam[pl.side] } };
-    const opps = E.players.filter(o => o.side !== pl.side);
-    const near = h.other && h.other.side !== pl.side ? h.other : opps.filter(o => !o.gk).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0];
-    for (const id of a.actors) {
-      if (id.startsWith('opp')) { const o = id === 'opp1' ? near : opps.filter(x => !x.gk)[(+id.slice(3) || 1) % 10]; if (o) cast[id] = { player: o.p, team: this.kitTeam[o.side] }; }
-      if (id.startsWith('keeper')) { const k = opps.find(o => o.gk); if (k) cast[id] = { player: k.p, team: this.kitTeam[k.side] }; }
-      if (id.startsWith('mate')) { const m = E.players.filter(x => x.side === pl.side && x !== pl && !x.gk).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0]; if (m) cast[id] = { player: m.p, team: this.kitTeam[m.side] }; }
-    }
-    const jobs = [];
-    for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, dir, f, cast));
-    // a duel close-up: the beaten (or tackled) opponent shares the shot
-    const cat = MOVE_CAT[h.move], A = this.A;
-    let duel = null;
-    if (near && (cat === 'dribbles' || (cat === 'defense' && h.other))) {
-      const vcast = this.lookOf(near).cast, vdir = dir === 'E' ? 'SW' : 'SE';          // 3/4 to camera, facing the attacker
-      const pre = cat === 'dribbles' ? (A.jockey || A.idle) : (A.dribble || A.run);
-      const post = cat === 'dribbles' ? ((h.ability && h.ability.tier === 'S' && this.L.ankle_break) || A.crossed_stumble || A.stunned) : (A.tackled || A.fall);
-      duel = { hdir: dir === 'E' ? 'SE' : 'SW', kind: cat === 'dribbles' ? 'dribble' : 'tackle', vs: near, vcast, vdir, pre, post, after: cat === 'dribbles' ? A.stunned : null, beatF: a.contactF ?? Math.floor(a.frames * 0.5) };
-      for (const z of [pre, post, duel.after, A.run]) if (z) for (let f = 0; f < z.frames; f++) jobs.push(this.load(z, z === A.run ? duel.hdir : vdir, f, z === A.run ? cast : vcast));
-      for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, duel.hdir, f, cast));
-    }
-    this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: h.ability ? h.ability.name : prettyMove(h.move), ab: h.ability || null, side: E.dirOf(pl.side) > 0 ? 0 : 1, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
-    const cut = this.cut; cut.duel = duel;
-    // S-tier: a manga-panel intro (eyes, the opponent, the move's name) before the band
-    if (h.ability && h.ability.tier === 'S') { cut.panels = true; cut.other = near || null; cut.colT = TYPES[h.ability.type].col; }
-    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = cut.panels ? 'panel' : 'in'; cut.tIn = 0; cut.tPanel = 0; cut.tShout = 0; } });
-  }
   typeCol(pl) { const ab = (pl.ab || [])[0]; return ab ? TYPES[ab.type].col : [255, 220, 80]; }
-  // head-and-shoulders crop of a player's idle sprite, for manga panels
-  portrait(pl) {
-    const L = this.lookOf(pl), a = this.A.idle; if (!a) return null;
-    const img = this.req(a, 'S', 0, L.cast); if (!img) return null;
-    return { img, sx: 0, sy: 0, w: a.frame_w, h: a.frame_h };
-  }
-  drawPortrait(g, pl, cx, cy, h, flip = false) {
-    const P = pl && this.portrait(pl); if (!P) return;
-    const k = h / P.h, w = P.w * k;
-    g.save(); g.imageSmoothingEnabled = false; g.translate(Math.round(cx), Math.round(cy)); if (flip) g.scale(-1, 1);
-    g.drawImage(P.img, P.sx, P.sy, P.w, P.h, Math.round(-w / 2), Math.round(-h / 2), Math.round(w), Math.round(h));
-    g.restore();
-  }
-  // the anime "shout": dark freeze, manga panels with close-ups, the move's name slammed across the screen
-  drawShout(g, S, t, dur) {
-    const VW = this.VW, VH = this.VH, fin = Math.min(1, t / 0.12), fout = Math.max(0, (t - dur + 0.22) / 0.22), vis = fin * (1 - fout);
-    const col = S.sss ? this.prism(t) : S.col || [255, 220, 80];
-    g.save(); g.globalAlpha = vis;
-    g.fillStyle = 'rgba(4,5,10,0.86)'; g.fillRect(0, 0, VW, VH);
-    const split = S.other ? 0.6 : 1;
-    // left panel: the hero, slowly pushing in, speed lines behind
-    g.save(); g.beginPath(); g.moveTo(0, 0); g.lineTo(VW * split + 40, 0); g.lineTo(VW * split - 40, VH); g.lineTo(0, VH); g.closePath(); g.clip();
-    g.fillStyle = '#0b0f14'; g.fillRect(0, 0, VW, VH);
-    for (let i = 0; i < 26; i++) { const y = (i * 53 + t * 900) % (VH + 40) - 20, x = ((i * 131) % VW); g.fillStyle = i % 3 ? rgba(col, 0.55) : 'rgba(255,255,255,0.35)'; g.fillRect(x - 200, y, 160 + (i * 37) % 200, i % 4 ? 2 : 3); }
-    if (S.zone) { for (let r = 0; r < 4; r++) { const rr = ((t * 160 + r * 60) % 240) + 20; g.strokeStyle = rgba(col, Math.max(0, 0.7 - rr / 300)); g.lineWidth = 3; g.beginPath(); g.ellipse(VW * split / 2, VH * 0.48, rr * 1.4, rr, 0, 0, Math.PI * 2); g.stroke(); } }
-    const ph = VH * (0.78 + Math.min(0.06, t * 0.05));
-    this.drawPortrait(g, S.pl, VW * split / 2 - (S.other ? 20 : 0), VH * 0.55, ph);
-    // eye glint
-    if (t > 0.22 && t < 0.6) { const k = 1 - Math.abs(t - 0.4) / 0.2, ex = VW * split / 2 - (S.other ? 20 : 0) + ph * 0.1, ey = VH * 0.4 - ph * 0.12, r = 4 + k * 18;
-      g.fillStyle = '#fff'; g.fillRect(ex - r, ey - 1, r * 2, 3); g.fillRect(ex - 1, ey - r, 3, r * 2); g.fillRect(ex - 3, ey - 3, 7, 7); }
-    g.restore();
-    // right panel: the opponent bracing
-    if (S.other) {
-      g.save(); g.beginPath(); g.moveTo(VW * split + 46, 0); g.lineTo(VW, 0); g.lineTo(VW, VH); g.lineTo(VW * split - 34, VH); g.closePath(); g.clip();
-      g.fillStyle = '#141824'; g.fillRect(0, 0, VW, VH);
-      for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(VW * split, (i * 37 + t * 300) % VH, VW, 1); }
-      this.drawPortrait(g, S.other, VW * (split + 1) / 2 + 10, VH * 0.58, VH * 0.6, true);
-      g.restore();
-      g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(VW * split + 43, 0); g.lineTo(VW * split - 37, VH); g.stroke();
-    }
-    // the name, slammed in
-    const pop = t < 0.14 ? 1.8 - t / 0.14 * 0.8 : 1, shake = t < 0.4 ? (Math.random() - 0.5) * 4 : 0;
-    const size = Math.round(Math.min(60, VW * 0.075) * pop);
-    // drawn title cards for Ego / SSS / awakenings; the text banner is the fallback
-    const ck = S.cardKind, M_ = ck && this.cardMeta && this.cardMeta.cards[ck], cimg = M_ && this.cardCanvas(ck, S.pl ? S.pl.side : null);
-    if (cimg) {
-      let ms = t * 1000, f = 0; const tot = M_.durations.reduce((a, b) => a + b, 0);
-      if (ms < tot) { while (f < M_.frames - 1 && ms >= M_.durations[f]) { ms -= M_.durations[f]; f++; } } else f = M_.loop_from + Math.floor((ms - tot) / 80) % (M_.frames - M_.loop_from);
-      const sc = Math.max(1, Math.floor(Math.min(VW * 0.62 / M_.frame_w, VH * 0.3 / M_.frame_h))), w = M_.frame_w * sc, h = M_.frame_h * sc;
-      g.imageSmoothingEnabled = false; g.drawImage(cimg, f * M_.frame_w, 0, M_.frame_w, M_.frame_h, Math.round(VW / 2 - w / 2 + shake), Math.round(VH * 0.8 - h / 2 + shake), w, h);
-      if (S.sub) { g.font = '14px BoldPixels, ui-monospace, monospace'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(S.sub, VW / 2 + 1, VH * 0.8 - h / 2 - 7); g.fillStyle = rgb(col); g.fillText(S.sub, VW / 2, VH * 0.8 - h / 2 - 8); }
-      g.restore(); return;
-    }
-    g.translate(VW / 2 + shake, VH * 0.8 + shake); g.transform(1, 0, -0.22, 1, 0, 0);
-    g.font = `${size}px BoldPixels, ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineJoin = 'round'; g.strokeStyle = '#000'; g.lineWidth = 12; g.strokeText(S.text, 4, 4);
-    g.strokeStyle = rgb(col); g.lineWidth = 8; g.strokeText(S.text, 0, 0);
-    g.fillStyle = '#fff'; g.fillText(S.text, 0, 0);
-    if (S.sub) { g.font = '14px BoldPixels, ui-monospace, monospace'; g.fillStyle = rgb(col); g.fillText(S.sub, 0, -size * 0.75); }
-    g.restore();
-  }
 
-  beginClash(h) {
-    const E = this.E;
-    if (this.speed > 2) { E.clearHighlight(); return; }
-    // two B-tier skills: no full-screen cut-in, just a flash on the pitch and the result card
-    if (h.ability.tier === 'B' && h.dAbility.tier === 'B') {
-      (this.clashPops = this.clashPops || []).push({ x: (h.player.x + h.other.x) / 2, y: (h.player.y + h.other.y) / 2, t: 0, win: h.result === 'break' ? h.ability : h.dAbility, result: h.result });
-      this.showCard(h.result === 'break' ? 'breakthrough' : 'locked_down', null, { scale: 1, dur: 1.1, y: 70 });
-      E.clearHighlight(); return;
-    }
-    // one shared close-up: they run at each other, both moves play into the collision, the winner goes through
-    const A = this.A, L = this.L;
-    const fb = { pass: L[LIVE_ACT.pass], shot: L[LIVE_ACT.shot_power], dribble: L[LIVE_ACT.feint], defend: A.slide_tackle, keeper: A.keeper_dive_right_low };
-    const side = (pl, ab, dir) => {
-      const t = this.kitTeam[pl.side];
-      return { pl, ab, a: this.moves[ab.move] || fb[ab.cat] || A.run, dir, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } };
-    };
-    const atkDir = E.dirOf(h.player.side) > 0 ? 'SE' : 'SW';                       // 3/4 to camera, facing each other
-    const S1 = side(h.player, h.ability, atkDir), S2 = side(h.other, h.dAbility, atkDir === 'SE' ? 'SW' : 'SE');
-    const brk = h.result === 'break', keeper = S2.ab.cat === 'keeper';
-    // what each does after the collision
-    S1.post = brk ? (S1.ab.cat === 'dribble' ? A.run : null) : (S1.ab.cat === 'shot' || S1.ab.cat === 'pass' ? A.idle : (A.tackled || A.fall));
-    S2.pre = keeper ? (A.keeper_ready || A.idle) : (A.jockey || A.idle);
-    const tipSave = keeper && /tip|punch|palm|parry/.test((S2.ab.move || '') + (S2.ab.id || ''));
-    S2.post = keeper ? (!brk && !tipSave ? (L.catch_chest || null) : null) : brk ? ((S1.ab.tier === 'S' && L.ankle_break) || A.crossed_stumble || A.stunned) : null;
-    S2.after = brk && !keeper ? A.stunned : null;
-    const brace = !keeper && S1.ab.cat !== 'shot' && S1.ab.cat !== 'pass' && L.clash_brace;
-    const shove = !brk && !keeper ? [L.clash_lose_knockback, L.clash_win_shove] : null;
-    const jobs = [];
-    for (const S of [S1, S2]) for (const a of [S.a, S.pre, S.post, S.after, A.run, brace, ...(shove || [])].filter(Boolean)) for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, S.dir, f, S.cast));
-    this.cut = { clash: true, A: S1, D: S2, result: h.result, keeper, tipSave, brace, shove, t: 0, stage: 'load', tIn: 0 };
-    const cut = this.cut;
-    Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; cut.tIn = 0; } });
-    this.audio.whistle('short');
-  }
-  updateClash(dt) {
-    const c = this.cut;
-    c.t += dt;
-    if (c.stage === 'load') { if (c.t > 1.8) this.endCut(); return; }
-    const next = (st) => { c.stage = st; c.ts = 0; };
-    c.ts = (c.ts || 0) + dt;
-    if (c.stage === 'in') { c.tIn += dt; if (c.tIn > 0.25) next('approach'); return; }
-    if (c.stage === 'approach') { if (c.ts > 0.7) { next('play'); c.tm = 0; } return; }
-    if (c.stage === 'play') {
-      // both moves run at 0.75x until the attacker's beat: then freeze on the collision
-      c.tm += dt * 0.75;
-      const beat = c.A.a.contactF ?? Math.floor(c.A.a.frames * 0.55);
-      if (this.frameAt(c.A.a, c.tm) >= beat) { next('impact'); c.tBeat = c.tm; this.audio.kick && this.audio.kick(1); }
-      return;
-    }
-    if (c.stage === 'impact') { if (c.ts > 0.55) { next('result'); if (c.result === 'break') this.audio.roar(); else this.audio.ooh(); } return; }
-    if (c.stage === 'result') { c.tm += dt * 0.75; if (c.ts > 1.5) next('out'); return; }
-    if (c.stage === 'out') { c.tm += dt * 0.75; if (c.ts > 0.35) this.endCut(); }
-  }
   frameAt(a, secs) { let t = secs * 1000, f = 0; while (f < a.frames - 1 && t >= a.durations[f]) { t -= a.durations[f]; f++; } return f; }
-  // the clash face-off: one stage, both fighters, the collision, the verdict
-  drawClash(g) {
-    const c = this.cut, VW = this.VW, VH = this.VH, A = this.A, S1 = c.A, S2 = c.D;
-    if (c.stage === 'load') return;
-    const kin = Math.min(1, (c.tIn || 0) / 0.25), kout = c.stage === 'out' ? Math.min(1, c.ts / 0.35) : 0, vis = kin * (1 - kout);
-    const S = Math.max(3, Math.round(VH * 0.46 / 36)), dirx = S1.dir === 'SE' || S1.dir === 'E' ? 1 : -1, cx = VW / 2, gy = Math.round(VH * 0.72);
-    const shake = c.stage === 'impact' && c.ts < 0.3 ? Math.round((Math.random() - 0.5) * 6) : 0;
-    g.save(); g.globalAlpha = vis; g.translate(shake, 0);
-    // the grass where they meet, blown up; each half tinted with its fighter's type colour
-    const mx = (S1.pl.x + S2.pl.x) / 2, my = (S1.pl.y + S2.pl.y) / 2, w = VW / S, h = VH / S;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(this.pitch, Math.round(sx(mx) - w / 2), Math.round(sy(my) - h * 0.8), Math.ceil(w), Math.ceil(h), 0, 0, Math.ceil(w) * S, Math.ceil(h) * S);
-    const c1 = TYPES[S1.ab.type].col, c2 = TYPES[S2.ab.type].col;
-    // the power line: where the two auras meet (moves toward the loser after the collision)
-    const res = c.stage === 'result' || c.stage === 'out';
-    const push = res ? Math.min(1, c.ts / 0.4) * (c.result === 'break' ? 1 : -1) : c.stage === 'impact' ? Math.sin(c.ts * 40) * 0.05 : 0;
-    const seam = cx + dirx * push * VW * 0.45;
-    const gl = (x0, x1, col) => { const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(1, rgba(col, 0.32)); g.fillStyle = gr; g.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), VH); };
-    if (dirx > 0) { gl(0, seam, c1); gl(VW, seam, c2); } else { gl(VW, seam, c1); gl(0, seam, c2); }
-    for (let i = 0; i < 20; i++) { const y = (i * 37) % VH, len = 40 + (i * 53) % 140, sp = ((i * 97 + c.t * 700) % (VW / 2)); g.fillStyle = rgba(i % 2 ? c1 : c2, 0.35);
-      if (i % 2) g.fillRect(Math.round(dirx > 0 ? sp - len : VW - sp), y, len, 2); else g.fillRect(Math.round(dirx > 0 ? VW - sp : sp - len), y, len, 2); }
-    const vg = g.createRadialGradient(cx, gy - 60, 60, cx, gy - 60, VW * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,6,12,0.7)'); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
-    // positions: they close in during the approach; afterwards the winner drives through
-    const ap = c.stage === 'approach' ? Math.min(1, c.ts / 0.7) : 1;
-    let gap = c.keeper ? 7 - 2 * ap : 3.4 - 1.9 * ap;             // metres between them (a shot needs room to fly)
-    if (c.brace && c.stage === 'impact') gap = 1.5 - Math.min(1, c.ts / 0.12) * 0.65;
-    let x1 = cx - dirx * gap / 2 * PX * S, x2 = cx + dirx * gap / 2 * PX * S;
-    if (res && c.result === 'break' && S1.ab.cat === 'dribble') x1 += dirx * Math.min(3.2, c.ts * 3) * PX * S;
-    if (res && c.result !== 'break' && !c.keeper) x1 -= dirx * Math.min(0.7, c.ts * 1.2) * PX * S;   // knocked back off the ball
-    // keeper clashes: the goal behind him (side-on: near post, far post, crossbar, net)
-    const goalX = x2 + dirx * 1.6 * PX * S;
-    if (c.keeper) {
-      const H2 = 49 * S, dep = 34 * S, nx = goalX, ny = gy + 8 * S;
-      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
-      for (let k = 1; k < 8; k++) { g.beginPath(); g.moveTo(nx + dirx * k * 3 * S, ny - dep - H2); g.lineTo(nx + dirx * k * 3 * S, ny); g.stroke(); }
-      for (let k = 1; k < 8; k++) { g.beginPath(); g.moveTo(nx, ny - k * H2 / 8); g.lineTo(nx + dirx * 22 * S, ny - k * H2 / 8 - dep * 0.5); g.stroke(); }
-      g.fillStyle = '#f4f4f4';
-      g.fillRect(Math.round(nx - S), Math.round(ny - dep - H2), 2 * S, H2);                   // far post
-      g.fillRect(Math.round(nx - S), Math.round(ny - H2), 2 * S, H2);                         // near post
-      g.beginPath(); g.moveTo(nx - S, ny - H2); g.lineTo(nx + S, ny - H2); g.lineTo(nx + S, ny - dep - H2); g.lineTo(nx - S, ny - dep - H2); g.closePath(); g.fill();  // crossbar
-    }
-    const lane = res && c.result === 'break' && S1.ab.cat === 'dribble' ? Math.round(Math.min(1, c.ts * 2) * 9 * S) : 0;
-    const put = (atl, dir, f, cast, x, dy = 0) => { if (!atl) return; const img = this.req(atl, dir, Math.min(f, atl.frames - 1), cast); if (!img) return; const o = atl.origin[dir];
-      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(Math.round(x - 5 * S), gy + dy - S, 10 * S, 2 * S);
-      g.drawImage(img, Math.round(x - o[0] * S), Math.round(gy + dy - o[1] * S), atl.frame_w * S, atl.frame_h * S); };
-    // attacker
-    let a1 = S1.a, f1 = 0;
-    if (c.stage === 'approach' || c.stage === 'in') { a1 = A.run; f1 = Math.floor(c.t * 12) % A.run.frames; }
-    else if (c.stage === 'play' || c.stage === 'impact') f1 = this.frameAt(S1.a, c.stage === 'impact' ? c.tBeat : c.tm);
-    else { const tt = c.tm; f1 = this.frameAt(S1.a, tt); if (tt * 1000 > S1.a.durations.reduce((x, y) => x + y, 0) && S1.post) { a1 = S1.post; f1 = Math.floor(c.t * 12) % a1.frames; } }
-    // defender
-    let a2 = S2.pre, f2 = Math.floor(c.t * 8) % (S2.pre ? S2.pre.frames : 1);
-    if (c.stage === 'play' || c.stage === 'impact') { a2 = S2.a; f2 = this.frameAt(S2.a, c.stage === 'impact' ? c.tBeat : c.tm); }
-    if (c.stage === 'impact' && c.brace) { a1 = a2 = c.brace; f1 = f2 = Math.floor(c.ts * 12) % c.brace.frames; }
-    else if (res) {
-      if (S2.post) { const tt = c.ts * 0.75; a2 = S2.post; f2 = this.frameAt(S2.post, tt); if (S2.after && tt * 1000 > S2.post.durations.reduce((x, y) => x + y, 0) + 150) { a2 = S2.after; f2 = Math.floor(c.t * 9) % a2.frames; } }
-      else if (c.shove && c.shove[1]) { a2 = c.shove[1]; f2 = this.frameAt(a2, c.ts * 0.8); }
-      else { a2 = S2.a; f2 = this.frameAt(S2.a, c.tm); }
-      if (c.shove && c.shove[0] && c.ts * 0.8 > (a2.durations ? a2.durations.slice(0, 2).reduce((x, y) => x + y, 0) / 1000 : 0)) { a1 = c.shove[0]; f1 = this.frameAt(a1, c.ts * 0.8 - 0.15); }
-    }
-    const order = lane > 0 ? [[a2, S2, f2, x2, 0], [a1, S1, f1, x1, lane]] : [[a1, S1, f1, x1, 0], [a2, S2, f2, x2, 0]];
-    for (const [atl, Sd, f, x, dy] of order) put(atl, (Sd === S1 && atl === A.run) ? S1.dir : Sd.dir, f, Sd.cast, x, dy);
-    // the ball: at the attacker's feet, or struck at the defender (shots/passes), or won by the defender
-    if (this.ballArt) {
-      const BA = this.ballArt, bf = Math.floor(c.t * 10) % 2; let bx = x1 + dirx * 0.6 * PX * S, by = gy + lane - 5 * S;
-      const struck = (S1.ab.cat === 'shot' || S1.ab.cat === 'pass') && (c.stage === 'impact' || res);
-      if (struck && c.keeper) {
-        // shot: flies at the keeper; through him into the net, or into his gloves
-        const k = c.stage === 'impact' ? 0.82 : Math.min(1, 0.82 + c.ts * 0.9);
-        // goal bound: into the net / tipped: up and over the bar / caught: into his chest and held
-        const tx = c.result === 'break' ? goalX + dirx * 8 * S : c.tipSave ? goalX + dirx * 6 * S : x2 - dirx * 0.12 * PX * S;
-        const ty = c.result === 'break' ? gy - 30 * S : c.tipSave ? gy - 62 * S : gy - 16 * S;
-        bx = x1 + dirx * 0.6 * PX * S + (tx - x1 - dirx * 0.6 * PX * S) * k; by = gy - 5 * S + (ty - gy + 5 * S) * k;
-      } else if (struck) { const k = c.stage === 'impact' ? 0.6 : c.result === 'break' ? 0.6 + c.ts * 1.6 : 0.55; bx = x1 + (x2 - x1) * Math.min(1.8, k); by = gy - (c.result === 'break' && res ? 18 + c.ts * 30 : 18) * S / 2; }
-      else if (res && c.result !== 'break') bx = x2 - dirx * 0.6 * PX * S;
-      g.drawImage(BA.img, bf * 5, 0, 5, 5, Math.round(bx - 2.5 * S), Math.round(by), 5 * S, 5 * S);
-    }
-    // the collision: white flash, a shock ring in both colours, sparks
-    if (c.stage === 'impact') {
-      const k = c.ts / 0.55, ix = (x1 + x2) / 2, iy = gy - 18 * S;
-      if (c.ts < 0.08) { g.fillStyle = `rgba(255,255,255,${0.32 * (1 - c.ts / 0.08)})`; g.fillRect(-10, 0, VW + 20, VH); }
-      for (const [col, r0] of [[c1, 0], [c2, 14]]) { g.strokeStyle = rgba(col, 1 - k); g.lineWidth = 3 * S / 3; g.beginPath(); g.ellipse(ix, iy, 20 + r0 + k * 160, 10 + r0 / 2 + k * 70, 0, 0, Math.PI * 2); g.stroke(); }
-      for (let i = 0; i < 16; i++) { const an = i / 16 * Math.PI * 2 + i, r = 10 + k * (60 + (i * 13) % 50); g.fillStyle = i % 2 ? rgb(c1) : rgb(c2); g.fillRect(Math.round(ix + Math.cos(an) * r * 1.6), Math.round(iy + Math.sin(an) * r * 0.7), S, S); }
-    }
-    if (res && S2.after) { const hy = gy - 34 * S; for (let i = 0; i < 4; i++) { const an = c.t * 5 + i * 1.57, x = Math.round(x2 + Math.cos(an) * 9 * S), y = Math.round(hy + Math.sin(an) * 2.5 * S); g.fillStyle = i % 2 ? '#f8b800' : '#fcfcfc'; g.fillRect(x - S, y, 3 * S, S); g.fillRect(x, y - S, S, 3 * S); } }
-    g.restore();
-    // name plates for both sides, then the verdict
-    g.save(); g.globalAlpha = vis;
-    const fs = VW < 700 ? 15 : 24; g.font = `${fs}px BoldPixels, ui-monospace, monospace`; g.textBaseline = 'middle';
-    const plate = (Sd, left) => {
-      const col = TYPES[Sd.ab.type].col, label = Sd.ab.name.toUpperCase(), w = g.measureText(label).width + 44, x = left ? 10 : VW - w - 10, y0 = VH - fs - 26;
-      g.fillStyle = rgb(col); g.fillRect(x, y0, w, fs + 14); g.fillStyle = '#000'; g.fillRect(x + 3, y0 + 3, w - 6, fs + 8);
-      g.fillStyle = '#fff'; g.fillText(label, x + 32, y0 + 7 + fs / 2); this.tierBadge(g, Sd.ab, x + 9, y0 + 7 + fs / 2 - 9, 18);
-      g.font = `${Math.round(fs * 0.7)}px BoldPixels, ui-monospace, monospace`; g.textAlign = left ? 'left' : 'right'; g.fillStyle = '#000'; g.fillText(Sd.pl.p.name, (left ? x : x + w) + 1, y0 - 9); g.fillStyle = '#fff'; g.fillText(Sd.pl.p.name, left ? x : x + w, y0 - 10); g.textAlign = 'left';
-      g.font = `${fs}px BoldPixels, ui-monospace, monospace`;
-    };
-    plate(S1, dirx > 0); plate(S2, dirx < 0);
-    if (c.stage === 'approach' || c.stage === 'play') { g.font = `${fs * 2}px BoldPixels, ui-monospace, monospace`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.globalAlpha = vis * (c.stage === 'approach' ? Math.min(1, c.ts * 3) : 1); g.fillText('VS', cx, VH * 0.22); g.textAlign = 'left'; }
-    if (res) {
-      const v = c.result === 'break' ? (c.keeper ? 'GOAL BOUND!' : 'BREAKTHROUGH!') : c.keeper ? 'DENIED!' : 'LOCKED DOWN!', col = c.result === 'break' ? c1 : c2, pop = Math.min(1, c.ts / 0.15);
-      g.globalAlpha = vis; g.font = `${Math.round(fs * 2 * (1.4 - 0.4 * pop))}px BoldPixels, ui-monospace, monospace`; g.textAlign = 'center';
-      g.fillStyle = '#000'; g.fillText(v, cx + 3, VH * 0.26 + 3); g.fillStyle = rgb(col); g.fillText(v, cx, VH * 0.26); g.textAlign = 'left';
-    }
-    g.restore();
-  }
-  updateCut(dt) {
-    const c = this.cut;
-    if (c.clash) return this.updateClash(dt);
-    if (c.shout) { c.t += dt; if (c.t > c.dur) this.endCut(); return; }
-    c.t += dt;
-    if (c.stage === 'panel') { c.tPanel += dt; if (c.tPanel > 1.05) { c.stage = 'in'; c.tIn = 0; } return; }
-    if (c.stage === 'in' || c.stage === 'play') c.tShout = (c.tShout || 0) + dt;
-    if (c.stage === 'load') { c.tIn = 0; if (c.t > 1.6) this.endCut(); return; }
-    if (c.stage === 'in') { c.tIn = (c.tIn || 0) + dt; if (c.tIn > 0.22) c.stage = 'play'; return; }
-    if (c.stage === 'play') {
-      c.ft += dt * 1000 * (c.duel ? 0.7 : 1); c.tPlay = (c.tPlay || 0) + dt * (c.duel ? 0.7 : 1);
-      while (c.f < c.a.frames && c.ft >= c.a.durations[c.f]) { c.ft -= c.a.durations[c.f]; c.f++; }
-      if (c.f >= c.a.frames) { c.f = c.a.frames - 1; if (c.duel && !c.held) { c.held = true; c.stage = 'hold'; c.tHold = 0; } else { c.stage = 'out'; c.tOut = 0; } }
-      return;
-    }
-    if (c.stage === 'hold') { c.tHold += dt; c.tPlay += dt; if (c.tHold > 0.75) { c.stage = 'out'; c.tOut = 0; } return; }
-    if (c.stage === 'out') { c.tOut += dt; c.tPlay = (c.tPlay || 0) + dt; if (c.tOut > 0.45) this.endCut(); }
-  }
-  endCut() { this.cut = null; this.E.clearHighlight(); this.last = performance.now(); }
 
-  // close-up duel: the real grass under them, both players big, the move against the reaction, then the result
-  drawDuelCut(g, c) {
-    const D = c.duel, VW = this.VW, VH = this.VH, A = this.A;
-    const kin = c.stage === 'in' ? Math.min(1, (c.tIn || 0) / 0.22) : 1, kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.45) : 0, vis = kin * (1 - kout);
-    const S = Math.max(3, Math.round(VH * 0.42 / 36));                // a player ~40% of the screen tall
-    const dirx = c.dir === 'E' ? 1 : -1, cx = VW / 2, gy = Math.round(VH * 0.72), HD = D.hdir || c.dir;
-    g.save(); g.globalAlpha = vis;
-    // the pitch where it happens, blown up
-    const px = sx(c.pl.x), py = sy(c.pl.y), w = VW / S, h = VH / S;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(this.pitch, Math.round(px - w / 2), Math.round(py - h * 0.8), Math.ceil(w), Math.ceil(h), 0, 0, Math.ceil(w) * S, Math.ceil(h) * S);
-    const vg = g.createRadialGradient(cx, gy - 60, 40, cx, gy - 60, VW * 0.7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,6,12,0.75)');
-    g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
-    // speed lines in the hero's type colour behind the action
-    const col = c.ab ? TYPES[c.ab.type].col : c.col;
-    for (let i = 0; i < 18; i++) { const y = (i * 41) % VH, len = 60 + (i * 53) % 160, x = ((i * 131 - (c.t * 900 * dirx)) % (VW + 300) + VW + 300) % (VW + 300) - 150; g.fillStyle = rgba(col, 0.25); g.fillRect(Math.round(x), y, len, 2); }
-    // timeline: hero runs through the move and past; the opponent reacts at the beat
-    const a = c.a, hf = Math.min(c.f, a.frames - 1), tot = a.durations.reduce((x, y) => x + y, 0) / 1000;
-    const prog = Math.min(1, (c.tPlay || 0) / Math.max(0.3, tot)), after = c.stage === 'hold' || c.stage === 'out';
-    const beat = c.f >= D.beatF || after;
-    const travel = D.kind === 'dribble' ? 2.6 : 0.8;               // metres the attacker covers (ends past the defender)
-    const extra = after ? (c.tHold || 0) * 3 + (c.tOut || 0) * 3 : 0;
-    const heroX = cx + dirx * (-1.4 + prog * travel + extra) * PX * S, vsX = cx + dirx * 0.6 * PX * S;
-    const lane = D.kind === 'dribble' ? Math.round(Math.sin(Math.min(1, prog * 1.2) * Math.PI / 2) * 6 * S) : 0;
-    const shadow = (x, wd) => { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(Math.round(x - wd * S / 2), gy - S, Math.round(wd * S), 2 * S); };
-    const put = (atl, dir, f, cast, x, dy = 0) => { const img = this.req(atl, dir, f, cast); if (!img) return; const o = atl.origin[dir]; g.drawImage(img, Math.round(x - o[0] * S), Math.round(gy + dy - o[1] * S), atl.frame_w * S, atl.frame_h * S); };
-    // defender: braced before, then the stumble / ankle break, then dazed
-    let va, vf;
-    if (!beat) { va = D.pre; vf = Math.floor(c.t * 8) % va.frames; }
-    else {
-      if (c.beatT == null) c.beatT = c.t;
-      const dtb = (c.t - c.beatT) * 1000 * 0.7; let acc = 0, f = 0; while (f < D.post.frames - 1 && acc + D.post.durations[f] < dtb) { acc += D.post.durations[f]; f++; }
-      va = D.post; vf = f;
-      if (f >= D.post.frames - 1 && D.after && dtb > acc + 200) { va = D.after; vf = Math.floor(c.t * 9) % va.frames; }
-    }
-    // ball: under the hero's feet (dribble) or squirting loose (tackle)
-    const drawOrder = lane > 0 ? ['vs', 'hero'] : ['hero', 'vs'];
-    g.save(); g.translate(0, lane); shadow(heroX, 10); g.restore(); g.save(); g.translate(0, -Math.round(lane * 0.4)); shadow(vsX, 10); g.restore();
-    for (const who of drawOrder) {
-      if (who === 'vs') put(va, D.vdir, vf, D.vcast, vsX, -Math.round(lane * 0.4));
-      else if (after && D.kind === 'dribble' && A.run) put(A.run, HD, Math.floor(c.t * 12) % A.run.frames, c.cast, heroX, lane);
-      else put(a, HD, hf, c.cast, heroX, lane);
-    }
-    if (D.kind === 'dribble' && this.ballArt) { const BA = this.ballArt, bx = heroX + dirx * 0.55 * PX * S; g.drawImage(BA.img, (Math.floor(c.t * 10) % 2) * 5, 0, 5, 5, Math.round(bx - 2.5 * S), gy + lane - 5 * S, 5 * S, 5 * S); }
-    // the beat: impact flash and a dazed-stars ring over the defender
-    if (beat && c.beatT != null && c.t - c.beatT < 0.18) { g.fillStyle = 'rgba(255,255,255,' + (0.5 - (c.t - c.beatT) * 2.5) + ')'; g.fillRect(0, 0, VW, VH); }
-    if (beat && D.kind === 'dribble') {
-      const hy = gy - 34 * S;
-      for (let i = 0; i < 4; i++) { const an = c.t * 5 + i * 1.57, x = Math.round(vsX + Math.cos(an) * 9 * S), y = Math.round(hy + Math.sin(an) * 2.5 * S); g.fillStyle = i % 2 ? '#f8b800' : '#fcfcfc'; g.fillRect(x - S, y, 3 * S, S); g.fillRect(x, y - S, S, 3 * S); }
-    }
-    g.restore();
-    // caption plates: the move, then the verdict
-    g.save(); g.globalAlpha = 1 - kout;
-    const fs = VW < 700 ? 16 : 26; g.font = `${fs}px BoldPixels, ui-monospace, monospace`; g.textBaseline = 'middle';
-    const label = c.name.toUpperCase() + '!';
-    const lw = g.measureText(label).width + 34 + (c.ab ? 22 : 0), lx = dirx > 0 ? 10 : VW - lw - 10;
-    g.fillStyle = rgb(col); g.fillRect(lx, 12, lw, fs + 16); g.fillStyle = '#000'; g.fillRect(lx + 3, 15, lw - 6, fs + 10);
-    g.fillStyle = '#fff'; g.fillText(label, lx + 14 + (c.ab ? 22 : 0), 20 + fs / 2);
-    if (c.ab) this.tierBadge(g, c.ab, lx + 8, 20 + fs / 2 - 9, 18);
-    g.font = `${Math.round(fs * 0.7)}px BoldPixels, ui-monospace, monospace`;
-    g.fillStyle = '#fff'; g.fillText(`${c.pl.p.name}`, lx, fs + 42);
-    if (beat) {
-      const v = D.kind === 'dribble' ? (va === D.after || after ? `${D.vs.p.name.split(' ').pop().toUpperCase()} IS DAZED!` : 'CROSSED!') : 'TACKLED!';
-      const vw2 = g.measureText(v).width + 20, vx = dirx > 0 ? VW - vw2 - 10 : 10;
-      g.fillStyle = '#000'; g.fillRect(vx, VH - fs - 26, vw2, fs + 12); g.fillStyle = D.kind === 'dribble' ? '#f8b800' : '#e40058'; g.fillText(v, vx + 10, VH - fs / 2 - 20);
-    }
-    g.restore();
-  }
 
   // ---------------------------------------------------------------- draw
   sprite(g, a, dir, f, cast, x, y, ox, oy, L = null) {
@@ -1658,9 +1291,51 @@ export class LiveMatch {
     const o = a.origin[dir];
     if (L) { L.lastI = img; L.lastOx = o[0]; L.lastOy = o[1]; }
     const tr = a.travel && a.travel[dir] && a.travel[dir][f];
+    if (L) { L.drawn = { a, dir, f, tr, x, y }; L.drawnT = this.t; }
     // travel: the actor's ground point moves inside the frame; keep the feet on the engine position
     g.drawImage(img, Math.round(sx(x) - ox - o[0] - (tr ? tr[0] : 0)), Math.round(sy(y) - oy - o[1] - (tr ? tr[1] : 0)));
     return true;
+  }
+
+  // where the ball is DRAWN: at the carrier's feet exactly as the art puts it (atlas.ball per frame), eased in on a new touch;
+  // otherwise its engine position. Returns world px (before the camera offset) plus height px and whether it is in front.
+  ballDraw() {
+    if (this._bdT === this.t && this._bd) return this._bd;
+    const b = this.E.ball, o = b.owner, ex = sx(b.x), ey = sy(b.y), ez = zpx(b.z);
+    let gx = ex, gy = ey, gz = ez, front = true, k = 0;
+    if (o && b.z < 0.35) {
+      const L = this.look.get(o), D = L && L.drawn;
+      if (D && this.t - L.drawnT < 0.1 && D.a.ball && D.a.ball[D.dir] && D.a.ball[D.dir][D.f]) {
+        const q = D.a.ball[D.dir][D.f], S = 1, tr = D.tr || [0, 0];            // sprites are drawn 1:1 on the world
+        if (this.glueOwner !== o) { this.glueOwner = o; this.glueK = 0; }
+        this.glueK = Math.min(1, (this.glueK || 0) + 0.12); k = this.glueK;
+        gx = sx(D.x) - tr[0] + q[0] * S; gy = sy(D.y) - tr[1] + q[1] * S; gz = (q[2] || 0) * S; front = q[3] !== false;
+      }
+      // a tackler's boot reaching it on his contact frame: the ball is drawn at his toe for that beat
+      for (const p of this.E.players) {
+        if (p.side === o.side || Math.hypot(p.x - b.x, p.y - b.y) > 2) continue;
+        const Lp = this.look.get(p), Dp = Lp && Lp.drawn, Ap = Lp && Lp.act;
+        if (!Dp || !Ap || Ap.a !== Dp.a || Dp.a.contactF == null || Dp.f !== Dp.a.contactF || !Dp.a.ball || !Dp.a.ball[Dp.dir] || this.t - Lp.drawnT > 0.1) continue;
+        const q = Dp.a.ball[Dp.dir][Dp.f]; if (!q) continue;
+        const tr = Dp.tr || [0, 0]; gx = sx(Dp.x) - tr[0] + q[0]; gy = sy(Dp.y) - tr[1] + q[1]; gz = q[2] || 0; k = Math.max(k, 0.85); break;
+      }
+    } else {
+      this.glueOwner = null;
+      // contact magnet: a free ball meeting a head, boot or glove on that move's contact frame is drawn exactly where the
+      // art touches it (eased over the frames around the touch), so headers, volleys and saves visibly connect
+      let best = null, bw = 0;
+      for (const p of this.E.players) {
+        const dd = Math.hypot(p.x - b.x, p.y - b.y); if (dd > 2.6) continue;
+        const L = this.look.get(p), D = L && L.drawn, A = L && L.act;
+        if (!D || !A || A.a !== D.a || D.a.contactF == null || !D.a.ball || !D.a.ball[D.dir] || this.t - L.drawnT > 0.1) continue;
+        const df = Math.abs(D.f - D.a.contactF); if (df > 1) continue;
+        const q = D.a.ball[D.dir][D.f]; if (!q) continue;
+        const w = (df === 0 ? 1 : 0.5) * Math.min(1, (2.6 - dd) / 1.2);
+        if (w > bw) { bw = w; const tr = D.tr || [0, 0]; best = { x: sx(D.x) - tr[0] + q[0], y: sy(D.y) - tr[1] + q[1], z: q[2] || 0 }; }
+      }
+      if (best) { gx = best.x; gy = best.y; gz = best.z; k = bw; }
+    }
+    this._bdT = this.t; return (this._bd = { x: ex + (gx - ex) * k, y: ey + (gy - ey) * k, z: ez + (gz - ez) * k, front: k > 0.5 ? front : true });
   }
 
   drawActor(g, L, x, y, ox, oy) {
@@ -1728,13 +1403,6 @@ export class LiveMatch {
       const i = new Image(); i.onload = () => { this.fxCache[file] = i; }; i.src = 'assets/fx/' + file;
     }
     return this.fxCache[file];
-  }
-  auraFor(pl) {
-    const p = this.popups && this.popups.find(q => q.pl === pl);
-    if (p) return { tier: p.ab.tier, type: p.ab.type, t: p.t, alpha: Math.max(0, 1 - Math.max(0, p.t - 1.2) / 0.4) };
-    const s = pl.ab && pl.ab.find(a => a.tier === 'S');
-    if (s && pl.spirit >= TIERS.S.cost && !this.replay) return { tier: 'B', type: s.type, t: this.t, alpha: 0.55 };
-    return null;
   }
   prism(t) { const h = (t * 1.3) % 1, f = k => Math.round(200 + 55 * Math.sin((h + k) * Math.PI * 2)); return [f(0), f(1 / 3), f(2 / 3)]; }
   drawAura(g, pl, layer, ox, oy) {
@@ -2010,7 +1678,7 @@ export class LiveMatch {
     if (!this.goalClips || !this.goalClips.length) return false;
     this.cv = canvas; canvas.width = this.VW; canvas.height = this.VH;
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
-    this.reel = this.goalClips.slice(); this.onReelEnd = onEnd; this.cut = null; this.E.clearHighlight();
+    this.reel = this.goalClips.slice(); this.onReelEnd = onEnd; this.spot = null; this.E.clearHighlight();
     try { this.audio.start(); } catch (e) { /* no audio */ }
     this.running = true; this.last = performance.now(); this.doneFired = true;
     requestAnimationFrame(ts => this.loop(ts));
@@ -2033,7 +1701,7 @@ export class LiveMatch {
   viewOffsetRaw() {
     const sl = this.slack || [0, 0], sf = this.safe || { l: 0, r: 0 };
     // the pitch image bounds the camera, except when the ball itself is beyond it: then it pans as far as needed
-    const b = this.E.ball, W = this.VW - (this.padR || 0), bx = sx(b.x), byy = sy(b.y) - b.z * ZP, m = 40;
+    const b = this.E.ball, W = this.VW - (this.padR || 0), bx = sx(b.x), byy = sy(b.y) - zpx(b.z), m = 40;
     const xmin = Math.min(-Math.max(sl[0], sf.l), bx - m), xmax = Math.max(this.pitch.width - this.VW + Math.max(sl[0], sf.r), bx - W + m);
     const ymin = Math.min(-sl[1], byy - m), ymax = Math.max(this.pitch.height - this.VH + sl[1], byy - this.VH + m);
     const ox = Math.round(Math.max(xmin, Math.min(xmax, sx(this.cam.x) - W / 2)));
@@ -2043,7 +1711,7 @@ export class LiveMatch {
   viewOffset() {
     const sl = this.slack || [0, 0], sf = this.safe || { l: 0, r: 0 };
     // the pitch image bounds the camera, except when the ball itself is beyond it: then it pans as far as needed
-    const b = this.E.ball, W = this.VW - (this.padR || 0), bx = sx(b.x), byy = sy(b.y) - b.z * ZP, m = 40;
+    const b = this.E.ball, W = this.VW - (this.padR || 0), bx = sx(b.x), byy = sy(b.y) - zpx(b.z), m = 40;
     const xmin = Math.min(-Math.max(sl[0], sf.l), bx - m), xmax = Math.max(this.pitch.width - this.VW + Math.max(sl[0], sf.r), bx - W + m);
     const ymin = Math.min(-sl[1], byy - m), ymax = Math.max(this.pitch.height - this.VH + sl[1], byy - this.VH + m);
     const ox = Math.round(Math.max(xmin, Math.min(xmax, sx(this.cam.x) - W / 2)));
@@ -2051,11 +1719,8 @@ export class LiveMatch {
     if (this.shake > 0 && !this.replay) { const k = Math.min(1, this.shake / 0.3) * 3; return [ox + Math.round((Math.random() - 0.5) * 2 * k), oy + Math.round((Math.random() - 0.5) * 2 * k)]; }
     return [ox, oy];
   }
-  edgeColour() {
-    try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(this.pitch, this.pitch.width - 2, this.pitch.height >> 1, 1, 1, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; } catch (e) { return '#2a3a2a'; }
-  }
   drawScene() {
-    const main = this.g, E = this.E, b = E.ball, zk = this.replay ? 1 : (this.zoomK || 1);
+    const main = this.g, E = this.E, b = E.ball, zk = this.replay ? (this.replay.zk || 1) : (this.zoomK || 1);
     let g = main;
     if (zk > 1.004) {                    // action zoom: draw the world off-screen, then blow up the middle of it
       if (!this.wc || this.wc.width !== this.VW || this.wc.height !== this.VH) { this.wc = document.createElement('canvas'); this.wc.width = this.VW; this.wc.height = this.VH; this.wcg = this.wc.getContext('2d'); this.wcg.imageSmoothingEnabled = false; }
@@ -2071,7 +1736,7 @@ export class LiveMatch {
     for (const pl of E.players) items.push({ y: pl.y, pl });
     if (E.leaving) for (const pl of E.leaving) items.push({ y: pl.y, pl });
     for (const o of this.refs) items.push({ y: o.y, o });
-    items.push({ y: b.y + 0.05, ball: true });
+    { const BD = this.ballDraw(); items.push({ y: b.owner && !BD.front ? b.owner.y - 0.02 : b.owner ? b.owner.y + 0.02 : b.y + 0.05, ball: true }); }
     if (!this.goalArt) items.push({ y: WID / 2 + GOAL_W / 2 + 0.01, goal: 0 }, { y: WID / 2 + GOAL_W / 2 + 0.01, goal: 1 });
     items.sort((p, q) => p.y - q.y);
     // with the art-team goals: everything behind a goal line is drawn first, then the goal overlays, then the rest
@@ -2088,7 +1753,7 @@ export class LiveMatch {
     // ball shadow shrinks as it rises
     if (!ballHidden && this.ballArt) {
       const BA = this.ballArt, a = Math.max(0.25, 1 - b.z * 0.18);
-      g.globalAlpha = a; g.drawImage(BA.sh, Math.round(sx(b.x) - ox - BA.sh.width / 2), Math.round(sy(b.y) - oy - BA.sh.height / 2)); g.globalAlpha = 1;
+      const BD = this.ballDraw(); g.globalAlpha = a; g.drawImage(BA.sh, Math.round(BD.x - ox - BA.sh.width / 2), Math.round(BD.y - oy - BA.sh.height / 2)); g.globalAlpha = 1;
     } else if (!ballHidden) { const s = Math.max(2, 5 - b.z * 0.8); g.fillStyle = '#00000055'; g.fillRect(Math.round(sx(b.x) - ox - s), Math.round(sy(b.y) - oy), Math.round(2 * s), 2); }
     // when the ball is re-spotted for a restart, fade the old one out where it stopped instead of a hard teleport
     if (this.lastB && b.dead && Math.hypot(b.x - this.lastB[0], b.y - this.lastB[1]) > 2) this.ghost = { x: this.lastB[0], y: this.lastB[1], t: this.t };
@@ -2113,7 +1778,7 @@ export class LiveMatch {
           g.fillStyle = '#000a'; g.fillText(nm, X + 1, Y + 1); g.fillStyle = it.pl.side === this.E.human ? '#fff' : '#cfd6e0'; g.fillText(nm, X, Y);
           g.textAlign = 'left';
         }
-        if (it.pl === carrier && !this.cut) {
+        if (it.pl === carrier) {
           const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) - 38;
           const kc = rgb(KIT_COLOURS[this.kitTeam[it.pl.side].kit.jersey]);
           g.fillStyle = '#0008'; g.fillRect(X - 2, Y + 1, 5, 1); g.fillRect(X - 1, Y + 2, 3, 1); g.fillRect(X, Y + 3, 1, 1);
@@ -2127,14 +1792,15 @@ export class LiveMatch {
         if (b.shot && b.shot.sss && !b.owner) {
           const F = this.fxImgP('ball_fire.png'), sp = Math.hypot(b.vx, b.vy);
           if (F && sp > 3) { const row = DIRS8.indexOf(dirFromVec(b.vx * PX, b.vy * PY)), fr = Math.floor(this.t * 20) % 6;
-            g.drawImage(F, fr * 56, row * 40, 56, 40, Math.round(sx(b.x) - ox - 28), Math.round(sy(b.y) - oy - b.z * ZP - 22), 56, 40); }
+            g.drawImage(F, fr * 56, row * 40, 56, 40, Math.round(sx(b.x) - ox - 28), Math.round(sy(b.y) - oy - zpx(b.z) - 22), 56, 40); }
         }
+        const BD = this.ballDraw();
         if (this.ballArt) {
           const BA = this.ballArt, f = Math.floor(this.ballRoll * 2) % BA.frames;
-          g.drawImage(BA.img, f * BA.frame, 0, BA.frame, BA.frame, Math.round(sx(b.x) - ox - BA.centre[0]), Math.round(sy(b.y) - oy - BA.frame + 1 - b.z * ZP), BA.frame, BA.frame);
+          g.drawImage(BA.img, f * BA.frame, 0, BA.frame, BA.frame, Math.round(BD.x - ox - BA.centre[0]), Math.round(BD.y - oy - BA.frame + 1 - BD.z), BA.frame, BA.frame);
         } else {
           const f = Math.floor(this.ballRoll) % 4;
-          g.drawImage(this.ballF[f], Math.round(sx(b.x) - ox - 4), Math.round(sy(b.y) - oy - 7 - b.z * ZP));
+          g.drawImage(this.ballF[f], Math.round(BD.x - ox - 4), Math.round(BD.y - oy - 7 - BD.z));
         }
       } else if (it.goal !== undefined) drawGoalFront(g, it.goal, ox, oy);
     }
@@ -2142,7 +1808,7 @@ export class LiveMatch {
     this.drawAbilityFX(g, ox, oy);
     this.drawAtmosphere(g, ox, oy);
     if (g !== main) {
-      const w = this.VW / zk, h = this.VH / zk, fx = this.zoomF ? this.zoomF[0] : this.VW / 2, fy = this.zoomF ? this.zoomF[1] : this.VH / 2;
+      const w = this.VW / zk, h = this.VH / zk, fx = !this.replay && this.zoomF ? this.zoomF[0] : this.VW / 2, fy = !this.replay && this.zoomF ? this.zoomF[1] : this.VH / 2;
       const x0 = Math.max(0, Math.min(this.VW - w, fx - w / 2)), y0 = Math.max(0, Math.min(this.VH - h, fy - h / 2));
       main.drawImage(this.wc, x0, y0, w, h, 0, 0, this.VW, this.VH);
       g = main;
@@ -2150,14 +1816,13 @@ export class LiveMatch {
     const H = this.hudG;
     if (H) {
       H.clearRect(0, 0, this.hudW, this.hudH);
-      if (!this.replay && !(this.cut && !this.cut.shout && this.cut.stage !== 'load')) {
+      if (!this.replay) {
         if ((this.hudChk = (this.hudChk || 0) + 1) % 30 === 0) this.placeHud();
         const vw = this.VW, vh = this.VH, sf0 = this.safe, hk = this.hudW / vw; this.VW = this.hudW; this.VH = this.hudH;
         if (sf0) this.safe = { l: Math.round(sf0.l * hk), r: Math.round(sf0.r * hk), t: Math.round(sf0.t * hk), b: Math.round(sf0.b * hk) };
         try { this.drawHUD(H); } finally { this.VW = vw; this.VH = vh; this.safe = sf0; }
       }
     } else if (!this.replay) this.drawHUD(g);
-    if (this.cut) this.drawCut(g);
     if (this.spot && !this.replay) this.drawSpot(main);
   }
 
@@ -2195,7 +1860,7 @@ export class LiveMatch {
     } else g.fillText(`${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`, 261, 28);
     // ball carrier name
     const c = E.ball.owner;
-    if (c && !this.cut) {
+    if (c) {
       g.font = '12px BoldPixels, ui-monospace, monospace';
       const w = g.measureText((c.ace ? '★ ' : '') + c.p.name + (c.zone ? '  ZONE' : '')).width + 46;
       g.fillStyle = '#0b0f14cc'; g.fillRect(12, this.VH - 36, w, 24);
@@ -2308,70 +1973,4 @@ export class LiveMatch {
     g.restore(); g.textAlign = 'left';
   }
 
-  tierBadge(g, ab, x, y, sz = 16) {
-    const T = TIERS[ab.tier], ty = TYPES[ab.type];
-    g.fillStyle = '#0b0f14'; g.fillRect(x - 1, y - 1, sz + 2, sz + 2);
-    g.fillStyle = rgb(T.col); g.fillRect(x, y, sz, sz);
-    g.fillStyle = '#0b0f14'; g.font = `${Math.round(sz * 0.8)}px BoldPixels, ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(ab.tier, x + sz / 2, y + sz / 2 + 1);
-    g.fillStyle = rgb(ty.col); g.fillRect(x + sz + 3, y, 4, sz);
-    g.textAlign = 'left';
-  }
-  drawCut(g) {
-    const c = this.cut;
-    if (c.clash) return this.drawClash(g);
-    if (c.shout) return this.drawShout(g, c, c.t, c.dur);
-    if (c.stage === 'load') return;
-    if (c.duel && c.stage !== 'panel') return this.drawDuelCut(g, c);
-    if (c.stage === 'panel') return this.drawShout(g, { pl: c.pl, other: c.other, text: c.name.toUpperCase() + '!', sub: c.pl.p.name, col: c.colT }, c.tPanel, 1.05);                       // nothing until the frames are ready (no empty band)
-    const kin = c.stage === 'in' ? Math.min(1, (c.tIn || 0) / 0.22) : 1;
-    const kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.45) : 0;
-    const vis = kin * (1 - kout);
-    g.save();
-    g.fillStyle = `rgba(5,6,12,${0.55 * vis})`; g.fillRect(0, 0, this.VW, this.VH);
-    // diagonal band in the player's colours with speed lines
-    const bh = 236 * vis, cy = this.VH / 2;
-    g.beginPath(); g.moveTo(0, cy - bh / 2 + 18); g.lineTo(this.VW, cy - bh / 2 - 18); g.lineTo(this.VW, cy + bh / 2 - 18); g.lineTo(0, cy + bh / 2 + 18); g.closePath();
-    g.fillStyle = '#0b0f14'; g.fill(); g.clip();
-    const dirx = c.side ? 1 : -1;
-    for (let i = 0; i < 26; i++) {
-      const y = cy - 130 + ((i * 37) % 260), len = 80 + (i * 53) % 220;
-      const x = ((i * 131 + c.t * 1400 * dirx) % (this.VW + 300) + this.VW + 300) % (this.VW + 300) - 150;
-      g.fillStyle = i % 3 ? rgb(c.col.map(v => v * 0.55)) : rgb(c.col2);
-      g.fillRect(Math.round(x), Math.round(y), len, i % 4 ? 2 : 4);
-    }
-    // the move, 2x, centred
-    const a = c.a, o = a.origin[c.dir];
-    const img = this.req(a, c.dir, Math.min(c.f, a.frames - 1), c.cast);
-    if (img) {
-      const S = Math.max(2, Math.min(5, Math.round(bh * 0.5 / 48)));
-      g.imageSmoothingEnabled = false;
-      g.drawImage(img, Math.round(this.VW / 2 - o[0] * S + (c.side ? 60 : -60)), Math.round(cy + bh * 0.36 - o[1] * S), a.frame_w * S, a.frame_h * S);
-    }
-    g.restore();
-    // move name plate
-    const slide = (1 - kin) * 400;
-    g.save(); g.globalAlpha = 1 - kout;
-    const fs = this.VW < 700 ? 18 : 30;
-    g.font = `${fs}px BoldPixels, ui-monospace, monospace`; g.textBaseline = 'middle';
-    const label = c.name.toUpperCase() + '!';
-    const w = g.measureText(label).width + 40 + (c.ab ? 24 : 0);
-    const x = c.side ? this.VW - w - 14 + slide : 14 - slide;
-    g.fillStyle = rgb(c.col); g.fillRect(x, cy - bh / 2 - 6, w, 44);
-    g.fillStyle = '#0b0f14'; g.fillRect(x + 4, cy - bh / 2 - 2, w - 8, 36);
-    g.fillStyle = '#fff'; g.fillText(label, x + 20 + (c.ab ? 24 : 0), cy - bh / 2 + 16);
-    if (c.ab) this.tierBadge(g, c.ab, x + 12, cy - bh / 2 + 6, 20);
-    g.font = '13px BoldPixels, ui-monospace, monospace'; g.fillStyle = '#cbbcff';
-    g.fillText(`#${c.pl.p.num} ${c.pl.p.name}`, x + 6, cy + bh / 2 + 18);
-    g.restore();
-    // A-tier: the name is shouted across the band as it opens
-    const ts = c.tShout || 0;
-    if (c.ab && c.ab.tier !== 'B' && !c.panels && ts < 0.75) {
-      const pop = ts < 0.12 ? 1.7 - ts / 0.12 * 0.7 : 1, a = Math.min(1, (0.75 - ts) / 0.2), size = Math.round(Math.min(54, this.VW * 0.065) * pop), col = TYPES[c.ab.type].col;
-      g.save(); g.globalAlpha = a; g.translate(this.VW / 2 + (ts < 0.3 ? (Math.random() - 0.5) * 4 : 0), cy - bh * 0.22); g.transform(1, 0, -0.22, 1, 0, 0);
-      g.font = `${size}px BoldPixels, ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.strokeStyle = '#000'; g.lineWidth = 11; g.strokeText(label, 3, 3); g.strokeStyle = rgb(col); g.lineWidth = 7; g.strokeText(label, 0, 0); g.fillStyle = '#fff'; g.fillText(label, 0, 0);
-      g.restore();
-    }
-  }
 }

@@ -1,8 +1,8 @@
 // Academy ladder: one hero you create, rookies who grow. Nine rungs from 3v3 to 11v11 over a fixed run of matches:
 // a win climbs a rung (and drafts a rookie when the next format needs one more body), a loss drops a rung.
 // Everyone earns experience; levels give the hero points to spend, and stats you use in matches grow by themselves.
-import { hasSSS, sssFor, SSS_CHANCE } from './ego.js';
-import { BUILDS, buildOf, defaultBuild, pointCost, USE_CAP, shapeHero, fixLoadout, isCore } from './builds.js';
+import { sssFor, SSS_CHANCE } from './ego.js';
+import { BUILDS, defaultBuild, pointCost, USE_CAP, shapeHero, fixLoadout, isCore } from './builds.js';
 import { RNG, makePlayer, makeTeam, autoLineup, formationsFor, overall, OUTFIELD_STATS, GK_STATS, ROLE_BOOST, CITY_NAMES, KIT_COLOURS, PATTERNS } from './data.js';
 
 export const STAGES = [3, 4, 5, 6, 7, 8, 9, 10, 11];

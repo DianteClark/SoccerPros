@@ -1,14 +1,6 @@
 {
- "image": "pitch.png",
  "base": "pitch_base.png",
- "base_variants": {
-  "checker": "pitch_base_checker.png",
-  "diagonal": "pitch_base_diagonal.png",
-  "rings": "pitch_base_rings.png",
-  "worn": "pitch_base_worn.png",
-  "wet": "pitch_base_wet.png",
-  "snow": "pitch_base_snow.png"
- },
+ "base_variants": {},
  "width": 1820,
  "height": 956,
  "margin": 70,

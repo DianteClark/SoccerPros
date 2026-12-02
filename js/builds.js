@@ -111,16 +111,6 @@ export function fixLoadout(p, overall) {
     lo.active = best ? best.id : null;
   }
 }
-// equipped abilities (ability objects) and traits (ids) for a player with a loadout
-export function equippedAbilities(p) {
-  const lo = p.loadout; if (!lo) return null;
-  return [lo.active, ...lo.passive].filter(x => x && !x.startsWith('t:')).map(id => ABILITY_BY_ID[id]).filter(Boolean);
-}
-export function equippedTraits(p) {
-  if (p.loadout) return p.loadout.passive.filter(x => x && x.startsWith('t:')).map(x => x.slice(2)).filter(id => TRAITS[id]);
-  return [];
-}
-export const slotLabel = x => x ? (x.startsWith('t:') ? TRAITS[x.slice(2)]?.name : ABILITY_BY_ID[x]?.name) || x : '—';
 export const slotDesc = x => x ? (x.startsWith('t:') ? TRAITS[x.slice(2)]?.desc : ABILITY_BY_ID[x]?.desc) || '' : '';
 
 // starting spread for a new hero of this build: core stats high, support up a little, the rest lower, overall 55

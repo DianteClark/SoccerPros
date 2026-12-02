@@ -9,8 +9,8 @@ import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
 import { ARENAS } from './engine.js';
 import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions, ABILITY_BY_ID } from './abilities.js';
-import { EGO, SSS, egoKind, sssFor, hasSSS, egoStatFor } from './ego.js';
-import { BUILDS, buildsFor, buildOf, pointCost, isCore, TRAITS, activeOptions, passiveOptions, fixLoadout, slotCount, slotLabel, slotDesc, lockedTraits } from './builds.js';
+import { EGO, SSS, egoKind, sssFor, egoStatFor } from './ego.js';
+import { BUILDS, buildsFor, buildOf, pointCost, isCore, TRAITS, activeOptions, passiveOptions, fixLoadout, slotCount, slotDesc, lockedTraits } from './builds.js';
 import * as CAMP from './campaign.js';
 import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover, aiTransfers, newBoard, boardReact, boardSeasonEnd, jobOffers } from './career.js';
 
