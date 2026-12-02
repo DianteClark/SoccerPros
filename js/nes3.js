@@ -13,6 +13,10 @@ const PATTERN = { stripes: 'stripes', pinstripes: 'stripes', wide_stripes: 'stri
 
 let SLOTS = null;
 const imgCache = new Map(), atlasCache = new Map(), sheetCache = new Map();
+// recoloured sheets are per player look: drop them between matches (and cap them during one) so phones don't run out of memory
+const SHEET_CAP = 700;
+export function nesTrim() { sheetCache.clear(); }
+function sheetPut(k, p) { sheetCache.set(k, p); if (sheetCache.size > SHEET_CAP) { const old = sheetCache.keys().next().value; sheetCache.delete(old); } }
 const loadImg = src => {
   if (!imgCache.has(src)) imgCache.set(src, new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
   return imgCache.get(src);
@@ -80,7 +84,7 @@ export function nesLook(player, team, opts = {}) {
 // whole composed sheet (all dirs x frames) for one atlas + look
 async function composeSheet(a, look) {
   const k = a.base + '|' + look.key;
-  if (sheetCache.has(k)) return sheetCache.get(k);
+  if (sheetCache.has(k)) { const v = sheetCache.get(k); sheetCache.delete(k); sheetCache.set(k, v); return v; }
   const p = (async () => {
     const dir = ROOT + a.name + '/', h = look.hairShape;
     const [body, hair, band, pat, fx, fxo, ft, fto] = await Promise.all([
@@ -111,7 +115,7 @@ async function composeSheet(a, look) {
     g.putImageData(d, 0, 0);
     return { body: c, fx, fxo, ft: tint(ft), fto: tint(fto), W, H };
   })();
-  sheetCache.set(k, p);
+  sheetPut(k, p);
   return p;
 }
 

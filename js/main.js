@@ -7,6 +7,7 @@ import { VERSION, BUILD } from './version.js';
 import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, HAIR_SHAPES } from './nes3.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
+import { ARENAS } from './engine.js';
 import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions, ABILITY_BY_ID } from './abilities.js';
 import { EGO, SSS, egoKind, sssFor, hasSSS, egoStatFor } from './ego.js';
 import { BUILDS, buildsFor, buildOf, pointCost, isCore, TRAITS, activeOptions, passiveOptions, fixLoadout, slotCount, slotLabel, slotDesc, lockedTraits } from './builds.js';
@@ -197,7 +198,7 @@ function heroTeam(t, tb) {
 }
 
 // ---------------------------------------------------------------- friendly / exhibition
-const exSel = { home: null, away: null, hf: null, af: null, hm: 'balanced', am: 'balanced', size: 11 };
+const exSel = { home: null, away: null, hf: null, af: null, hm: 'balanced', am: 'balanced', size: 11, arena: '', wx: '' };
 window.__W = () => W; window.__show = (s, a) => show(s, a);
 function allTeams() { return W.teams.concat(W.clubs || []); }
 function screenExhibition(s) {
@@ -219,7 +220,12 @@ function screenExhibition(s) {
     s.innerHTML = '';
     s.append(el('div', { class: 'panel' }, el('h2', {}, 'Friendly match'), el('p', { class: 'dim' }, 'You manage the home side from the touchline: change shape, mentality and subs live. Nothing here affects your career.')),
       el('div', { class: 'row', style: 'justify-content:center;gap:6px;margin:6px 0' }, el('span', { class: 'dim' }, 'Format'),
-        ...[5, 8, 11].map(n => el('button', { class: 'small' + (exSel.size === n ? ' gold' : ''), onclick: () => { exSel.size = n; exSel.hf = exSel.af = null; draw(); } }, `${n}v${n}`))),
+        ...[5, 8, 11].map(n => el('button', { class: 'small' + (exSel.size === n ? ' gold' : ''), onclick: () => { exSel.size = n; exSel.hf = exSel.af = null; draw(); } }, `${n}v${n}`)),
+        el('span', { class: 'dim', style: 'margin-left:10px' }, 'Arena'),
+        el('select', { onchange: e => { exSel.arena = e.target.value; draw(); } }, el('option', { value: '' }, "Home team's"), ...Object.entries(ARENAS).map(([k, a]) => el('option', exSel.arena === k ? { value: k, selected: '' } : { value: k }, a.name))),
+        el('span', { class: 'dim' }, 'Weather'),
+        el('select', { onchange: e => { exSel.wx = e.target.value; } }, ...[['', 'Matchday'], ['clear', 'Clear'], ['rain', 'Rain'], ['snow', 'Snow'], ['heat', 'Heat'], ['cold', 'Freezing'], ['fog', 'Fog']].map(([k, l]) => el('option', exSel.wx === k ? { value: k, selected: '' } : { value: k }, l)))),
+      exSel.arena ? el('div', { class: 'dim', style: 'text-align:center;font-size:11px' }, ARENAS[exSel.arena].desc) : '',
       el('div', { class: 'grid2' }, pick('home', 'hf', 'hm', 'Home · you manage'), pick('away', 'af', 'am', 'Away')),
       el('div', { class: 'row', style: 'justify-content:center;gap:12px;margin-top:8px' },
         el('button', { class: 'gold big', onclick: () => go(true) }, icon('play', 'sm'), ' Kick off'),
@@ -237,7 +243,7 @@ function screenExhibition(s) {
       return t;
     };
     const home = clone(exSel.home, exSel.hf, exSel.hm), away = clone(exSel.away, exSel.af, exSel.am);
-    show('match', { watch, fixture: { home, away, exhibition: true } });
+    show('match', { watch, fixture: { home, away, exhibition: true, arena: exSel.arena || null, wx: exSel.arena === 'dome' ? null : exSel.wx || null } });
   };
   draw();
 }
@@ -842,7 +848,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   let finished = false;
   const finish = res => {
     if (finished) return; finished = true;
-    if (!nf.exhibition && !nf.campaign) applyLive(res, nf.home, nf.away); commit(res); res.reel = lm; showResult(s, nf, res);
+    if (!nf.exhibition && !nf.campaign) applyLive(res, nf.home, nf.away); commit(res); res.reel = lm; lm.keepAfterStop = true; showResult(s, nf, res);
   };
   const speedBtns = [1, 2, 4].map(k => el('button', { class: 'small' + (k === 1 ? ' on' : ''), onclick: e => {
     if (!view) return; view.speed = k; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }, `${k}x`));
@@ -869,7 +875,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   s.append(cv, bar, mgrid, ticker, pauseBadge);
   const SHOW = new Set(['vision', 'link', 'solo', 'gauntlet', 'beaten', 'zone', 'ego', 'sss', 'sss_chain', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
-    weatherSeed: fixtureSeed,
+    weatherSeed: fixtureSeed, arena: nf.arena || null, wx: nf.wx || null,
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
       if (!e.text || !SHOW.has(e.type)) return;
@@ -1156,7 +1162,7 @@ function showResult(s, nf, res) {
         e.target.replaceWith(cv);
         res.reel.playHighlights(cv, () => { cv.replaceWith(el('div', { class: 'dim', style: 'text-align:center' }, 'End of highlights')); res.reel.audio.stop(); });
       } }, `▶ Watch goal highlights (${res.reel.goalClips.length})`) : '',
-      el('button', { class: 'primary', onclick: () => { if (res.reel) res.reel.stop(); show(nf.campaign ? 'campaign' : nf.exhibition ? 'exhibition' : W.myTeam == null ? 'start' : 'hub'); } }, 'Continue'))));
+      el('button', { class: 'primary', onclick: () => { if (res.reel) { res.reel.keepAfterStop = false; res.reel.stop(); } show(nf.campaign ? 'campaign' : nf.exhibition ? 'exhibition' : W.myTeam == null ? 'start' : 'hub'); } }, 'Continue'))));
   // player ratings from the live engine
   if (res.ratings) {
     const R = res.ratings, all = Object.keys(R).map(Number);

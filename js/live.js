@@ -5,9 +5,10 @@
 import { dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { EGO, SSS } from './ego.js';
+import { ARENAS } from './engine.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
-import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, nesPrefetch, NES_BASE, NES_LIVE, setTint } from './nes3.js';
+import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, nesPrefetch, NES_BASE, NES_LIVE, setTint, nesTrim } from './nes3.js';
 import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
@@ -162,7 +163,10 @@ async function loadArtPitch(home, away, deco = true, weather = {}, week = null) 
     const V = meta.base_variants || {};
     const pick = weather.snow && V.snow ? V.snow : weather.rain && V.wet ? V.wet : week != null && week >= 24 && V.worn ? V.worn : [null, V.checker, V.diagonal, V.rings][home.id % 4] || null;
     let base;
-    try { base = await img(pick || meta.base || meta.image); } catch (e) { base = await img(meta.base || meta.image); }
+    // arena turf drawn by the art team (assets/pitch/arenas/<name>/), when it exists for this surface
+    const AR = { worn: 'worn_park', turf: 'artificial_turf', dry: 'desert_heat' }[weather.surface] || (weather.snow ? 'snow' : weather.dome ? 'dome' : null);
+    if (AR && LEN > 72) { try { base = await img(`arenas/${AR}/pitch_base.png`); } catch (e) { base = null; } }
+    if (!base) try { base = await img(pick || meta.base || meta.image); } catch (e) { base = await img(meta.base || meta.image); }
     // smaller formats: centred crop of the grass plus the real edges (surround, goal-mouth shadows) from the art
     const c = document.createElement('canvas'); c.width = W2; c.height = H2;
     const g = c.getContext('2d'), ox0 = Math.round(dW / 2);
@@ -172,6 +176,12 @@ async function loadArtPitch(home, away, deco = true, weather = {}, week = null) 
       g.drawImage(base, ox0, 0, W2, E, 0, 0, W2, E); g.drawImage(base, ox0, Hb - E, W2, E, 0, H2 - E, W2, E);
       g.drawImage(base, 0, dH, E, H2, 0, 0, E, H2); g.drawImage(base, Wb - E, dH, E, H2, W2 - E, 0, E, H2);
       for (const [sx0, sy0, dx, dy] of [[0, 0, 0, 0], [Wb - E, 0, W2 - E, 0], [0, Hb - E, 0, H2 - E], [Wb - E, Hb - E, W2 - E, H2 - E]]) g.drawImage(base, sx0, sy0, E, E, dx, dy, E, E);
+    }
+    // until every arena has its own art: tint the grass to read as the surface
+    if (!base.src || !/arenas\//.test(base.src)) {
+      const T = { turf: 'rgba(40,140,90,0.16)', dry: 'rgba(200,170,80,0.26)', worn: 'rgba(110,90,50,0.16)' }[weather.surface];
+      if (T) { g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = T; g.fillRect(M, M, W2 - 2 * M, H2 - 2 * M); g.restore(); }
+      if (weather.surface === 'worn') { g.fillStyle = 'rgba(95,70,40,0.35)'; for (const gx of [M, W2 - M]) { g.beginPath(); g.ellipse(gx + (gx === M ? 40 : -40), H2 / 2, 46, 70, 0, 0, Math.PI * 2); g.fill(); } }
     }
     const LC = meta.line_colour || {}, lc = (weather.snow && LC.snow) || LC.default || [242, 247, 238];
     drawMarkings(g, `rgb(${lc[0]},${lc[1]},${lc[2]})`);
@@ -285,7 +295,7 @@ function official(id, skin, kitCol = 3) {
 
 // ---------------------------------------------------------------- the view
 export class LiveMatch {
-  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1, knockout = false, week = null, weatherSeed = null } = {}) {
+  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1, knockout = false, week = null, weatherSeed = null, arena = null, wx = null } = {}) {
     this.crests = crests || [];
     this.audio = new MatchAudio();
     // phones get a closer camera (fewer metres on screen, bigger players)
@@ -294,7 +304,8 @@ export class LiveMatch {
     this.g = canvas.getContext('2d'); this.g.imageSmoothingEnabled = false;
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
-    this.E = new Engine(home, away, seed, { human, knockout, week, deferCuts: true, weatherSeed });
+    nesTrim();                                                     // last match's recoloured sheets are not needed any more
+    this.E = new Engine(home, away, seed, { human, knockout, week, deferCuts: true, weatherSeed, arena, wx });
     this.week = week;
     setPitch(sizeOf(home, away));
     this.pitch = drawPitch(home, away);
@@ -324,7 +335,7 @@ export class LiveMatch {
     // officials: referee + two assistants on the diagonal system
     this.refs = [
       { kind: 'ref', x: LEN / 2 - 6, y: WID / 2 + 8, vx: 0, vy: 0, ...official('ref', 2, refKit) },
-      { kind: 'ar', top: true, x: LEN * 0.75, y: -1.2, vx: 0, vy: 0, ...official('ar1', 4, refKit) },
+      { kind: 'ar', top: true, x: LEN * 0.75, y: -0.55, vx: 0, vy: 0, ...official('ar1', 4, refKit) },
       { kind: 'ar', top: false, x: LEN * 0.25, y: WID + 1.2, vx: 0, vy: 0, ...official('ar2', 1, refKit) },
     ];
     for (const o of this.refs) o.look = { dir: 'S', cand: null, candT: 0, phase: 0, act: null, cast: { main: { player: o.player, team: o.team } } };
@@ -551,7 +562,20 @@ export class LiveMatch {
     const step = () => { if (!this.running) return; for (let i = 0; i < 4 && jobs.length; i++) this.load(...jobs.shift()); if (jobs.length) setTimeout(step, 30); };
     setTimeout(step, 1500);
   }
-  stop() { this.running = false; this.audio.stop(); if (this.hud) { this.hud.remove(); this.hud = null; this.hudG = null; } }
+  stop() {
+    this.running = false; this.audio.stop(); if (this.hud) { this.hud.remove(); this.hud = null; this.hudG = null; }
+    if (this.keepAfterStop) return;                     // the highlights reel still needs its art
+    this.release();
+  }
+  // free the big canvases now instead of waiting for GC (phones run out of canvas memory after a few matches otherwise)
+  release() {
+    const kill = c => { if (c && c.getContext) { c.width = 0; c.height = 0; } };
+    kill(this.pitch); kill(this.wc); kill(this.lightMap); (this.crowd || []).forEach(kill);
+    if (this.cardCache) for (const v of this.cardCache.values()) kill(v);
+    if (this.ready) for (const v of this.ready.values()) kill(v);
+    this.ready = new Map(); this.promises = new Map(); this.cardCache = null; this.crowd = []; this.lightMap = null;
+    nesTrim();
+  }
 
   skip() {
     this.stop();
@@ -633,7 +657,7 @@ export class LiveMatch {
       if (e.type === 'halftime' || e.type === 'fulltime') this.showCard(e.type === 'halftime' ? 'half_time' : 'full_time', null, { scale: 1, dur: this.statCard ? this.statCard.dur : 3, y: 20 });
       if (['halftime', 'fulltime', 'kickoff'].includes(e.type) && this.statCard && e.type !== 'kickoff') { /* card shows instead of banner */ }
       else if (['halftime', 'fulltime', 'kickoff'].includes(e.type)) {
-        const W = this.E.weather, cond = e.type === 'kickoff' ? [W.night ? 'Under the lights' : null, W.snow ? 'Snow' : W.rain ? 'Rain' : W.overcast ? 'Overcast' : null].filter(Boolean).join(' · ') : '';
+        const W = this.E.weather, cond = e.type === 'kickoff' ? [ARENAS[W.arena] ? ARENAS[W.arena].name : null, W.night ? 'Under the lights' : null, { snow: 'Snow', rain: 'Rain', heat: 'Heat', cold: 'Freezing', fog: 'Fog', dome: 'Perfect conditions' }[W.kind] || (W.overcast ? 'Overcast' : null)].filter(Boolean).join(' · ') : '';
         this.banner = { text: e.text + (cond ? '  ·  ' + cond : ''), t: 0, dur: 2.6 };
       }
       else if (e.type === 'save' || e.type === 'post' || e.type === 'bar') this.excite = Math.max(this.excite, 1.5);
@@ -681,9 +705,17 @@ export class LiveMatch {
       this.rcam = { x: b0[0], y: b0[1], vx: 0, vy: 0 };
       return;
     }
-    if (E.highlight) { this.beginHighlight(E.highlight); if (this.cut) return; }
-    // hit-stop: a beat of slow motion as the ball hits the net
-    const slow = this.slowmo > 0 ? 0.28 : 1; if (this.slowmo > 0) this.slowmo -= dt;
+    if (E.highlight) this.beginSpot(E.highlight);
+    // hit-stop / spotlight: slow motion is stepped smoothly (one small step per frame, not fewer whole steps)
+    const sp = this.spot; if (sp) this.updateSpot(dt);
+    const slow = this.spot ? this.spotSlow() : this.slowmo > 0 ? 0.28 : 1; if (this.slowmo > 0) this.slowmo -= dt;
+    if (slow < 0.99) {
+      const h = Math.min(STEP, dt * this.speed * slow);
+      E.step(h); this.animStep(h); if (E.highlight) this.beginSpot(E.highlight);
+      this.acc = 0;
+      this.flushEvents(); this.updateOfficials(dt * this.speed * slow); this.updateCamera(dt);
+      return;
+    }
     this.acc += dt * this.speed * slow;
     // frame-pacing: phones deliver ~16.7 ms frames with jitter; snap to whole steps so every displayed frame
     // advances the match exactly once (no 0-then-2 step judder against the moving camera)
@@ -692,7 +724,7 @@ export class LiveMatch {
     while (this.acc >= STEP && steps < 12) {
       E.step(STEP); this.acc -= STEP; steps++;
       this.animStep(STEP);
-      if (E.highlight) { this.acc = 0; break; }
+      if (E.highlight) { this.acc = 0; this.beginSpot(E.highlight); break; }
     }
     this.flushEvents();
     { const b = E.ball, dg = Math.min(b.x, LEN - b.x); this.audio.tension(Math.min(1, Math.max(0, (28 - dg) / 22) * 0.8 + this.excite * 0.2)); }
@@ -1000,7 +1032,7 @@ export class LiveMatch {
       else if (name === 'flip_throw') dir = pl.y < WID / 2 ? 'S' : 'N';
       else if (name.startsWith('catch') || name === 'parry' || name === 'punch' || name === 'smother') dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
       if (name.startsWith('header') && pl.face && !(bs > 1)) dir = dirFromVec(pl.face[0] * PX, pl.face[1] * PY);
-      const pk = pl.pendingKick, cf = a.contactF ?? (CONTACT[name] ? CONTACT[name] : 0);
+      const pk = pl.pendingKick || (pl.actLead ? { t: pl.actLead } : null), cf = a.contactF ?? (CONTACT[name] ? CONTACT[name] : 0); pl.actLead = 0;
       // instant contacts (headers, traps, steals) start two frames before the touch so the reach still reads
       const f0 = pk ? 0 : Math.max(0, Math.min(a.frames - 1, cf ? cf - 2 : 0));
       let rate = 1;
@@ -1056,7 +1088,7 @@ export class LiveMatch {
         // follow the second-last defender of the side defending this AR's half
         // 8v8 has no offside: linesmen just shadow play in their half
         tx = o.top ? Math.max(LEN / 2, b.x) : Math.min(LEN / 2, b.x);
-        ty = o.top ? -1.4 : WID + 1.4;
+        ty = o.top ? -0.55 : WID + 1.1;                    // on the touchline strip, in front of the boards (not up in the crowd)
       }
       const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy);
       const want = Math.min(o.kind === 'ref' ? 6.5 : 7, d * 1.5);
@@ -1121,8 +1153,15 @@ export class LiveMatch {
         if (nd < 3.4 || shooting) { wantZ = shooting ? 1.35 : 1.45; focus = near && nd < 3.4 ? [(o.x * 0.35 + near.x * 0.25 + b.x * 0.4), (o.y * 0.35 + near.y * 0.25 + by * 0.4)] : [b.x, by]; }
       }
       if (this.zoomHold > this.t && b.owner) { wantZ = Math.max(wantZ, 1.4); focus = focus || [b.x, by]; }
-      if (this.cut || this.speed > 2 || Math.hypot(b.vx, b.vy) > 11) wantZ = 1;
-      const kz = 1 - Math.exp(-dt / (wantZ > (this.zoomK || 1) ? 0.45 : 0.22));
+      if (this.cut || this.speed > 2 || (!this.spot && Math.hypot(b.vx, b.vy) > 11)) wantZ = 1;
+      // spotlight close-up: right in on the real moment (subject, opponent/keeper and ball)
+      if (this.spot && this.speed <= 2) {
+        const S = this.spot, P = S.pl, O = S.other, bw = b.owner ? 0.35 : 0.6;
+        const ws = [[P, O ? 0.4 : 0.6], [O, O ? 0.25 : 0], [{ x: b.x, y: by }, bw]].filter(q => q[0] && q[1] > 0), tw = ws.reduce((a, q) => a + q[1], 0);
+        focus = [ws.reduce((a, q) => a + q[0].x * q[1], 0) / tw, ws.reduce((a, q) => a + q[0].y * q[1], 0) / tw];
+        wantZ = S.zoom * Math.min(1, 0.4 + S.t * 3);
+      }
+      const kz = 1 - Math.exp(-dt / (this.spot ? 0.16 : wantZ > (this.zoomK || 1) ? 0.45 : 0.22));
       this.zoomK = (this.zoomK || 1) + (wantZ - (this.zoomK || 1)) * kz;
       if (this.zoomK < 1.003) this.zoomK = 1;
       const fb = focus || [b.x, by];
@@ -1151,7 +1190,82 @@ export class LiveMatch {
       if (BX < x0 + 16 || BX > x0 + wz - 16 || BY < y0 + 16 || BY > y0 + hz - 16) this.zoomK = Math.max(1, zk - dt * 4);
     }
   }
-  // ---------------------------------------------------------------- cut-ins
+
+  // ---------------------------------------------------------------- spotlight: the live close-up cut-in
+  // No freeze, no dark panel: the action starts at once, the camera dives in on the real spot, time slows,
+  // and you watch the move happen to the real opponent and ball. A title card rides on top.
+  beginSpot(h) {
+    const E = this.E, b = E.ball;
+    if (!h || h.kind === 'celebrate' || this.speed > 2) { E.clearHighlight(); return; }
+    const pl = h.player; if (!pl) { E.clearHighlight(); return; }
+    const opps = E.players.filter(o => o.side !== pl.side);
+    const cat = h.move ? MOVE_CAT[h.move] : null;
+    const shotLike = cat === 'shots' || (h.ability && h.ability.cat === 'shot') || h.ego === 'long' || h.sss === 'field_shot' || h.kind === 'pk';
+    let other = h.other && h.other !== pl ? h.other : null;
+    if (!other && pl.gk && b.shot) other = b.shot.by;                                // keeper: the shooter is in the shot
+    if (!other && shotLike) other = opps.find(o => o.gk);                            // shooter: the keeper is in the shot
+    if (!other) other = opps.filter(o => !o.gk).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0];
+    if (other && Math.hypot(other.x - pl.x, other.y - pl.y) > 14) other = shotLike || pl.gk ? other : null;
+    let text, sub = pl.p.name, card = null, col = this.typeCol(pl), tier = h.ability ? h.ability.tier : null;
+    if (h.kind === 'ego' || h.kind === 'sss') {
+      const D = h.kind === 'sss' ? SSS[h.sss] : EGO[h.ego];
+      text = h.kind === 'sss' ? D.short : D.text; sub = h.kind === 'sss' ? `${pl.p.name} · SSS` : `${pl.p.name} ${D.sub}`;
+      card = h.kind === 'sss' ? 'tier_sss' : 'tier_s'; if (h.kind === 'sss') col = [255, 236, 160]; tier = h.kind === 'sss' ? 'SSS' : 'S';
+    } else if (h.kind === 'zone') { text = 'ZONE'; sub = `${pl.p.name} has awakened`; card = 'tier_s'; tier = 'S'; }
+    else if (h.kind === 'gauntlet') { text = `1 VS ${h.n}`; sub = `${pl.p.name} · ${h.ability ? h.ability.name : ''}`; }
+    else if (h.kind === 'clash') { text = 'CLASH'; card = 'tier_a'; sub = `${pl.p.name} vs ${other ? other.p.name : ''}`; tier = 'A'; }
+    else { text = h.ability ? h.ability.name.toUpperCase() : prettyMove(h.move || 'skill').toUpperCase(); if (h.ability) col = TYPES[h.ability.type].col; card = tier === 'S' ? 'tier_s' : tier === 'A' ? 'tier_a' : null; }
+    const big = tier === 'SSS' || tier === 'S';
+    this.spot = { pl, other, text, sub, card, col, t: 0, min: big ? 1.5 : 1.1, max: shotLike || pl.gk ? 3.2 : big ? 2.4 : 1.8, zoom: big ? 2.15 : 1.9, slow: big ? 0.26 : 0.34, sss: h.kind === 'sss', shot: shotLike || pl.gk, out: 0 };
+    this.zoomHold = 0;
+    if (big) this.audio.roar && this.audio.roar();
+    E.clearHighlight();                                                                 // the real move plays now
+    this.last = performance.now();
+  }
+  updateSpot(dt) {
+    const S = this.spot, b = this.E.ball; S.t += dt;
+    const busy = (S.shot && (b.shot || (S.pl.pendingKick))) || S.pl.pendingKick || (this.lookOf(S.pl).act && S.t < S.max);
+    if (S.out > 0) { S.out += dt; if (S.out > 0.35) this.spot = null; return; }
+    if ((S.t > S.min && !busy) || S.t > S.max || this.E.pendingGoal || this.E.restart) S.out = 0.001;
+  }
+  spotSlow() {
+    const S = this.spot; if (!S) return 1;
+    const inK = Math.min(1, S.t / 0.18), outK = S.out > 0 ? Math.min(1, S.out / 0.35) : 0;
+    return 1 - (1 - S.slow) * inK * (1 - outK);
+  }
+  drawSpot(g) {
+    const S = this.spot; if (!S) return;
+    const VW = this.VW, VH = this.VH, a = Math.min(1, S.t / 0.15) * (S.out > 0 ? Math.max(0, 1 - S.out / 0.35) : 1);
+    const col = S.sss ? this.prism(this.t) : S.col;
+    g.save();
+    // light frame, not a blackout: a soft coloured vignette and a few speed streaks at the edges
+    const vg = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.max(VW, VH) * 0.7);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, rgba(col, 0.32 * a)); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
+    g.fillStyle = rgba([255, 255, 255], 0.18 * a);
+    for (let i = 0; i < 14; i++) { const y = ((i * 53 + Math.floor(this.t * 90) * 7) % VH), len = 30 + (i * 37) % 70, side = i % 2; g.fillRect(side ? VW - len : 0, y, len, 1); }
+    // letterbox bars for the slow-motion feel
+    const bar = Math.round(VH * 0.07 * a); g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, 0, VW, bar); g.fillRect(0, VH - bar, VW, bar);
+    // title: the drawn card if there is one, else the move's name, along the bottom
+    const M0 = S.card && this.cardMeta && this.cardMeta.cards[S.card], M_ = M0 && M0.frame_w <= VW * 0.26 ? M0 : null, cimg = M_ && this.cardCanvas(S.card, S.pl.side);   // only the small badges: big word-cards would cover the action
+    const by = VH - bar - 8;
+    g.globalAlpha = a;
+    if (cimg) {
+      let ms = S.t * 1000, f = 0; const tot = M_.durations.reduce((x, y) => x + y, 0);
+      if (ms < tot) { while (f < M_.frames - 1 && ms >= M_.durations[f]) { ms -= M_.durations[f]; f++; } } else f = M_.loop_from + Math.floor((ms - tot) / 80) % (M_.frames - M_.loop_from);
+      // bottom-left corner, clear of the action in the middle of the close-up
+      const sc = Math.max(1, Math.floor(Math.min(VW * 0.2 / M_.frame_w, VH * 0.14 / M_.frame_h))), w = M_.frame_w * sc, h = M_.frame_h * sc;
+      g.imageSmoothingEnabled = false; g.drawImage(cimg, f * M_.frame_w, 0, M_.frame_w, M_.frame_h, 10 + (this.safe ? this.safe.l : 0), Math.round(VH - bar - h - 4), w, h);
+      S.cardW = w;
+    }
+    // the move's name and the player, bottom-left beside the card, sliding in
+    const lx = 10 + (this.safe ? this.safe.l : 0) + (cimg ? (S.cardW || 0) + 8 : 0) + Math.round((1 - Math.min(1, S.t / 0.2)) * -40);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.font = '18px BoldPixels, ui-monospace, monospace'; g.fillStyle = '#000'; g.fillText(S.text, lx + 2, by + 2 - 14); g.fillStyle = rgb(col); g.fillText(S.text, lx, by - 14);
+    g.font = '11px BoldPixels, ui-monospace, monospace'; g.fillStyle = '#000'; g.fillText(S.sub, lx + 1, by + 1); g.fillStyle = '#fff'; g.fillText(S.sub, lx, by);
+    g.restore();
+  }
+
+  // ---------------------------------------------------------------- cut-ins (legacy panels; the spotlight replaced them)
   beginHighlight(h) {
     const E = this.E;
     if (h.kind === 'celebrate') { E.clearHighlight(); return; }
@@ -1768,6 +1882,29 @@ export class LiveMatch {
       // camera flashes in the stands
       if (oy < 70) for (let i = 0; i < 4; i++) if (Math.random() < 0.08 + this.excite * 0.1) { g.fillStyle = '#fff'; g.fillRect(Math.random() * VWp | 0, (Math.random() * (60 - oy)) | 0, 2, 2); }
     } else if (W.overcast) { g.fillStyle = 'rgba(40,52,66,0.07)'; g.fillRect(0, 0, VWp, VHp); }
+    // heat: a warm wash and a shimmering haze band low over the grass
+    if (W.heat) {
+      g.fillStyle = 'rgba(255,190,90,0.07)'; g.fillRect(0, 0, VWp, VHp);
+      g.save(); g.globalAlpha = 0.08;
+      for (let y = 0; y < VHp; y += 6) { const o = Math.sin(this.t * 3 + y * 0.09) * 1.5; g.drawImage(g.canvas, 0, y, VWp, 3, o, y, VWp, 3); }
+      g.restore();
+    }
+    // fog: drifting bands that thicken with distance from the camera centre
+    if (W.fog) {
+      const gr = g.createLinearGradient(0, 0, 0, VHp); gr.addColorStop(0, 'rgba(220,228,236,0.42)'); gr.addColorStop(0.5, 'rgba(220,228,236,0.16)'); gr.addColorStop(1, 'rgba(220,228,236,0.34)');
+      g.fillStyle = gr; g.fillRect(0, 0, VWp, VHp);
+      g.fillStyle = 'rgba(235,240,245,0.10)';
+      for (let i = 0; i < 5; i++) { const y = ((i * 97 + this.t * 6) % (VHp + 60)) - 30; g.fillRect(((this.t * 9 + i * 140) % (VWp + 200)) - 200, y, 260, 22); }
+    }
+    // cold: breath puffs from players who are running
+    if (W.cold && !W.dome) {
+      const P = this.breath || (this.breath = []);
+      if ((this.breathT = (this.breathT || 0) + 1) % 6 === 0) for (const pl of this.E.players) if (Math.hypot(pl.vx, pl.vy) > 3 && Math.random() < 0.25) P.push({ x: pl.x, y: pl.y, t: 0, d: pl.vx >= 0 ? 1 : -1 });
+      const dt = 1 / 60;
+      for (let i = P.length - 1; i >= 0; i--) { const q = P[i]; q.t += dt; if (q.t > 0.7) { P.splice(i, 1); continue; }
+        g.fillStyle = `rgba(255,255,255,${0.45 * (1 - q.t / 0.7)})`; const X = Math.round(sx(q.x) - ox + q.d * (6 + q.t * 10)), Y = Math.round(sy(q.y) - oy - 30 - q.t * 6); g.fillRect(X, Y, 3 + (q.t * 4 | 0), 2); }
+    }
+    if (W.dome) { g.fillStyle = 'rgba(255,250,235,0.04)'; g.fillRect(0, 0, VWp, VHp); }
     if (W.snow) {
       const D = this.flakes || (this.flakes = Array.from({ length: 160 }, () => ({ x: Math.random() * VWp, y: Math.random() * VHp, v: 30 + Math.random() * 40, ph: Math.random() * 6, s: Math.random() < 0.3 ? 2 : 1 })));
       const dt = Math.min(0.05, this.t - (this.snowT ?? this.t)); this.snowT = this.t;
@@ -1949,6 +2086,7 @@ export class LiveMatch {
       }
     } else if (!this.replay) this.drawHUD(g);
     if (this.cut) this.drawCut(g);
+    if (this.spot && !this.replay) this.drawSpot(main);
   }
 
   drawHUD(g) {

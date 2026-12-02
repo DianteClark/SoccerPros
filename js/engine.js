@@ -8,6 +8,16 @@ import { EGO, SSS, egoKind } from './ego.js';
 
 export const GOAL_W = 7.32, GOAL_H = 2.44;
 // pitch size follows the format: 3v3 is a cage, 8v8 is the full small-sided pitch (live bindings: importers see the change)
+// arenas: surface + climate. roll < 1 = faster ball (less friction), err > 1 = less accurate touches
+export const ARENAS = {
+  stadium: { name: 'Stadium', surface: 'grass', climate: 'temperate', roll: 1, err: 1, desc: 'Premium striped grass. Rain, fog and winter cold come and go.' },
+  park: { name: 'Park Ground', surface: 'worn', climate: 'temperate', roll: 1.12, err: 1.1, desc: 'Patchy grass, muddy goalmouths: bobbles, slips, a slower ball.' },
+  turf: { name: '4G Turf', surface: 'turf', climate: 'temperate', roll: 0.86, err: 0.95, desc: 'Artificial turf: fast, true roll; one-touch football flies.' },
+  desert: { name: 'Desert Bowl', surface: 'dry', climate: 'hot', roll: 0.93, err: 1, desc: 'Dry, hard and hot: the ball runs on, legs go early.' },
+  alpine: { name: 'Alpine Ground', surface: 'grass', climate: 'alpine', roll: 1.05, err: 1.05, desc: 'High and cold: snow, frozen pitches and breath in the air.' },
+  dome: { name: 'The Dome', surface: 'grass', climate: 'indoor', indoor: true, roll: 1, err: 0.97, desc: 'Indoors: no weather, perfect conditions every time.' },
+};
+export const arenaFor = t => t && t.arena && ARENAS[t.arena] ? t.arena : ['stadium', 'stadium', 'park', 'turf', 'desert', 'alpine', 'dome', 'stadium'][((t && t.id) || 0) % 8];
 export const PITCH_SIZES = { 2: [40, 26], 3: [44, 28], 4: [50, 32], 5: [56, 36], 6: [61, 39], 7: [67, 43], 8: [72, 46], 9: [84, 54], 10: [95, 61], 11: [105, 68] };
 export let LEN = 72, WID = 46, BOX_D = 12, BOX_HW = 13.5, SIX_D = 4, SIX_HW = 7, PEN_D = 8.5, CIRCLE_R = 7;
 let SC = LEN / 105;                       // tactical distances were tuned on a 105 m pitch
@@ -46,11 +56,26 @@ export class Engine {
     this.r = RNG(seed || 1);
     this.tr = RNG((seed || 1) * 13 + 1);                 // commentary wording only (keeps play deterministic)
     // matchday conditions (deterministic per fixture): rain makes the ball skid on
-    const wr = RNG(((opts.weatherSeed ?? seed) || 1) * 7 + 3), w1 = wr(), w2 = wr();
+    const wr = RNG(((opts.weatherSeed ?? seed) || 1) * 7 + 3), w1 = wr(), w2 = wr(), w3 = wr();
     const winter = opts.week != null && opts.week >= 11 && opts.week <= 19;
-    const snow = winter && wr() < 0.4;
-    this.weather = { night: w1 < 0.3, rain: !snow && w2 < 0.18, overcast: snow || w2 < 0.4, snow };
-    this.roll = ROLL * (this.weather.rain ? 0.72 : snow ? 1.45 : 1);
+    // the arena decides the surface and what weather is possible (a dome is always perfect)
+    const arena = ARENAS[opts.arena] ? opts.arena : arenaFor(home);
+    const A = ARENAS[arena];
+    let wx = opts.wx || null;
+    if (!wx) {
+      if (A.indoor) wx = 'dome';
+      else if (A.climate === 'hot') wx = w2 < 0.65 ? 'heat' : 'clear';
+      else if (A.climate === 'alpine') wx = w2 < (winter ? 0.6 : 0.3) ? 'snow' : w2 < 0.75 ? 'cold' : 'clear';
+      else wx = winter && w2 < 0.3 ? 'snow' : w2 < 0.2 ? 'rain' : w2 < 0.27 ? 'fog' : winter && w2 < 0.45 ? 'cold' : 'clear';
+    }
+    const snow = wx === 'snow';
+    this.arena = arena;
+    this.weather = { kind: wx, arena, surface: A.surface, night: !A.indoor && w1 < 0.3, rain: wx === 'rain', overcast: snow || wx === 'rain' || wx === 'fog' || (!A.indoor && w3 < 0.25), snow, heat: wx === 'heat', cold: wx === 'cold' || snow, fog: wx === 'fog', dome: !!A.indoor };
+    // the surface and the weather change how the ball runs and how players tire
+    this.roll = ROLL * (wx === 'rain' ? 0.72 : snow ? 1.45 : 1) * A.roll;
+    this.passErr = (wx === 'rain' ? 1.15 : snow ? 1.2 : wx === 'fog' ? 1.08 : 1) * A.err;
+    this.tire = wx === 'heat' ? 1.35 : wx === 'cold' ? 0.92 : 1;
+    this.slip = wx === 'rain' ? 0.04 : snow ? 0.05 : A.surface === 'worn' ? 0.02 : 0;
     this.teams = [home, away];
     this.clock = 0;                      // match seconds
     this.score = [0, 0];
@@ -465,7 +490,7 @@ export class Engine {
       tx = clamp(tx + target.vx * T * 0.85, 1, LEN - 1); ty = clamp(ty + target.vy * T * 0.85, 1.5, WID - 1.5);
     }
     const dx = tx - b.x, dy = ty - b.y, d = Math.max(0.5, hyp(dx, dy));
-    const err = (1 - pass) * (kind === 'long' || kind === 'cross' ? 0.13 : 0.07) * this.r.norm(0, 1) * (fx.acc || 1);
+    const err = (1 - pass) * (kind === 'long' || kind === 'cross' ? 0.13 : 0.07) * this.r.norm(0, 1) * (fx.acc || 1) * (this.passErr || 1);
     let spin = 0;
     if ((kind === 'cross' || kind === 'long') && d > 14) spin = (this.r() < 0.5 ? -1 : 1) * (1.2 + pass * 2.2);
     let ang = Math.atan2(dy, dx) + err;
@@ -547,7 +572,7 @@ export class Engine {
     const ty = WID / 2 + side * (GOAL_W / 2 - 0.45 - this.r() * 1.4);
     const tz = 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = (19 + s * 13 + this.r() * 3) * (fx.pace || 1);
-    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.18 + 0.032) * this.r.norm(0, 1) + (d > 18 ? 0.035 * (fx.acc ? Math.min(1, fx.acc * 1.5) : 1) * this.r.norm(0, 1) : 0);
+    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (this.passErr || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.18 + 0.032) * this.r.norm(0, 1) + (d > 18 ? 0.035 * (fx.acc ? Math.min(1, fx.acc * 1.5) : 1) * this.r.norm(0, 1) : 0);
     // sidespin: curl from outside the target line back in (finesse), stronger for curl specialists
     const curl = setPiece === 'penalty' ? 0 : (fx.curve ? 1 : this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * this.dirOf(pl.side) * (1.5 + s * 3) * (fx.curve || 1);
     let ang = Math.atan2(ty - b.y, gx - b.x) + err;
@@ -824,7 +849,7 @@ export class Engine {
   // the viewer calls this when a cut-in finishes (or is skipped): run the action it announced
   clearHighlight() {
     const h = this.highlight; this.highlight = null;
-    if (h && h.pending) { h.player.cd = 0.6; this.afterCut = true; h.pending(); this.afterCut = false; }
+    if (h && h.pending) { h.player.cd = 0.6; h.pending(); }                    // the action plays live under the close-up
   }
   queueHighlight(kind, pl, move, other = null) {
     this.highlight = { kind, player: pl, move, other };
@@ -1341,6 +1366,18 @@ export class Engine {
   }
 
   move(pl, dt, urgency) {
+    // keeper in flight: follow the dive arc, nothing else moves him until he lands
+    const F = pl.diveFly;
+    if (F) {
+      if (this.clock > F.land || this.restart) pl.diveFly = null;
+      else {
+        const u = clamp((this.clock - F.t0) / F.dur, 0, 1), e = 1 - (1 - u) * (1 - u) * (1 - u);
+        const nx = F.fx + (F.tx - F.fx) * e, ny = F.fy + (F.ty - F.fy) * e;
+        pl.vx = (nx - pl.x) / Math.max(dt, 1e-4); pl.vy = (ny - pl.y) / Math.max(dt, 1e-4); pl.x = nx; pl.y = ny;
+        if (u >= 1) { pl.vx *= 0.2; pl.vy *= 0.2; }
+        return;
+      }
+    }
     if (this.restart || this.pendingGoal) { pl.egoRun = null; pl.forcePass = null; }         // a stoppage ends the run (kick-offs must not wait on him)
     if (pl.egoRun && !pl.egoRun.carry && this.ball.owner !== pl) { if (this.clock < pl.egoRun.until) { pl.tx = pl.egoRun.x; pl.ty = pl.egoRun.y; urgency = 1; } else pl.egoRun = null; }
     const slow = (pl.stun > 0 ? (pl.crossed > this.clock ? 0.12 : 0.35) : 1) * (pl.plant > 0 ? (pl.plantK ?? 0.1) : 1) * (0.84 + 0.16 * pl.stamina);
@@ -1360,7 +1397,9 @@ export class Engine {
     if (al > amax) { pl.vx += ax / al * amax; pl.vy += ay / al * amax; } else { pl.vx = wx; pl.vy = wy; }
     pl.x = clamp(pl.x + pl.vx * dt, -2, LEN + 2); pl.y = clamp(pl.y + pl.vy * dt, -2, WID + 2);
     const v = hyp(pl.vx, pl.vy);
-    pl.stamina = clamp(pl.stamina - (pl.flags && pl.flags.engine ? 0.7 : 1) * (0.00055 + Math.max(0, v - 4) * 0.00035) * (pl.gk ? 0.3 : 1) * dt * TIME_SCALE / 12 * (1.12 - pl.s.speed / 600), 0.3, 1);
+    // wet, snowy or worn ground: a sprinter can lose his footing on a sharp turn
+    if (this.slip && v > 5.5 && !pl.gk && pl.plant <= 0 && pl.stun <= 0 && this.r() < this.slip * 0.06 * dt) { this.anim(pl, 'fall'); pl.stun = 0.8; pl.vx *= 0.3; pl.vy *= 0.3; if (this.ball.owner === pl) { this.ball.owner = null; this.ball.vx = pl.vx + this.r.norm(0, 1.5); this.ball.vy = pl.vy + this.r.norm(0, 1.5); } this.log('slip', pl.side, pl, this.say(`${pl.p.name} loses his footing!`, `${pl.p.name} slips on the ${this.weather.snow ? 'snow' : this.weather.rain ? 'wet grass' : 'bumpy pitch'}!`)); }
+    pl.stamina = clamp(pl.stamina - (pl.flags && pl.flags.engine ? 0.7 : 1) * (this.tire || 1) * (0.00055 + Math.max(0, v - 4) * 0.00035) * (pl.gk ? 0.3 : 1) * dt * TIME_SCALE / 12 * (1.12 - pl.s.speed / 600), 0.3, 1);
   }
 
   // a settled player still moves his position (stamina/clamps) without walking
@@ -1422,8 +1461,32 @@ export class Engine {
   }
 
 
+  // the header animation starts BEFORE the ball arrives, timed so the head meets it on the contact frame
+  headerAnticipate() {
+    const b = this.ball;
+    if (b.owner || b.z < 0.6 || this.restart) return;
+    const v2 = b.vx * b.vx + b.vy * b.vy; if (v2 < 4) return;
+    let best = null, bt = 0.6;
+    for (const pl of this.players) {
+      if (pl.gk || pl.stun > 0 || pl.plant > 0 || (pl.headAnt && this.clock - pl.headAnt < 1.2) || b.last === pl) continue;
+      const t = ((pl.x - b.x) * b.vx + (pl.y - b.y) * b.vy) / v2;
+      if (t < 0.14 || t > bt) continue;
+      const lx = b.x + b.vx * t - pl.x, ly = b.y + b.vy * t - pl.y, z = b.z + b.vz * t - 0.5 * G * t * t;
+      if (hyp(lx, ly) > 0.85 || z < 1.3 || z > 2.6) continue;
+      bt = t; best = pl;
+    }
+    if (!best) return;
+    const gx = this.goalX(best.side), inBox = Math.abs(best.x - gx) < BOX_D && Math.abs(best.y - WID / 2) < BOX_HW - 2, ours = b.last && b.last.side === best.side;
+    let rival = null, rd = 1.6;
+    for (const o of this.players) if (o.side !== best.side && !o.gk && !(o.stun > 0)) { const d = hyp(o.x - best.x, o.y - best.y); if (d < rd) { rd = d; rival = o; } }
+    best.headAnt = this.clock; best.actLead = bt;
+    best.face = [b.vx ? -b.vx : 1, -b.vy];
+    this.anim(best, rival ? 'aerial_win' : ours && !inBox ? 'flick_on' : inBox && ours ? 'header_attack' : 'header_defend');
+    best.headAntName = best.act;
+  }
   headers() {
     const b = this.ball;
+    this.headerAnticipate();
     if (b.owner || b.z < 1.3 || b.z > 2.7 || b.vz > 2) return;
     let best = null, bd = 1e9;
     const bsp = hyp(b.vx, b.vy) || 1;
@@ -1449,7 +1512,9 @@ export class Engine {
     const scorp = diving && !(inBox && b.last && b.last.side === best.side) && best.s.dribble > 72 && this.r() < 0.3;
     let rival = null, rd = 1.6;
     for (const o of this.players) if (o.side !== best.side && !o.gk && !(o.stun > 0)) { const d = hyp(o.x - best.x, o.y - best.y); if (d < rd) { rd = d; rival = o; } }
-    if (rival && !diving) {                           // they both go up: the winner rises higher, the loser is bumped
+    const pre = best.headAnt && this.clock - best.headAnt < 0.8;       // already rising for it (anticipated): keep that animation
+    if (pre && !diving) { if (rival && best.headAntName === 'aerial_win') { this.anim(rival, 'aerial_lose'); rival.stun = Math.max(rival.stun, 0.7); } }
+    else if (rival && !diving) {                           // they both go up: the winner rises higher, the loser is bumped
       this.anim(best, 'aerial_win'); this.anim(rival, 'aerial_lose'); rival.stun = Math.max(rival.stun, 0.7);
       rival.face = [b.x - rival.x, b.y - rival.y];
     } else if (!diving && !scorp && b.last && b.last.side === best.side && !inBox) this.anim(best, 'flick_on');                   // flicked on
@@ -1491,7 +1556,10 @@ export class Engine {
       if (pass && pass.untouchable && pl.side !== pass.by.side) continue;
       if (b.shot && b.shot.sss && !pl.gk && pl.side !== b.shot.by.side && b.z > 0.3) continue;   // an SSS shot flies over and through bodies
       const d = hyp(pl.x - b.x, pl.y - b.y);
-      const reach = pass && pass.lockBy === pl ? 3.2 : pl.gk && Math.abs(b.x - this.ownGoalX(pl.side)) < BOX_D ? 1.6 : 1.0;
+      // contact volumes that fit the body: a foot's stretch on the ground, the torso for chest/thigh height,
+      // a keeper's arms in his box; a locked pass (Kingmaker etc.) still finds its man
+      const kbox = pl.gk && Math.abs(b.x - this.ownGoalX(pl.side)) < BOX_D;
+      const reach = pass && pass.lockBy === pl ? 1.8 : kbox ? (b.z < 2.2 ? 1.5 : 1.0) : b.z < 0.45 ? 0.82 : b.z < 1.0 ? 0.6 : 0.45;
       if (d < reach && d < bd) { bd = d; best = pl; }
     }
     if (!best) return;
@@ -1799,7 +1867,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.58 + this.smallK * 0.13 - this.bigK * 0.065 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.58 + this.smallK * 0.13 - this.bigK * 0.045 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
     let kAbx = null;
     if (s.result === 'break') p *= 0.45;
@@ -1818,7 +1886,12 @@ export class Engine {
     const lineX = gx + this.dirOf(gk.side) * 0.5;
     const reachY = save ? yAt : gk.y + clamp(yAt - gk.y, -reach * 0.8, reach * 0.8) * 0.7;
     s.plan = { gk, save, hold, yAt, zAt, dx: (gk.x + lineX) / 2, dy: reachY, km: null };
-    if (Math.abs(yAt - gk.y) > 1.2 && !s.sss) { gk.diveDir = Math.sign(yAt - gk.y); gk.diveHigh = zAt > 1.3; gk.flying = Math.abs(yAt - gk.y) > 2.3 && zAt > 1.0; this.anim(gk, 'dive'); }
+    if (Math.abs(yAt - gk.y) > 1.2 && !s.sss) {
+      gk.diveDir = Math.sign(yAt - gk.y); gk.diveHigh = zAt > 1.3; gk.flying = Math.abs(yAt - gk.y) > 2.3 && zAt > 1.0; this.anim(gk, 'dive');
+      // a real dive: he launches after a beat and flies ACROSS the goal, arriving with the ball (or just short of it)
+      const fly = Math.max(0.22, tx - 0.1), to = clamp(reachY - gk.diveDir * 0.35, WID / 2 - GOAL_W / 2 - 0.6, WID / 2 + GOAL_W / 2 + 0.6);
+      gk.diveFly = { t0: this.clock + 0.06, dur: fly, fx: gk.x, fy: gk.y, tx: (gk.x + lineX) / 2, ty: to, land: this.clock + 0.06 + fly + 0.5 };
+    }
     const kms = this.unlocked(gk, 'keeper');
     let km = null;
     if (zAt > 1.8) km = kms.find(m => m === 'keeper_tip_post') || kms.find(m => m === 'keeper_fingertip');
@@ -1826,7 +1899,11 @@ export class Engine {
     else km = kms.find(m => m === 'keeper_low_dive') || kms.find(m => m === 'keeper_fingertip');
     if (st.save >= 92 && this.r() < 0.4) km = 'keeper_aura_wall';
     s.plan.km = kAbx && kAbx.move ? kAbx.move : km;
-    if (kAbx) { s.plan.kAb = kAbx; this.log('ability', gk.side, gk, `${gk.p.name}: ${kAbx.name}!`, { ability: kAbx.id, tier: kAbx.tier, abType: kAbx.type }); }
+    if (kAbx) {
+      s.plan.kAb = kAbx; this.log('ability', gk.side, gk, `${gk.p.name}: ${kAbx.name}!`, { ability: kAbx.id, tier: kAbx.tier, abType: kAbx.type });
+      // a keeper's A/S save gets the close-up: you watch him fly at the ball and meet it (or not)
+      if (kAbx.tier !== 'B' && !this.highlight && this.hlCooldown <= 200) { this.highlight = { kind: 'ability', player: gk, ability: kAbx, move: kAbx.move, other: s.by }; this.hlCooldown = 240; }
+    }
   }
 
   resolveSave() {
