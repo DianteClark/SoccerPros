@@ -404,8 +404,11 @@ export class LiveMatch {
       this.E.rootM[n] = { d: a.durations, r: a.root_local_m, cf: a.contactF ?? null };
     }
     // skill moves: the carrier's feet travel exactly as the art steps them up to the burst
-    for (const k of ['roulette', 'heel_chop', 'cruyff', 'drag_back', 'scoop_turn', 'nutmeg', 'la_croqueta', 'ball_roll', 'sombrero_flick', 'stepover', 'crossover', 'elastico']) {
-      const a = this.L[k]; if (a && a.root_local_m && a.durations) this.E.rootM['nes:' + k] = { d: a.durations, r: a.root_local_m, cf: a.contactF ?? null };
+    for (const k of ['roulette', 'heel_chop', 'cruyff', 'drag_back', 'scoop_turn', 'nutmeg', 'la_croqueta', 'ball_roll', 'sombrero_flick', 'stepover', 'crossover', 'elastico', 'phantom_step', 'fake_shot', 'burst_cut', 'burst_cut_R']) {
+      const a = this.L[k] || this.A[k]; if (!a || !a.durations) continue;
+      // a distance-loop sheet (crossover) carries its travel as a stride: spread it evenly over the frames
+      const r = a.root_local_m || (a.stride_m ? a.durations.map(() => [a.stride_m / a.frames, 0]) : null);
+      if (r) this.E.rootM['nes:' + k] = { d: a.durations, r, cf: a.contactF ?? null };
     }
     for (const [n, k] of Object.entries(LIVE_ACT)) if (this.L[k]) this.E.actT[n] = dur(this.L[k]);
     this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
@@ -825,7 +828,7 @@ export class LiveMatch {
         if (L.act && !L.act.hold && !L.act.holdEnd && !pl.rootAct && !pl.lunge && !pl.diveFly && !MOVING_ACT.test(L.act.a.name || '')) {
           const cf = L.act.a.contactF, past = cf != null ? L.act.f > cf : L.act.f >= 2, rsp = Math.hypot(pl.vx, pl.vy);
           if (past && rsp > 1.2 && !(pl.plant > 0)) L.act = null;
-        } else if (L.act && !L.act.hold && /(_run|aura_run|charge|surge)$/.test(L.act.a.name || '') && Math.hypot(pl.vx, pl.vy) > 1.5) {
+        } else if (L.act && !L.act.hold && (/(_run|aura_run|charge|surge|chase_recover)$/.test(L.act.a.name || '') || (/^burst_cut/.test(L.act.a.name || '') && L.act.f > (L.act.a.contactF ?? 3) && !pl.rootAct)) && Math.hypot(pl.vx, pl.vy) > 1.5) {
           L.act.dir = dirFromVec(pl.vx * PX, pl.vy * PY);        // a run-cycle act steers with the runner
         } else if (L.act && !L.act.hold && !pl.lunge && !pl.diveFly && !pl.rootAct && !/^(gk_|keeper|diving|cel_)/.test(L.act.a.name || '') && (L.act.a.contactF == null || L.act.f > L.act.a.contactF) && Math.hypot(pl.vx, pl.vy) > 2) {
           // running against the sprite after the touch (back on his feet and chasing): drop the tail
@@ -926,9 +929,9 @@ export class LiveMatch {
     const db = Math.hypot(b.x - pl.x, b.y - pl.y);
     // carrier under pressure: shield
     // ...and on the move: side-on, arm out, the ball on the far foot, stepping with him
-    if (b.owner === pl && sp >= 1.1 && sp < 3.4 && LV.shield_walk && !pl.pendingKick) {
+    if (b.owner === pl && Math.max(sp, Math.hypot(pl.vx, pl.vy)) >= 1.0 && sp < 3.4 && LV.shield_walk && !pl.pendingKick) {
       const [o, od] = E.nearestOpp(pl);
-      if (o && od < 1.6) { L.mode = 'shieldw'; L.modeA = LV.shield_walk; L.cyc2 = (L.cyc2 || 0) + sp * dt / (LV.shield_walk.stride_m || 1.375); return; }
+      if (o && od < 1.6) { L.mode = 'shieldw'; L.modeA = LV.shield_walk; L.cyc2 = (L.cyc2 || 0) + Math.max(sp, Math.hypot(pl.vx, pl.vy)) * dt / (LV.shield_walk.stride_m || 1.375); return; }
     }
     if (b.owner === pl && sp < 1.1 && LV.shield) {
       const [o, od] = E.nearestOpp(pl);
