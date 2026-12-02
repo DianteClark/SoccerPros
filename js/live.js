@@ -616,7 +616,7 @@ export class LiveMatch {
       const r = this.cv.getBoundingClientRect(), f = this.fitCss || [0, 0];
       if (Math.abs(r.width - f[0]) > 2 || Math.abs(r.height - f[1]) > 2) { this.fit(); this.onRefit && this.onRefit(); }
     }
-    if (this.paused) { this.last = performance.now(); return; }
+    if (this.paused) { this.last = performance.now(); this.updateCamera(dt); return; }
     if (this.cut) { this.updateCut(dt); return; }
     if (this.replay) {
       const R = this.replay;
@@ -1012,50 +1012,80 @@ export class LiveMatch {
 
   updateCamera(dt) {
     const E = this.E, b = E.ball, c = this.cam;
-    // action zoom: duels, wind-ups at goal, the moment after a defender is beaten
-    {
-      const o = b.owner; let want = 1, focus = null;
-      if (o && !E.restart && !E.pendingGoal) {
-        let near = null, nd = 9; for (const p of E.players) if (p.side !== o.side) { const d = Math.hypot(p.x - o.x, p.y - o.y); if (d < nd) { nd = d; near = p; } }
-        const shooting = o.pendingKick && Math.abs(o.x - E.goalX(o.side)) < 26;
-        if (nd < 3.4 || shooting) { want = shooting ? 1.4 : 1.5; focus = near && nd < 3.4 ? [(o.x + near.x) / 2, (o.y + near.y) / 2] : [o.x, o.y]; }
-      }
-      if (this.zoomHold > this.t) want = Math.max(want, 1.45);
-      if (this.cut || this.speed > 2) want = 1;
-      const kz = 1 - Math.exp(-dt / (want > (this.zoomK || 1) ? 0.45 : 0.7));
-      this.zoomK = (this.zoomK || 1) + (want - (this.zoomK || 1)) * kz;
-      if (this.zoomK < 1.003) this.zoomK = 1;
-      if (focus) { const [ox, oy] = this.viewOffset(); const f = [sx(focus[0]) - ox, sy(focus[1]) - oy - 14]; this.zoomF = this.zoomF ? [this.zoomF[0] + (f[0] - this.zoomF[0]) * kz, this.zoomF[1] + (f[1] - this.zoomF[1]) * kz] : f; }
-      else if (this.zoomK === 1) this.zoomF = null;
-    }
-    // where the action is: the carrier (plus a little of where he's going) or the ball (plus a smoothed lead)
-    const k = 1 - Math.exp(-dt / 0.45);
+    // ---- where the ball will be: its spot, led a little along its flight (the ball is the subject, always)
+    const k = 1 - Math.exp(-dt / 0.3);
     this.cvx = (this.cvx || 0) + (b.vx - (this.cvx || 0)) * k; this.cvy = (this.cvy || 0) + (b.vy - (this.cvy || 0)) * k;
-    let ax, ay;
     const RS = E.restart && E.restart.kind !== 'kickoff' && E.restart.wait > 0.45 ? E.restart : null;
-    // let the camera look past the pitch edge at corners / touchline throws so the taker isn't jammed in a screen corner
     const want = RS ? (RS.kind === 'corner' ? [100, 56] : RS.kind === 'throw' ? [0, 40] : [0, 0]) : [0, 0];
     const ks = 1 - Math.exp(-dt / 0.35);
     this.slack = this.slack || [0, 0];
     this.slack[0] += (want[0] - this.slack[0]) * ks; this.slack[1] += (want[1] - this.slack[1]) * ks;
-    if (RS) { ax = RS.spot[0]; ay = RS.spot[1]; this.cvx *= 0.8; this.cvy *= 0.8; }
-    else if (E.pendingGoal && E.pendingGoal.scorer) { ax = E.pendingGoal.scorer.x; ay = E.pendingGoal.scorer.y; }
-    else if (b.owner) { ax = b.owner.x + b.owner.vx * 0.5; ay = b.owner.y + b.owner.vy * 0.3; }
-    else { ax = b.x + this.cvx * 0.35; ay = b.y + this.cvy * 0.25; }
-    // low-pass the aim so kicks and deflections don't jerk the camera
-    const ka = 1 - Math.exp(-dt / 0.22);
+    const by = b.y - b.z * (ZP / PY);                    // a lofted ball is drawn higher up the screen: frame where it is drawn
+    // a re-spotted ball (restart placement, centre spot after a goal) jumps: glide there instead of snapping
+    const jump = this.lastBall ? Math.hypot(b.x - this.lastBall[0], b.y - this.lastBall[1]) : 0;
+    if (jump > 15) { c.x = b.x; c.y = by; c.vx = c.vy = 0; this.aim = { x: b.x, y: by }; this.camGlide = 0; }          // a long re-spot: cut, like TV does
+    else if (jump > 3) { this.camGlide = 0.45; this.glideFrom = [c.x, c.y]; }                                            // a short one: quick eased pan
+    this.lastBall = [b.x, b.y];
+    const placed = RS && Math.hypot(b.x - RS.spot[0], b.y - RS.spot[1]) < 1.5;
+    let ax, ay;
+    if (RS && placed) { ax = RS.spot[0]; ay = RS.spot[1]; this.cvx *= 0.8; this.cvy *= 0.8; }
+    else if (E.pendingGoal && E.pendingGoal.scorer && E.pendingGoal.t > 1.4) { const sc = E.pendingGoal.scorer; ax = (sc.x + b.x) / 2; ay = (sc.y + by) / 2; }   // the celebration, ball still in shot
+    else if (b.owner) { ax = b.x + b.owner.vx * 0.45; ay = by + b.owner.vy * 0.3; }
+    else { const lead = Math.min(1, 9 / Math.max(9, Math.hypot(this.cvx, this.cvy))); ax = b.x + this.cvx * 0.32 * lead; ay = by + this.cvy * 0.22 * lead; }
+    const ka = 1 - Math.exp(-dt / 0.14);
     if (this.aim == null) this.aim = { x: ax, y: ay };
     this.aim.x += (ax - this.aim.x) * ka; this.aim.y += (ay - this.aim.y) * ka;
-    // soft dead-zone around the centre of the screen
-    const dzx = 2.5, dzy = 1.8;
+    // ---- critically damped follow with a small dead zone
+    const dzx = 1.6, dzy = 1.1;
     const ex = this.aim.x - c.x, ey = this.aim.y - c.y;
     const tx = c.x + Math.sign(ex) * Math.max(0, Math.abs(ex) - dzx), ty = c.y + Math.sign(ey) * Math.max(0, Math.abs(ey) - dzy);
-    const w = RS ? 3 : 2.2, kk = w * w, damp = 2 * w;
+    const w = RS ? 3.4 : 3.0, kk = w * w, damp = 2 * w;
     c.vx += ((tx - c.x) * kk - c.vx * damp) * dt; c.vy += ((ty - c.y) * kk - c.vy * damp) * dt;
     c.x += c.vx * dt; c.y += c.vy * dt;
+    if (this.camGlide > 0) {
+      this.camGlide = Math.max(0, this.camGlide - dt);
+      const u = 1 - this.camGlide / 0.45, e = u * u * (3 - 2 * u), f = this.glideFrom;
+      c.x = f[0] + (b.x - f[0]) * e; c.y = f[1] + (by - f[1]) * e; c.vx = c.vy = 0;
+    }
+    // ---- action zoom: only while the ball is in the middle of a duel / wind-up, and never if the ball would leave the window
+    {
+      const o = b.owner; let wantZ = 1, focus = null;
+      if (o && !E.restart && !E.pendingGoal) {
+        let near = null, nd = 9; for (const p of E.players) if (p.side !== o.side) { const d = Math.hypot(p.x - o.x, p.y - o.y); if (d < nd) { nd = d; near = p; } }
+        const shooting = o.pendingKick && Math.abs(o.x - E.goalX(o.side)) < 26;
+        if (nd < 3.4 || shooting) { wantZ = shooting ? 1.35 : 1.45; focus = near && nd < 3.4 ? [(o.x * 0.35 + near.x * 0.25 + b.x * 0.4), (o.y * 0.35 + near.y * 0.25 + by * 0.4)] : [b.x, by]; }
+      }
+      if (this.zoomHold > this.t && b.owner) { wantZ = Math.max(wantZ, 1.4); focus = focus || [b.x, by]; }
+      if (this.cut || this.speed > 2 || Math.hypot(b.vx, b.vy) > 11) wantZ = 1;
+      const kz = 1 - Math.exp(-dt / (wantZ > (this.zoomK || 1) ? 0.45 : 0.22));
+      this.zoomK = (this.zoomK || 1) + (wantZ - (this.zoomK || 1)) * kz;
+      if (this.zoomK < 1.003) this.zoomK = 1;
+      const fb = focus || [b.x, by];
+      this.zoomFm = this.zoomFm ? [this.zoomFm[0] + (fb[0] - this.zoomFm[0]) * Math.max(kz, k), this.zoomFm[1] + (fb[1] - this.zoomFm[1]) * Math.max(kz, k)] : fb.slice();
+    }
+    // ---- hard guarantee: the ball stays inside the inner 60% x 64% of what is on screen (zoom included)
+    const zk = this.zoomK || 1, visW = (this.VW - (this.padR || 0)) / zk / PX, visH = this.VH / zk / PY;
+    const mx = visW * 0.3, my = visH * 0.32;
+    const keep = (cv, bpos, half, m, vk, bvel) => {
+      const lo = bpos - (half - m), hi = bpos + (half - m);
+      if (cv < lo) { c[vk] = Math.max(c[vk], bvel); return lo; }
+      if (cv > hi) { c[vk] = Math.min(c[vk], bvel); return hi; }
+      return cv;
+    };
+    if (!(this.camGlide > 0)) { c.x = keep(c.x, b.x, visW / 2, mx, 'vx', b.vx); c.y = keep(c.y, by, visH / 2, my, 'vy', b.vy); }
+    // the zoom window is centred on the camera (which now always holds the ball) nudged toward the duel
+    const [ox0, oy0] = this.viewOffsetRaw();
+    const zf = this.zoomFm || [c.x, c.y];
+    const fx = sx(c.x * 0.5 + zf[0] * 0.5) - ox0, fy = sy(c.y * 0.5 + zf[1] * 0.5) - oy0 - 10;
+    this.zoomF = [fx, fy];
+    // and if the zoomed window still can't hold the ball, open the zoom up this frame
+    if (zk > 1.003) {
+      const wz = this.VW / zk, hz = this.VH / zk;
+      const x0 = Math.max(0, Math.min(this.VW - wz, fx - wz / 2)), y0 = Math.max(0, Math.min(this.VH - hz, fy - hz / 2));
+      const BX = sx(b.x) - ox0, BY = sy(by) - oy0;
+      if (BX < x0 + 16 || BX > x0 + wz - 16 || BY < y0 + 16 || BY > y0 + hz - 16) this.zoomK = Math.max(1, zk - dt * 4);
+    }
   }
-
-
   // ---------------------------------------------------------------- cut-ins
   beginHighlight(h) {
     const E = this.E;
@@ -1665,11 +1695,24 @@ export class LiveMatch {
     g.font = '11px ui-monospace, monospace'; g.fillStyle = '#9fb0c4'; g.fillText('tap to skip', 12, H - Math.max(10, bar / 2));
     if (R.caption) { g.font = 'bold 13px ui-monospace, monospace'; g.fillStyle = '#f2c230'; g.fillText(R.caption, 12, bar + 22); }
   }
-
+  viewOffsetRaw() {
+    const sl = this.slack || [0, 0], sf = this.safe || { l: 0, r: 0 };
+    // the pitch image bounds the camera, except when the ball itself is beyond it: then it pans as far as needed
+    const b = this.E.ball, W = this.VW - (this.padR || 0), bx = sx(b.x), byy = sy(b.y) - b.z * ZP, m = 40;
+    const xmin = Math.min(-Math.max(sl[0], sf.l), bx - m), xmax = Math.max(this.pitch.width - this.VW + Math.max(sl[0], sf.r), bx - W + m);
+    const ymin = Math.min(-sl[1], byy - m), ymax = Math.max(this.pitch.height - this.VH + sl[1], byy - this.VH + m);
+    const ox = Math.round(Math.max(xmin, Math.min(xmax, sx(this.cam.x) - W / 2)));
+    const oy = Math.round(Math.max(ymin, Math.min(ymax, sy(this.cam.y) - this.VH / 2)));
+    return [ox, oy];
+  }
   viewOffset() {
     const sl = this.slack || [0, 0], sf = this.safe || { l: 0, r: 0 };
-    const ox = Math.round(Math.max(-Math.max(sl[0], sf.l), Math.min(this.pitch.width - this.VW + Math.max(sl[0], sf.r), sx(this.cam.x) - (this.VW - (this.padR || 0)) / 2)));
-    const oy = Math.round(Math.max(-sl[1], Math.min(this.pitch.height - this.VH + sl[1], sy(this.cam.y) - this.VH / 2)));
+    // the pitch image bounds the camera, except when the ball itself is beyond it: then it pans as far as needed
+    const b = this.E.ball, W = this.VW - (this.padR || 0), bx = sx(b.x), byy = sy(b.y) - b.z * ZP, m = 40;
+    const xmin = Math.min(-Math.max(sl[0], sf.l), bx - m), xmax = Math.max(this.pitch.width - this.VW + Math.max(sl[0], sf.r), bx - W + m);
+    const ymin = Math.min(-sl[1], byy - m), ymax = Math.max(this.pitch.height - this.VH + sl[1], byy - this.VH + m);
+    const ox = Math.round(Math.max(xmin, Math.min(xmax, sx(this.cam.x) - W / 2)));
+    const oy = Math.round(Math.max(ymin, Math.min(ymax, sy(this.cam.y) - this.VH / 2)));
     if (this.shake > 0 && !this.replay) { const k = Math.min(1, this.shake / 0.3) * 3; return [ox + Math.round((Math.random() - 0.5) * 2 * k), oy + Math.round((Math.random() - 0.5) * 2 * k)]; }
     return [ox, oy];
   }
