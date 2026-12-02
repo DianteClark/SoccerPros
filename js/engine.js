@@ -246,7 +246,7 @@ export class Engine {
   unlocked(pl, cat) { return unlockedMoves(pl.p, cat); }
   anim(pl, name) {
     // a Domain tackle plays the aura lunge instead of the ordinary challenge
-    if (pl.egoSteal === this.clock && ['poke', 'shoulder', 'slide_tackle', 'block'].includes(name)) name = 'ego_steal';
+    if (pl.egoSteal === this.clock && ['poke', 'shoulder', 'slide_tackle', 'block'].includes(name)) name = pl.hunterT === this.clock ? 'hunter_lunge' : 'ego_steal';
     pl.act = name; pl.actN++;
     const p = PLANT[name] ?? (this.actT && this.actT[name] ? [this.actT[name], 0.12] : null); if (p == null) return;
     const [t, k] = Array.isArray(p) ? p : [p, 0.1];
@@ -533,6 +533,7 @@ export class Engine {
     if (spin) { const T = d / speed; ang -= Math.atan2(0.5 * spin * T * T * 0.8, d); }
     b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.05; b.spin = spin;
     b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock, offside: null };   // 8v8: no offside
+    if (kind === 'through' || kind === 'long') this.keeperCommit(1 - pl.side, tx, ty, target);
     if (kind === 'ground' && !pl.gk && target && (target.x - pl.x) * this.dirOf(pl.side) > -6 && this.r() < 0.55 + (st.offense || 60) / 400) {
       const dd = this.dirOf(pl.side), lat = Math.sign(pl.y - target.y) || (pl.y < WID / 2 ? 1 : -1);
       pl.moveOn = { until: this.clock + 26, tx: clamp(target.x + dd * 9, 3, LEN - 3), ty: clamp(pl.y + lat * 3, 3, WID - 3) };   // go past the receiver for the return
@@ -633,6 +634,19 @@ export class Engine {
     return a;
   }
   spend(pl, a) { if (!pl.zone) pl.spirit -= TIERS[a.tier].cost; pl.abT = this.clock; }
+
+  // a ball played in behind toward his box: if the keeper can be there first he comes for it (and slides it clear outside the box)
+  keeperCommit(side, tx, ty, target) {
+    const gk = this.keeper(side); if (!gk || gk.stun > 0) return;
+    const og = this.ownGoalX(side), depth = (tx - og) * this.dirOf(side);
+    const reachOut = BOX_D + (gk.p.build === 'gk_sweeper' || (gk.s.position || 0) >= 78 ? 14 : 8);
+    if (depth > reachOut || depth < 2) return;
+    const tg = hyp(gk.x - tx, gk.y - ty) / ((gk.vmax || 6) * 1.05);
+    const ta = target ? hyp(target.x - tx, target.y - ty) / (target.vmax || 7) : 9;
+    const brave = gk.p.build === 'gk_sweeper' ? 1.6 : 1.2 + ((gk.s.position || 60) - 60) / 100;
+    if (gk.ego === 'sweep' && this.egoReady(gk) && this.egoMoment(gk) && tg < ta * 3) { this.startEgo(gk, 'sweep'); this.anim(gk, 'sweeper_charge'); gk.boost = { k: 1.45, t: 3 }; gk.commit = { x: tx, y: ty, until: this.clock + 30 }; this.flagCut(gk, false); return; }
+    if (tg < ta * brave) gk.commit = { x: tx, y: ty, until: this.clock + 30 };
+  }
 
   // ---------------------------------------------------------------- Ego moments and SSS skills
   egoMoment(pl) {
@@ -743,9 +757,33 @@ export class Engine {
         } else if (best && hyp(best.x - pl.x, best.y - pl.y) > 14) { this.startEgo(pl, k, true); this.egoCut(pl, true, () => this.egoPass(pl, best, this.egoAb('zero_pass', true), 4)); return true; }
       }
     }
+    // ---- an awakening already running: finish what it started
+    if (pl.predUntil > this.clock && gd < 17) { pl.predUntil = 0; this.anim(pl, 'predator_snap'); this.egoShoot(pl, { id: 'ego_predator', name: EGO.predator.name, tier: 'S', cat: 'ego', type: 'speed', fx: { acc: 0.3, keeper: 0.5, pace: 1.1 } }); return true; }
+    if (pl.engineUntil > this.clock && gd < 30 && ang < 0.8) { pl.engineUntil = 0; this.egoShoot(pl, this.egoAb('long')); return true; }
+    if (pl.overlapUntil > this.clock && gd < 30 && Math.abs(pl.y - WID / 2) > WID * 0.22) {
+      pl.overlapUntil = 0;
+      const to = mates.filter(m => Math.abs(m.x - gx) < BOX_D && Math.abs(m.y - WID / 2) < BOX_HW).sort((a, c) => this.nearestOpp(c)[1] - this.nearestOpp(a)[1])[0];
+      if (to) { this.anim(pl, 'overlap_whip'); this.kickTo(pl, to.x + d * 1.5, to.y, 'cross', to, { ab: { id: 'ego_overlap', name: EGO.overlap.name, tier: 'S', cat: 'ego', type: 'speed', fx: { acc: 0.25, pace: 1.15 } } }); return true; }
+    }
     // ---- Ego (once a match, big moments)
     if (!this.egoReady(pl) || !this.egoMoment(pl) || this.r() > 0.12) return false;
     const k = pl.ego;
+    if (k === 'tiki') {
+      const near = mates.filter(m => hyp(m.x - pl.x, m.y - pl.y) < 10 && this.nearestOpp(m)[1] > 2.5).sort((a, c) => (c.x - a.x) * d)[0];
+      if (near && this.nearestOpp(pl)[1] < 4) {
+        this.startEgo(pl, k); this.anim(pl, 'tiki_one_two');
+        const rx = clamp(pl.x + d * 10, 3, LEN - 3), ry = clamp(pl.y + (WID / 2 - pl.y) * 0.3, 4, WID - 4);
+        pl.egoRun = { x: rx, y: ry, until: this.clock + 25 }; pl.boost = { k: 1.3, t: 2.5 };
+        near.forcePass = { to: pl, until: this.clock + 20, ab: { id: 'ego_tiki', name: EGO.tiki.name, tier: 'S', cat: 'ego', type: 'tech', fx: { acc: 0.2, pace: 1.2, untouchable: 1 } } };
+        this.flagCut(pl, false);
+        this.kickTo(pl, near.x, near.y, 'ground', near, { ab: { id: 'ego_tiki', name: EGO.tiki.name, tier: 'S', cat: 'ego', type: 'tech', fx: { acc: 0.2, pace: 1.2, untouchable: 1 } } });
+        return true;
+      }
+    }
+    if (k === 'engine' && gd < 60) {
+      this.startEgo(pl, k); pl.stamina = 1; pl.boost = { k: 1.32, t: 6 }; pl.soloUntil = this.clock + 60; pl.engineUntil = this.clock + 70;
+      this.anim(pl, 'engine_surge'); this.flagCut(pl, false); pl.dribble = [d, 0]; pl.cd = 0.25; return true;
+    }
     if (k === 'gauntlet' && ahead >= 2 && gd < 60) {
       this.startEgo(pl, k);
       pl.gauntlet = { left: 5, until: this.clock + 90, beaten: 0, ego: true }; pl.gauntT = this.clock + 360;
@@ -777,7 +815,19 @@ export class Engine {
   }
   // off the ball: Flash Step (SSS) and Burst (Ego) runs in behind
   egoOffBall() {
-    const b = this.ball, c = b.owner; if (!c || c.gk) return;
+    const b = this.ball, c = b.owner;
+    // Commander: when they break into his third he takes charge; the back line reads everything for a while
+    for (const side of [0, 1]) {
+      const gk = this.keeper(side);
+      if (gk && gk.cmd && this.clock > gk.cmd.until) { for (const q of gk.cmd.who) q.s.defense -= 6; gk.cmd = null; }
+      if (gk && c && c.side !== side && gk.ego === 'command' && this.egoReady(gk) && this.egoMoment(gk) && Math.abs(c.x - this.ownGoalX(side)) < LEN / 3 && this.r() < 0.1) {
+        this.startEgo(gk, 'command'); this.anim(gk, 'commander_roar'); this.flagCut(gk, false);
+        const who = this.players.filter(q => q.side === side && !q.gk);
+        for (const q of who) q.s.defense += 6;
+        gk.cmd = { until: this.clock + 900, who };
+      }
+    }
+    if (!c || c.gk) return;
     for (const pl of this.players) {
       if (pl.side !== c.side || pl === c || pl.gk || pl.stun > 0 || pl.egoRun) continue;
       const d = this.dirOf(pl.side), gx = this.goalX(pl.side);
@@ -788,6 +838,15 @@ export class Engine {
         pl.egoRun = { x, y, until: this.clock + 70 }; this.anim(pl, 'flash_step');
         c.forcePass = { to: pl, until: this.clock + 40, ab: { id: 'ego_feed', name: 'Feed', tier: 'S', cat: 'ego', type: 'speed', fx: { acc: 0.4, pace: 1.25, untouchable: 1 } } }; c.cd = Math.min(c.cd, 0.1);
         this.flagCut(pl, true); return;
+      }
+      if ((pl.ego === 'predator' || pl.ego === 'overlap') && this.egoReady(pl) && this.egoMoment(pl) && (gx - c.x) * d < LEN * 0.45 && this.r() < 0.06) {
+        const pred = pl.ego === 'predator';
+        const x = gx - d * (pred ? 9 : 7), y = pred ? clamp(WID / 2 + (pl.y < WID / 2 ? -3 : 3), 4, WID - 4) : (pl.y < WID / 2 ? 6 : WID - 6);
+        this.startEgo(pl, pl.ego);
+        pl.egoRun = { x, y, until: this.clock + 45 }; pl.boost = { k: pred ? 1.25 : 1.38, t: 3.5 };
+        if (pred) pl.predUntil = this.clock + 50; else pl.overlapUntil = this.clock + 50;
+        if (this.r() < 0.75 && this.nearestOpp(c)[1] > 3) { c.forcePass = { to: pl, until: this.clock + 25 }; c.cd = Math.min(c.cd, 0.15); }
+        this.flagCut(pl, false); return;
       }
       if (pl.ego === 'burst' && this.egoReady(pl) && this.egoMoment(pl) && (gx - pl.x) * d < LEN * 0.6 && (gx - pl.x) * d > 14 && this.r() < 0.05) {
         const x = gx - d * 12, y = clamp(pl.y + (WID / 2 - pl.y) * 0.5, 6, WID - 6);
@@ -802,6 +861,13 @@ export class Engine {
   domainCheck(pl, o) {
     if (pl.sss === 'domain' && this.sssReady(pl)) { this.startEgo(pl, 'domain', true); this.flagCut(pl, true); pl.egoSteal = this.clock; return true; }
     if (pl.ego === 'domain' && this.egoReady(pl) && this.egoMoment(pl) && this.r() < 0.5 && hyp(this.goalX(o.side) - o.x, WID / 2 - o.y) < 35) { this.startEgo(pl, 'domain'); this.flagCut(pl, false); pl.egoSteal = this.clock; return true; }
+    if (pl.ego === 'hunter' && this.egoReady(pl) && this.egoMoment(pl) && this.r() < 0.45) {
+      this.startEgo(pl, 'hunter'); this.flagCut(pl, false); pl.egoSteal = this.clock; pl.hunterT = this.clock;
+      // won it: straight away the counter, to the most advanced team-mate
+      const d = this.dirOf(pl.side), fwd = this.mates(pl).filter(m => !m.gk && m !== pl).sort((a, c) => (c.x - a.x) * d)[0];
+      if (fwd) pl.forcePass = { to: fwd, until: this.clock + 20, ab: { id: 'ego_hunter', name: EGO.hunter.name, tier: 'S', cat: 'ego', type: 'power', fx: { acc: 0.4, pace: 1.2 } } };
+      return true;
+    }
     return false;
   }
 
@@ -1308,6 +1374,8 @@ export class Engine {
         }
         else if (!b.owner && hyp(b.x - pl.x, b.y - pl.y) < 7 && Math.abs(b.x - this.ownGoalX(pl.side)) < BOX_D) { tx = b.x; ty = b.y; urgency = 1; }
         else if (sweep[pl.side]) { tx = b.x + b.vx * 0.25; ty = b.y + b.vy * 0.25; urgency = 1.15; }
+        else if (pl.commit && this.clock < pl.commit.until && !b.owner) { tx = b.x + b.vx * 0.3; ty = b.y + b.vy * 0.3; urgency = 1.3; }     // committed: he's coming for it
+        else if (pl.commit) pl.commit = null;
       } else if (chasers.has(pl)) {
         const t = hyp(pl.x - b.x, pl.y - b.y) / pl.vmax;
         tx = b.x + b.vx * Math.min(1.2, t) * 0.7; ty = b.y + b.vy * Math.min(1.2, t) * 0.7; urgency = 1;
@@ -1941,10 +2009,11 @@ export class Engine {
     }
     // the keeper's Ego (The Wall) or SSS (Absolute Wall)
     if (gk.sss === 'absolute' && this.sssReady(gk) && !s.pen) { p = s.sss ? 0.5 : 0.98; this.startEgo(gk, 'absolute', true); this.flagCut(gk, true); }
-    else if (gk.ego === 'wall' && this.egoReady(gk) && this.egoMoment(gk) && p < 0.8 && !s.sss && this.r() < 0.5) { p = Math.min(0.94, p + 0.4); this.startEgo(gk, 'wall'); this.flagCut(gk, false); }
+    else if (gk.ego === 'wall' && this.egoReady(gk) && this.egoMoment(gk) && p < 0.8 && !s.sss && this.r() < 0.5) { p = Math.min(0.94, p + 0.4); this.startEgo(gk, 'wall'); this.flagCut(gk, false); this.anim(gk, 'fortress_set'); }
+    else if (gk.ego === 'endure' && this.egoReady(gk) && this.egoMoment(gk) && !s.sss && this.r() < 0.5) { p = Math.min(0.92, p + 0.3); gk.endureUntil = this.clock + 600; this.startEgo(gk, 'endure'); this.flagCut(gk, false); }
     const save = this.r() < p;
     if (s.sss) { gk.sssShot = { save }; this.anim(gk, 'sss_brace'); }
-    const hold = save && this.r() < (st.catch || 60) / 130 && zAt < 2;
+    const hold = save && (gk.endureUntil > this.clock || this.r() < (st.catch || 60) / 130) && zAt < 2.4;      // Unbreakable: he holds everything
     // the keeper moves across his line toward where the ball will cross it (dives if it is far)
     const lineX = gx + this.dirOf(gk.side) * 0.5;
     const reachY = save ? yAt : gk.y + clamp(yAt - gk.y, -reach * 0.8, reach * 0.8) * 0.7;
