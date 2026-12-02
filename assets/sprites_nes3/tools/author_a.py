@@ -177,9 +177,10 @@ def stunned():
     fr = []
     for i in range(4):
         a = [0, 1, 0, -1][i]
-        p = pose(pelvis=[0, 0.4 * a, 7.0 - 0.4 * abs(a)], lean=22, roll=6 * a, twist=8 * a,
+        # wide, readable daze at game scale: hips and head sway a full pixel or two, knees dip, arms dangle
+        p = pose(pelvis=[0, 1.1 * a, 7.0 - 0.9 * abs(a)], lean=22 + 4 * abs(a), roll=13 * a, twist=14 * a,
                  R=dict(foot=[0.5, 2.4, ANKLE], foot_yaw=15), L=dict(foot=[0.0, -2.4, ANKLE], foot_yaw=-15),
-                 armR=[-5 + 8 * a, 8, 10], armL=[-5 - 8 * a, 8, 10])
+                 armR=[-5 + 18 * a, 8 + 6 * abs(a), 10], armL=[-5 - 18 * a, 8 + 6 * abs(a), 10])
         p["stars"] = i * (2 * math.pi / 3) / 0.9 / 1.0 * 0.75
         fr.append(p)
     write("stunned", fr, [160, 160, 160, 160], loop=True, events={},

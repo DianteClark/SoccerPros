@@ -133,7 +133,7 @@ def short_pass():
         (7, pose(pelvis=[1.0, 0, 7.8], lean=8, R=dict(foot=[2.4, 2.2, A]), L=dict(foot=[1.4, -2.2, A]),
                  armR=[0, 18, 40], armL=[0, 18, 40]), "hold"),
     ]
-    kick("short_pass", 8, K, 3, [70, 80, 90, 50, 80, 80, 90, 110], how="inside", cheat=False,
+    kick("short_pass", 8, K, 3, [70, 80, 90, 50, 80, 80, 90, 110], how="inside", cheat=True,
          events={"plant": 1, "backswing": 2}, launch={"speed_mps": 11, "elev_deg": 0},
          note="Inside-foot pass: small back-swing (f2), side-foot contact f3, short follow-through.")
 

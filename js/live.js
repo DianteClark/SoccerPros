@@ -6,12 +6,12 @@ import { dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
-import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, NES_BASE, NES_LIVE } from './nes3.js';
+import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, nesPrefetch, NES_BASE, NES_LIVE } from './nes3.js';
 import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
 const VW = 960, VH = 540;
-const CELEB = ['slide_pose', 'slide_pose', 'knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip', 'point_to_sky', 'shush', 'muscle_flex', 'knee_punch'];
+const CELEB = ['badge_kiss', 'slide_pose', 'slide_pose', 'knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip', 'point_to_sky', 'shush', 'muscle_flex', 'knee_punch'];
 const sx = x => M + x * PX, sy = y => M + y * PY;
 const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // cut-in art for abilities without their own move (B tier) in clashes
@@ -19,7 +19,7 @@ const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
 const LIVE_ACT = { crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
-  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
+  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', miss_hands: 'miss_hands', wall_jump: 'wall_jump', kneel: 'kneel', cramp: 'cramp', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
   parry: 'parry_side', punch: 'punch_clear', goal_kick: 'goal_kick', roll_out: 'roll_out', throw_overarm: 'throw_overarm', smother: 'smother' };
 const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_placed: 3, volley: 2, header_attack: 4, header_defend: 4, poke: 2, clear: 3,
@@ -29,6 +29,7 @@ const FACE_BALL = new Set(['chest', 'intercept', 'poke', 'shoulder', 'block', 't
 const FALLBACK_MOVE = { pass: 'driven_pass', shot: 'power_shot', dribble: 'body_feint', defend: 'standing_tackle', keeper: 'keeper_low_dive' };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const STEP = 1 / 60;
+const DIR_I = { E: 0, SE: 1, S: 2, SW: 3, W: 4, NW: 5, N: 6, NE: 7 };
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 
 // ---------------------------------------------------------------- pitch art (procedural fallback)
@@ -142,7 +143,7 @@ function drawMarkings(g, colour) {
     const B = BOX_HW, S6 = SIX_HW;
     L(x0, WID / 2 - B, x0 + d * BOX_D, WID / 2 - B); L(x0 + d * BOX_D, WID / 2 - B, x0 + d * BOX_D, WID / 2 + B); L(x0, WID / 2 + B, x0 + d * BOX_D, WID / 2 + B);
     L(x0, WID / 2 - S6, x0 + d * SIX_D, WID / 2 - S6); L(x0 + d * SIX_D, WID / 2 - S6, x0 + d * SIX_D, WID / 2 + S6); L(x0, WID / 2 + S6, x0 + d * SIX_D, WID / 2 + S6);
-    px(g, sx(x0 + d * PEN_D) - 2, sy(WID / 2) - 2, 4, 4);
+    px(g, sx(x0 + d * PEN_D) - 1, sy(WID / 2) - 1, 2, 2);          // a small spot: it must never read as a ball
     const ARC = 5.5, a = Math.acos((BOX_D - PEN_D) / ARC);       // the "D" outside the box
     if (side) parc(g, sx(LEN - PEN_D), sy(WID / 2), ARC * PX, ARC * PY, Math.PI - a, Math.PI + a);
     else parc(g, sx(PEN_D), sy(WID / 2), ARC * PX, ARC * PY, -a, a);
@@ -423,6 +424,11 @@ export class LiveMatch {
       await Promise.all(jobs);
       progress && progress(++n / all.length);
     }
+    // every other move: layer files fetched in the background (common moves first), so a first use never stalls
+    { const looks = [...new Map(all.map(c => { const l = nesLook(c.main.player, c.main.team); return [l.hairShape + '|' + l.pattern + '|' + !!l.headband, l]; })).values()];
+      const first = ['short_pass', 'driven_pass', 'through_ball', 'lofted_pass', 'powershot', 'placed_shot', 'first_touch', 'thigh_trap', 'tackle', 'poke_steal', 'whiff_lunge', 'crossed_stumble', 'ankle_break', 'tackled', 'get_up', 'header', 'clear_header', 'crossover', 'stepover', 'nutmeg', 'drag_back', 'burst_cut', 'cruyff', 'chase_recover', 'intercept'];
+      const rest = [...new Set([...Object.values(NES_BASE), ...Object.values(NES_LIVE)])].filter(m => !first.includes(m));
+      setTimeout(() => nesPrefetch(first.concat(rest), looks), 300); }
     // warm kicks in the background
     for (const cast of all.slice(0, 22)) for (const d of ['E', 'W', 'SE', 'NE', 'SW', 'NW']) for (let f = 0; f < A.kick.frames; f++) this.req(A.kick, d, f, cast);
   }
@@ -500,12 +506,31 @@ export class LiveMatch {
     }
     return this.promises.get(k);
   }
+  warmNear() {
+    const E = this.E, b = E.ball, Lv = this.L, A = this.A;
+    const atk = ['driven_pass', 'short_pass', 'through_ball', 'lofted_pass', 'powershot', 'placed_shot', 'cross', 'chip', 'crossover', 'stepover', 'nutmeg', 'drag_back', 'cruyff', 'burst_cut', 'elastico', 'roulette', 'rainbow_flick', 'phantom_step', 'fake_shot', 'shield', 'first_touch', 'thigh_trap'];
+    const def = ['tackle', 'poke_steal', 'whiff_lunge', 'crossed_stumble', 'ankle_break', 'tackled', 'get_up', 'chase_recover', 'intercept', 'flying_intercept', 'block', 'clear_header', 'header', 'aerial_win', 'aerial_lose'];
+    const pick = n => Lv[n] || A[n] || (Lv[Object.keys(NES_LIVE).find(k => NES_LIVE[k] === n)]) || null;
+    if (!this.warmSets) this.warmSets = { atk: atk.map(pick).filter(Boolean), def: def.map(pick).filter(Boolean) };
+    for (const pl of E.players) {
+      const d = Math.hypot(pl.x - b.x, pl.y - b.y); if (d > 12) continue;
+      const cast = this.lookOf(pl).cast, set = b.owner === pl || d < 4 ? this.warmSets.atk.concat(this.warmSets.def) : this.warmSets.def;
+      for (const a of set) this.req(a, 'E', 0, cast);
+    }
+  }
+  // per-frame sprite lookup without building strings: atlas -> cast -> [dir*64 + frame] (no garbage, no GC hitches)
   req(a, d, f, cast) {
     if (!a) return null;
-    const k = this.key(a, d, f, cast);
-    const c = this.ready.get(k);
+    const rc = this.rc || (this.rc = new WeakMap());
+    let m = rc.get(a); if (!m) rc.set(a, m = new WeakMap());
+    let arr = m.get(cast); if (!arr) m.set(cast, arr = []);
+    const i = (DIR_I[d] || 0) * 64 + f, c = arr[i];
     if (c) return c;
-    this.load(a, d, f, cast);
+    if (c === undefined) {
+      const done = this.ready.get(this.key(a, d, f, cast));          // already dressed (e.g. preloaded): hand it over now, no blank frame
+      if (done) return (arr[i] = done);
+      arr[i] = null; this.load(a, d, f, cast).then(img => { arr[i] = img || undefined; });
+    }
     return null;
   }
 
@@ -647,6 +672,9 @@ export class LiveMatch {
     // hit-stop: a beat of slow motion as the ball hits the net
     const slow = this.slowmo > 0 ? 0.28 : 1; if (this.slowmo > 0) this.slowmo -= dt;
     this.acc += dt * this.speed * slow;
+    // frame-pacing: phones deliver ~16.7 ms frames with jitter; snap to whole steps so every displayed frame
+    // advances the match exactly once (no 0-then-2 step judder against the moving camera)
+    { const k = Math.round(this.acc / STEP); if (k >= 1 && Math.abs(this.acc - k * STEP) < STEP * 0.35) this.acc = k * STEP + 1e-9; }
     let steps = 0;
     while (this.acc >= STEP && steps < 12) {
       E.step(STEP); this.acc -= STEP; steps++;
@@ -687,6 +715,7 @@ export class LiveMatch {
 
   animStep(dt) {
     const E = this.E, b = E.ball;
+    if ((this.warmN = (this.warmN || 0) + 1) % 15 === 0) this.warmNear();
     // rolling history for instant replays (~5.5 s)
     (this.hist = this.hist || []).push(this.snapshot());
     if (this.hist.length > 330) this.hist.shift();
@@ -759,6 +788,7 @@ export class LiveMatch {
     if (L.act) return;
     if (pl.injured && pl.stun > 0.35 && A.injured_down) { L.mode = 'injured'; L.modeA = A.injured_down; L.downed = true; return; }
     if (L.downed && A.get_up) { L.downed = false; L.act = A.side_roll ? { a: A.side_roll, f: 0, ft: 0, dir: L.dir, next: A.get_up, rev: true } : { a: A.get_up, f: 0, ft: 0, dir: L.dir, next: null }; return; }
+    if (pl.gk && E.restart && E.restart.kind === 'penalty' && E.restart.side !== pl.side && LV.gk_penalty_ready) { L.mode = 'penready'; L.modeA = LV.gk_penalty_ready; L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
     if (pl.stun > 0 && pl.crossed > E.clock && A.stunned) { L.mode = 'stunned'; L.modeA = A.stunned; return; }
     const fxs = (L.svx ?? pl.vx) * PX, fys = (L.svy ?? pl.vy) * PY;
     // sharp cuts at speed
@@ -856,7 +886,7 @@ export class LiveMatch {
         for (let i = 0; i < n; i++) if ((i + Math.floor(z.t * 12)) % 2) g.fillRect(Math.round(X1 + (X2 - X1) * i / n), Math.round(Y1 + (Y2 - Y1) * i / n), 2, 2);
         g.strokeStyle = rgb(z.col); g.lineWidth = 2; const rr = 10 + Math.sin(z.t * 10) * 2;
         g.beginPath(); g.ellipse(Math.round(X2), Math.round(Y2), rr * 1.3, rr * 0.8, 0, 0, Math.PI * 2); g.stroke();
-        g.font = '16px BoldPixels, ui-monospace, monospace'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(z.kind === 'vision' ? 'VISION' : 'LINK-UP', Math.round(X2) + 1, Math.round(Y2) - 15); g.fillStyle = rgb(z.col); g.fillText(z.kind === 'vision' ? 'VISION' : 'LINK-UP', Math.round(X2), Math.round(Y2) - 16); g.textAlign = 'left';
+        g.font = '10px BoldPixels, ui-monospace, monospace'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(z.kind === 'vision' ? 'VISION' : 'LINK-UP', Math.round(X2) + 1, Math.round(Y2) - 15); g.fillStyle = rgb(z.col); g.fillText(z.kind === 'vision' ? 'VISION' : 'LINK-UP', Math.round(X2), Math.round(Y2) - 16); g.textAlign = 'left';
         g.restore();
       }
       this.zonesFX = this.zonesFX.filter(z => z.t < 1.4);
@@ -865,7 +895,7 @@ export class LiveMatch {
     if (this.textPops) {
       for (const p of this.textPops) {
         p.t += 1 / 60; const a = Math.max(0, 1 - p.t / 1.1), X = Math.round(sx(p.pl.x) - ox), Y = Math.round(sy(p.pl.y) - oy - 34 - p.t * 14);
-        g.save(); g.globalAlpha = a; g.font = '16px BoldPixels, ui-monospace, monospace'; g.textAlign = 'center';
+        g.save(); g.globalAlpha = a; g.font = '10px BoldPixels, ui-monospace, monospace'; g.textAlign = 'center';
         g.fillStyle = '#000'; g.fillText(p.text, X + 1, Y + 1); g.fillStyle = rgb(p.col); g.fillText(p.text, X, Y); g.restore();
       }
       this.textPops = this.textPops.filter(p => p.t < 1.1);
@@ -941,7 +971,8 @@ export class LiveMatch {
         next = this.A[right ? 'gk_get_up_R' : 'gk_get_up_L'] || null;
       }
       const bs = Math.hypot(b.vx, b.vy);
-      if (BALL_DIR.has(name) && bs > 1) dir = dirFromVec(b.vx * PX, b.vy * PY);
+      if (pl.pendingKick && pl.kickAim) dir = dirFromVec((pl.kickAim[0] - pl.x) * PX, (pl.kickAim[1] - pl.y) * PY);   // wind-up: face the target
+      else if (BALL_DIR.has(name) && bs > 1) dir = dirFromVec(b.vx * PX, b.vy * PY);
       else if (FACE_BALL.has(name)) dir = dirFromVec((b.x - pl.x) * PX, (b.y - pl.y) * PY);
       else if (name === 'flip_throw') dir = pl.y < WID / 2 ? 'S' : 'N';
       else if (name.startsWith('catch') || name === 'parry' || name === 'punch' || name === 'smother') dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
@@ -954,6 +985,7 @@ export class LiveMatch {
       L.dir = dir;
       if (!next && /^diving_/.test(name)) next = this.A.get_up;
       if (!next && this._chain[name] && !pl.injured) next = this.L[this._chain[name]] || this.A[this._chain[name]] || null;
+      if (name === 'cramp') next = this.L.hobble_up || null;
       L.act = { a, f: f0, ft: 0, dir, next, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
       for (let f = 0; f < a.frames; f++) this.req(a, dir, f, L.cast);
       return;
@@ -1127,11 +1159,12 @@ export class LiveMatch {
     const cat = MOVE_CAT[h.move], A = this.A;
     let duel = null;
     if (near && (cat === 'dribbles' || (cat === 'defense' && h.other))) {
-      const vcast = this.lookOf(near).cast, vdir = OPP_DIR[dir];
+      const vcast = this.lookOf(near).cast, vdir = dir === 'E' ? 'SW' : 'SE';          // 3/4 to camera, facing the attacker
       const pre = cat === 'dribbles' ? (A.jockey || A.idle) : (A.dribble || A.run);
       const post = cat === 'dribbles' ? ((h.ability && h.ability.tier === 'S' && this.L.ankle_break) || A.crossed_stumble || A.stunned) : (A.tackled || A.fall);
-      duel = { kind: cat === 'dribbles' ? 'dribble' : 'tackle', vs: near, vcast, vdir, pre, post, after: cat === 'dribbles' ? A.stunned : null, beatF: a.contactF ?? Math.floor(a.frames * 0.5) };
-      for (const z of [pre, post, duel.after, A.run]) if (z) for (let f = 0; f < z.frames; f++) jobs.push(this.load(z, z === A.run ? dir : vdir, f, z === A.run ? cast : vcast));
+      duel = { hdir: dir === 'E' ? 'SE' : 'SW', kind: cat === 'dribbles' ? 'dribble' : 'tackle', vs: near, vcast, vdir, pre, post, after: cat === 'dribbles' ? A.stunned : null, beatF: a.contactF ?? Math.floor(a.frames * 0.5) };
+      for (const z of [pre, post, duel.after, A.run]) if (z) for (let f = 0; f < z.frames; f++) jobs.push(this.load(z, z === A.run ? duel.hdir : vdir, f, z === A.run ? cast : vcast));
+      for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, duel.hdir, f, cast));
     }
     this.cut = { a, dir, cast, pl, f: 0, ft: 0, t: 0, stage: 'load', name: h.ability ? h.ability.name : prettyMove(h.move), ab: h.ability || null, side: E.dirOf(pl.side) > 0 ? 0 : 1, col: KIT_COLOURS[this.kitTeam[pl.side].kit.jersey], col2: KIT_COLOURS[this.kitTeam[pl.side].kit.trim] };
     const cut = this.cut; cut.duel = duel;
@@ -1208,8 +1241,8 @@ export class LiveMatch {
       const t = this.kitTeam[pl.side];
       return { pl, ab, a: this.moves[ab.move] || fb[ab.cat] || A.run, dir, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } };
     };
-    const atkDir = E.dirOf(h.player.side) > 0 ? 'E' : 'W';
-    const S1 = side(h.player, h.ability, atkDir), S2 = side(h.other, h.dAbility, OPP_DIR[atkDir]);
+    const atkDir = E.dirOf(h.player.side) > 0 ? 'SE' : 'SW';                       // 3/4 to camera, facing each other
+    const S1 = side(h.player, h.ability, atkDir), S2 = side(h.other, h.dAbility, atkDir === 'SE' ? 'SW' : 'SE');
     const brk = h.result === 'break', keeper = S2.ab.cat === 'keeper';
     // what each does after the collision
     S1.post = brk ? (S1.ab.cat === 'dribble' ? A.run : null) : (S1.ab.cat === 'shot' || S1.ab.cat === 'pass' ? A.idle : (A.tackled || A.fall));
@@ -1250,7 +1283,7 @@ export class LiveMatch {
     const c = this.cut, VW = this.VW, VH = this.VH, A = this.A, S1 = c.A, S2 = c.D;
     if (c.stage === 'load') return;
     const kin = Math.min(1, (c.tIn || 0) / 0.25), kout = c.stage === 'out' ? Math.min(1, c.ts / 0.35) : 0, vis = kin * (1 - kout);
-    const S = Math.max(3, Math.round(VH * 0.46 / 36)), dirx = S1.dir === 'E' ? 1 : -1, cx = VW / 2, gy = Math.round(VH * 0.72);
+    const S = Math.max(3, Math.round(VH * 0.46 / 36)), dirx = S1.dir === 'SE' || S1.dir === 'E' ? 1 : -1, cx = VW / 2, gy = Math.round(VH * 0.72);
     const shake = c.stage === 'impact' && c.ts < 0.3 ? Math.round((Math.random() - 0.5) * 6) : 0;
     g.save(); g.globalAlpha = vis; g.translate(shake, 0);
     // the grass where they meet, blown up; each half tinted with its fighter's type colour
@@ -1373,7 +1406,7 @@ export class LiveMatch {
     const D = c.duel, VW = this.VW, VH = this.VH, A = this.A;
     const kin = c.stage === 'in' ? Math.min(1, (c.tIn || 0) / 0.22) : 1, kout = c.stage === 'out' ? Math.min(1, c.tOut / 0.45) : 0, vis = kin * (1 - kout);
     const S = Math.max(3, Math.round(VH * 0.42 / 36));                // a player ~40% of the screen tall
-    const dirx = c.dir === 'E' ? 1 : -1, cx = VW / 2, gy = Math.round(VH * 0.8);
+    const dirx = c.dir === 'E' ? 1 : -1, cx = VW / 2, gy = Math.round(VH * 0.72), HD = D.hdir || c.dir;
     g.save(); g.globalAlpha = vis;
     // the pitch where it happens, blown up
     const px = sx(c.pl.x), py = sy(c.pl.y), w = VW / S, h = VH / S;
@@ -1391,7 +1424,7 @@ export class LiveMatch {
     const travel = D.kind === 'dribble' ? 2.6 : 0.8;               // metres the attacker covers (ends past the defender)
     const extra = after ? (c.tHold || 0) * 3 + (c.tOut || 0) * 3 : 0;
     const heroX = cx + dirx * (-1.4 + prog * travel + extra) * PX * S, vsX = cx + dirx * 0.6 * PX * S;
-    const lane = D.kind === 'dribble' ? Math.round(Math.sin(Math.min(1, prog * 1.2) * Math.PI / 2) * 9 * S) : 0;
+    const lane = D.kind === 'dribble' ? Math.round(Math.sin(Math.min(1, prog * 1.2) * Math.PI / 2) * 6 * S) : 0;
     const shadow = (x, wd) => { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(Math.round(x - wd * S / 2), gy - S, Math.round(wd * S), 2 * S); };
     const put = (atl, dir, f, cast, x, dy = 0) => { const img = this.req(atl, dir, f, cast); if (!img) return; const o = atl.origin[dir]; g.drawImage(img, Math.round(x - o[0] * S), Math.round(gy + dy - o[1] * S), atl.frame_w * S, atl.frame_h * S); };
     // defender: braced before, then the stumble / ankle break, then dazed
@@ -1408,8 +1441,8 @@ export class LiveMatch {
     g.save(); g.translate(0, lane); shadow(heroX, 10); g.restore(); g.save(); g.translate(0, -Math.round(lane * 0.4)); shadow(vsX, 10); g.restore();
     for (const who of drawOrder) {
       if (who === 'vs') put(va, D.vdir, vf, D.vcast, vsX, -Math.round(lane * 0.4));
-      else if (after && D.kind === 'dribble' && A.run) put(A.run, c.dir, Math.floor(c.t * 12) % A.run.frames, c.cast, heroX, lane);
-      else put(a, c.dir, hf, c.cast, heroX, lane);
+      else if (after && D.kind === 'dribble' && A.run) put(A.run, HD, Math.floor(c.t * 12) % A.run.frames, c.cast, heroX, lane);
+      else put(a, HD, hf, c.cast, heroX, lane);
     }
     if (D.kind === 'dribble' && this.ballArt) { const BA = this.ballArt, bx = heroX + dirx * 0.55 * PX * S; g.drawImage(BA.img, (Math.floor(c.t * 10) % 2) * 5, 0, 5, 5, Math.round(bx - 2.5 * S), gy + lane - 5 * S, 5 * S, 5 * S); }
     // the beat: impact flash and a dazed-stars ring over the defender
@@ -1438,10 +1471,13 @@ export class LiveMatch {
   }
 
   // ---------------------------------------------------------------- draw
-  sprite(g, a, dir, f, cast, x, y, ox, oy) {
-    const img = this.req(a, dir, f, cast);
+  sprite(g, a, dir, f, cast, x, y, ox, oy, L = null) {
+    let img = this.req(a, dir, f, cast);
+    if (!img && L && L.lastI) { g.drawImage(L.lastI, Math.round(sx(x) - ox - L.lastOx), Math.round(sy(y) - oy - L.lastOy)); return true; }
     if (!img) return false;
-    const o = a.origin[dir], tr = a.travel && a.travel[dir] && a.travel[dir][f];
+    const o = a.origin[dir];
+    if (L) { L.lastI = img; L.lastOx = o[0]; L.lastOy = o[1]; }
+    const tr = a.travel && a.travel[dir] && a.travel[dir][f];
     // travel: the actor's ground point moves inside the frame; keep the feet on the engine position
     g.drawImage(img, Math.round(sx(x) - ox - o[0] - (tr ? tr[0] : 0)), Math.round(sy(y) - oy - o[1] - (tr ? tr[1] : 0)));
     return true;
@@ -1451,7 +1487,7 @@ export class LiveMatch {
     const A = this.A, AU = window.__audit;
     if (L.act) {
       const a = L.act.a, f0_ = Math.min(L.act.f, a.frames - 1), f = L.act.rev ? a.frames - 1 - f0_ : f0_;
-      if (this.sprite(g, a, L.act.dir, f, L.cast, x, y, ox, oy)) { if (AU && L.pl) AU(L, 'act', a.name, f, false); return; }
+      if (this.sprite(g, a, L.act.dir, f, L.cast, x, y, ox, oy, L)) { if (AU && L.pl) AU(L, 'act', a.name, f, !this.req(a, L.act.dir, f, L.cast)); return; }
       if (AU && L.pl) AU(L, 'act', a.name, f, true);
     }
     const moving = L.speed > 0.12;
@@ -1459,7 +1495,7 @@ export class LiveMatch {
     if (L.mode && L.modeA) {
       a = L.modeA;
       const n = a.frames, k = Math.floor((L.cyc2 || 0) * n) % n;
-      f = L.mode === 'injured' ? Math.floor(this.t * 1000 / 150) % n : L.mode === 'shield' || L.mode === 'stunned' ? Math.floor(this.t * 9) % n : L.rev ? (n - 1 - k) : k;
+      f = L.mode === 'injured' || L.mode === 'penready' ? Math.floor(this.t * 1000 / 150) % n : L.mode === 'shield' || L.mode === 'stunned' ? Math.floor(this.t * 9) % n : L.rev ? (n - 1 - k) : k;
     }
     else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : L.tired && this.E.ball.dead && A.hands_on_knees ? A.hands_on_knees : A.idle;
     else if (L.runA) a = L.runA;
@@ -1472,7 +1508,7 @@ export class LiveMatch {
     else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : A.run;
     if (!L.mode) L.locoA = a;
     if (f == null) f = moving && L.cyc != null ? Math.floor(L.cyc * a.frames) % a.frames : Math.floor(L.phase) % a.frames;
-    const ok = this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy);
+    const ok = this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy, L);
     if (!ok) this.sprite(g, A.idle, L.dir, 0, L.cast, x, y, ox, oy);
     if (AU && L.pl) AU(L, L.mode ? 'mode' : 'loco', a.name, f, !ok);
   }
@@ -1532,18 +1568,17 @@ export class LiveMatch {
         g.save(); g.globalAlpha = 0.85 * fade;
         g.strokeStyle = rgb(col); g.lineWidth = ab.tier === 'S' ? 3 : 2;
         g.beginPath(); g.ellipse(X, Y, 10 + 8 * k + (ab.tier === 'S' ? Math.sin(this.t * 20) * 2 : 0), 4 + 3 * k, 0, 0, Math.PI * 2); g.stroke();
-        if (ab.tier !== 'B') { g.globalAlpha = 0.35 * fade; g.fillStyle = rgb(col); g.fillRect(X - 6, Y - 30, 12, 28); }
         if (ab.tier === 'S') for (let i = 0; i < 6; i++) { const a = this.t * 6 + i; g.fillStyle = '#fff'; g.fillRect(Math.round(X + Math.cos(a) * 14), Math.round(Y - 16 + Math.sin(a * 1.7) * 13), 2, 2); }
         // label (A and S only: B-tier abilities just flash their ring so duels stay readable)
         if (ab.tier === 'B') { g.restore(); continue; }
         g.globalAlpha = fade;
-        g.font = 'bold 10px ui-monospace, monospace'; g.textBaseline = 'middle';
-        const label = ab.name.toUpperCase(), w = g.measureText(label).width + 24, lx = Math.round(X - w / 2), ly = Math.round(Y - 46 - p.t * 10);
-        g.fillStyle = '#0b0f14e0'; g.fillRect(lx, ly, w, 14);
-        g.fillStyle = rgb(col); g.fillRect(lx, ly + 13, w, 1);
-        g.fillStyle = rgb(TIERS[ab.tier].col); g.fillRect(lx + 2, ly + 2, 10, 10);
-        g.fillStyle = '#0b0f14'; g.fillText(ab.tier, lx + 4, ly + 7);
-        g.fillStyle = '#fff'; g.fillText(label, lx + 16, ly + 7);
+        // a small tag above the head (A/S only), lifting away as it fades so the duel underneath stays readable
+        g.font = '8px BoldPixels, ui-monospace, monospace'; g.textBaseline = 'middle';
+        const label = ab.name.toUpperCase(), w = Math.round(g.measureText(label).width) + 14, lx = Math.round(X - w / 2), ly = Math.round(Y - 50 - p.t * 14);
+        g.fillStyle = '#000000c8'; g.fillRect(lx, ly, w, 10);
+        g.fillStyle = rgb(TIERS[ab.tier].col); g.fillRect(lx + 1, ly + 1, 8, 8);
+        g.fillStyle = '#000'; g.fillText(ab.tier, lx + 3, ly + 5);
+        g.fillStyle = '#fff'; g.fillText(label, lx + 11, ly + 5);
         g.restore();
       }
     }
@@ -1699,12 +1734,12 @@ export class LiveMatch {
     g.fillStyle = '#05060c'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
     g.fillStyle = 'rgba(10,12,30,0.12)'; g.fillRect(0, 0, W, H);
     g.font = 'bold 15px ui-monospace, monospace'; g.textBaseline = 'middle';
-    const x = W - 118, y = bar + 22;
+    const x = 22, y = bar + 22;                                 // top left: the top right belongs to the match buttons
     g.fillStyle = '#0b0f14d0'; g.fillRect(x - 10, y - 13, 106, 26);
     if (Math.floor(R.t * 2) % 2 === 0) { g.fillStyle = '#e5484d'; g.beginPath(); g.arc(x + 2, y, 5, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = '#fff'; g.fillText('REPLAY', x + 14, y);
     g.font = '11px ui-monospace, monospace'; g.fillStyle = '#9fb0c4'; g.fillText('tap to skip', 12, H - Math.max(10, bar / 2));
-    if (R.caption) { g.font = 'bold 13px ui-monospace, monospace'; g.fillStyle = '#f2c230'; g.fillText(R.caption, 12, bar + 22); }
+    if (R.caption) { g.font = 'bold 13px ui-monospace, monospace'; g.fillStyle = '#f2c230'; g.fillText(R.caption, 12, bar + 48); }
   }
   viewOffsetRaw() {
     const sl = this.slack || [0, 0], sf = this.safe || { l: 0, r: 0 };
@@ -1789,13 +1824,12 @@ export class LiveMatch {
           g.textAlign = 'left';
         }
         if (it.pl === carrier && !this.cut) {
-          const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) - 54;
+          const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) - 38;
           g.fillStyle = '#111'; g.fillRect(X - 4, Y - 1, 9, 5);
           g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[it.pl.side].kit.jersey]); g.fillRect(X - 3, Y, 7, 1); g.fillRect(X - 2, Y + 1, 5, 1); g.fillRect(X - 1, Y + 2, 3, 1);
         }
       } else if (it.o) {
         this.drawActor(g, it.o.look, it.o.x, it.o.y, ox, oy);
-        if (it.o.kind === 'ar') { const X = Math.round(sx(it.o.x) - ox) + 7, Y = Math.round(sy(it.o.y) - oy) - 34; g.fillStyle = '#ddd'; g.fillRect(X, Y, 1, 12); g.fillStyle = '#f2c230'; g.fillRect(X + 1, Y, 5, 4); g.fillStyle = '#d0302a'; g.fillRect(X + 1, Y + 2, 5, 2); }
       } else if (it.ball) {
         if (ballHidden) continue;
         if (this.ballArt) {

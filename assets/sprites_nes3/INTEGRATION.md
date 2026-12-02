@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 116 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 127 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -90,7 +90,7 @@ Every number below comes from that move's `atlas.json`, which is the source of t
 | move | frames | cell (origin) | type / motion | events | ball | extras |
 |---|---|---|---|---|---|---|
 | crossed_stumble | 12 | 30x39 (15,30) | one-shot, `root_local_m` | commit 2, slip 5, stun_until 11 | - | `fx.png` |
-| stunned | 4 | 28x37 (14,31) | loop | - | - | `fx_over.png` |
+| stunned | 4 | 30x37 (15,31) | loop | - | - | `fx_over.png`; wider sway (batch M) |
 | fall | 10 | 48x48 (24,30) | one-shot, `root_m` | impact 4, down 6 | - | `fx.png`; turned rows S/N |
 | get_up | 10 | 48x47 (24,29) | one-shot | standing 8 | - | `fx.png`; turned rows S/N |
 | beaten_spin | 12 | 28x35 (14,29) | one-shot, `root_local_m`, `end_turn` 4 | stun_until 9 | - | `fx.png` |
@@ -116,7 +116,7 @@ Every number below comes from that move's `atlas.json`, which is the source of t
 
 | move | frames | cell (origin) | type / motion | events | ball | extras |
 |---|---|---|---|---|---|---|
-| short_pass | 8 | 24x37 (12,30) | one-shot | contact 3, release 3, plant 1, backswing 2 | anim until release; launch 11 m/s @ 0° | mirrored rows N/NE; turned rows NW/NE |
+| short_pass | 8 | 24x37 (12,30) | one-shot | contact 3, release 3, plant 1, backswing 2 | anim until release; launch 11 m/s @ 0° | mirrored rows N/NE; turned rows S/NW/N/NE (batch M: S row now turned 35° so the swing reads) |
 | driven_pass | 9 | 26x39 (13,30) | one-shot | contact 4, release 4, plant 1, windup_peak 3 | anim until release; launch 20 m/s @ 2° | mirrored rows NW; turned rows S/N |
 | through_ball | 9 | 26x37 (13,29) | one-shot | contact 3, release 3, plant 1, backswing 2 | anim until release; launch 16 m/s @ 1° | mirrored rows N/NE; turned rows S/N |
 | lofted_pass | 10 | 26x37 (13,29) | one-shot | contact 5, release 5, plant 2, windup_peak 4 | anim until release; launch 21 m/s @ 32° | mirrored rows NW; turned rows S/N |
@@ -249,8 +249,24 @@ Every number below comes from that move's `atlas.json`, which is the source of t
 | gk_air_denial_R / _L | 12 | 44x45 (22,30) | one-shot, `root_local_m` | push 2, hand_contact 5, release 5, land 7 | anim until release; launch 11 m/s @ 20° | gloves; afterimages + speed lines f2-5, burst f5-6; E/W rows turned 50°; chain gk_get_up_R / _L |
 | gk_rush_out | 10 | 24x38 (12,30) | loop, distance `stride_m` 2.875 | - | - | gloves spread wide while charging off the line |
 
+### Batch L: set pieces, reactions, celebrations, referee
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| freekick_setup | 12 | 34x35 (17,28) | one-shot, `root_local_m` (backs off) | place 3, step_back 6, ready 11 | anim (placed on the spot) | turned rows S/N; hold f11 until the whistle |
+| wall_jump | 8 | 22x38 (11,32) | one-shot | crouch 1, jump 2, apex 3, land 5 | - | hands covering; hold f0 while waiting |
+| penalty_stutter_runup | 10 | 28x36 (14,29) | one-shot, `root_m` (1.45 m) | stutter 4, pause 5, go 7 | engine's (on the spot) | turned rows S/N; chain placed_shot / powershot |
+| gk_penalty_ready | 8 | 30x37 (15,30) | loop | - | - | gloves; bouncing, arms spread and waving |
+| miss_hands_on_head | 10 | 30x37 (15,31) | one-shot | react 1, hands 2, slump 6 | - | hold f9 |
+| kneel_dejected | 10 | 32x36 (16,28) | one-shot | kneel 4, slump 8 | - | turned rows S/N; hold f9 |
+| cramp_down | 12 | 30x38 (15,29) | one-shot | seize 1, grab 2, down 6, stretch 10 | - | turned rows S/N; hold f11 (= hobble_up f0) |
+| hobble_up | 10 | 30x38 (15,29) | one-shot, `root_local_m` | push_up 2, standing 6, test_leg 8 | - | turned rows S/N; chain limp / fatigue_jog |
+| cel_team_hug | 10 | 28x38 (14,31) | one-shot, `root_m` | embrace 3, jump 4, jump2 6 | - | `fx_over.png` (glint); turned rows S/N; `partner` cel_team_hug at [0.5, 0] m, opposite; f3-8 loopable |
+| cel_badge_kiss | 10 | 28x36 (14,30) | one-shot | grab 2, kiss 5, point 8 | - | `fx_over.png` (glint, burst); hold f9 |
+| ref_advantage | 8 | 26x37 (13,30) | one-shot | signal 3 | - | row = direction of play; referee look |
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..k>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..l>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.

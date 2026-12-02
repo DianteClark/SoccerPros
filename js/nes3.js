@@ -123,13 +123,14 @@ export const NES_BASE = { idle: 'idle', run: 'run', walk: 'walk', jog: 'jog', ba
   fall: 'fall', get_up: 'get_up', slide_tackle: 'tackle', kick: 'short_pass', pass: 'short_pass', header: 'header', trap: 'first_touch', keeper_ready: 'gk_ready', keeper_set: 'gk_ready',
   keeper_dive_left_low: 'gk_dive_low_L', keeper_dive_right_low: 'gk_dive_low_R', keeper_dive_left_high: 'gk_dive_high_L', keeper_dive_right_high: 'gk_dive_high_R', keeper_jump_catch: 'gk_catch_high',
   throw_in: 'throw_in', keeper_throw: 'gk_throw', ref_whistle: 'ref_whistle', ref_card_yellow: 'ref_card', ref_card_red: 'ref_card', ref_point: 'ref_point', linesman_flag_up: 'ar_flag_up', linesman_run: 'ar_run',
-  slide_pose: 'cel_slide_pose', knee_slide: 'cel_knee_slide', jump_fist_pump: 'cel_fist_pump', airplane_run: 'cel_airplane', backflip: 'cel_spin_point', point_to_sky: 'cel_spin_point', shush: 'cel_huddle', muscle_flex: 'cel_fist_pump', knee_punch: 'cel_knee_slide',
+  badge_kiss: 'cel_badge_kiss', slide_pose: 'cel_slide_pose', knee_slide: 'cel_knee_slide', jump_fist_pump: 'cel_fist_pump', airplane_run: 'cel_airplane', backflip: 'cel_spin_point', point_to_sky: 'cel_spin_point', shush: 'cel_huddle', muscle_flex: 'cel_fist_pump', knee_punch: 'cel_knee_slide',
   sprint: 'sprint', stunned: 'stunned', crossed_stumble: 'crossed_stumble', beaten_spin: 'beaten_spin', tackled: 'tackled', dejected: 'dejected', appeal: 'appeal', dribble: 'dribble', shield_loop: 'shield', injured_down: 'injured_down', limp: 'limp', side_roll: 'side_roll', gk_air_denial_R: 'gk_air_denial_R', gk_air_denial_L: 'gk_air_denial_L', gk_rush_out: 'gk_rush_out', solo_charge: 'solo_charge', fatigue_jog: 'fatigue_jog', hands_on_knees: 'hands_on_knees', gk_get_up_L: 'gk_get_up_L', gk_get_up_R: 'gk_get_up_R' };
 export const NES_LIVE = { driven_pass: 'driven_pass', through_pass: 'through_ball', lofted_pass: 'lofted_pass', cross: 'cross', shot_power: 'powershot', shot_placed: 'placed_shot', volley_strike: 'volley',
   header_attack: 'header', header_defend: 'clear_header', chest_control: 'thigh_trap', intercept_stretch: 'intercept', poke_tackle: 'poke_steal', shoulder_charge_live: 'shoulder_charge', standing_block: 'block',
   clearance_kick: 'clearance', rainbow: 'rainbow_flick', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', backheel: 'backheel_pass', bicycle: 'bicycle_kick', diving_header: 'diving_header', diving_clear: 'diving_header', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff_lunge', dash_burst: 'dash_burst', punt: 'gk_punt', star_block: 'gk_star_block', stepover_live: 'stepover', body_feint: 'crossover', drag_back: 'drag_back', cruyff_turn: 'cruyff', skill_burst: 'burst_cut', catch_low: 'gk_catch_low', catch_chest: 'gk_catch_chest',
   catch_high: 'gk_catch_high', parry_side: 'gk_dive_low_R_parry', punch_clear: 'gk_punch', goal_kick: 'gk_goal_kick', roll_out: 'gk_roll_out', throw_overarm: 'gk_throw', smother: 'gk_smother', shield: 'shield', set_shuffle: 'gk_shuffle_R',
   crossed: 'crossed_stumble', nutmeg: 'nutmeg', elastico: 'elastico',
+  miss_hands: 'miss_hands_on_head', wall_jump: 'wall_jump', kneel: 'kneel_dejected', cramp: 'cramp_down', hobble_up: 'hobble_up', gk_penalty_ready: 'gk_penalty_ready', badge_kiss: 'cel_badge_kiss',
   aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', clash_brace: 'clash_brace', clash_win_shove: 'clash_win_shove', clash_lose_knockback: 'clash_lose_knockback', chase_recover: 'chase_recover',
   phantom_step: 'phantom_step', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear',
   crossover: 'crossover', stepover: 'stepover', burst_cut: 'burst_cut', rainbow_flick: 'rainbow_flick', cruyff: 'cruyff', whiff_lunge: 'whiff_lunge',
@@ -147,4 +148,22 @@ export function nesMoveFor(m, cat) {
   if (cat === 'keeper') return /punch/.test(m) ? 'gk_punch' : /star|wall|block/.test(m) ? 'gk_star_block' : /smother/.test(m) ? 'gk_smother' : /tip|fingertip/.test(m) ? 'gk_tip_over' : /drop_kick|punt/.test(m) ? 'gk_punt' : /sweeper_clear/.test(m) ? 'clearance' : /throw/.test(m) ? 'gk_throw' : /catch|guardian/.test(m) ? 'gk_catch_high' : /low/.test(m) ? 'gk_dive_low_R' : 'gk_dive_high_R';
   if (cat === 'control') return 'first_touch';
   return null;
+}
+
+// prime the HTTP cache with every layer this match can need (fetch, no decode: cheap on memory), common moves first
+export async function nesPrefetch(moves, looks, conc = 6) {
+  const urls = [];
+  for (const m of moves) {
+    const a = await nesAtlas(m); if (!a) continue;
+    const dir = ROOT + m + '/';
+    urls.push(dir + 'body.png'); if (a.fx) urls.push(dir + a.fx); if (a.fx_over) urls.push(dir + a.fx_over);
+    for (const L of looks) {
+      if (L.hairShape !== 'bald') urls.push(dir + `hair_${L.hairShape}.png`);
+      if (L.headband) urls.push(dir + `headband_${L.hairShape}.png`);
+      if (L.pattern) urls.push(dir + `patterns/${L.pattern}_${L.hairShape}.png`);
+    }
+  }
+  const todo = [...new Set(urls)]; let i = 0;
+  await Promise.all(Array.from({ length: conc }, async () => { while (i < todo.length) { const u = todo[i++]; try { await fetch(u, { cache: 'force-cache' }); } catch (e) {} } }));
+  return todo.length;
 }

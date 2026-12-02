@@ -32,7 +32,7 @@ function xiOf(t) {
 const PLANT = { poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.15], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
-  scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.2], aerial_lose: [1.0, 0.1], fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
+  scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.2], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.3], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
 const SKILL_NAME = { crossover: 'crossover', stepover: 'step-over', elastico: 'elastico', nutmeg: 'nutmeg', drag_back: 'drag-back', cruyff: 'Cruyff turn', burst_cut: 'burst of pace', roulette: 'roulette', rainbow_flick: 'rainbow flick', fake_shot: 'dummy shot', phantom_step: 'phantom double-touch' };
 
 export class Engine {
@@ -304,6 +304,7 @@ export class Engine {
       if (this.so) { this.penResult(false); return; }
       // out over the goal line
       const lastAtt = b.last && b.last.side === side;
+      if (lastAtt && b.shot && b.shot.by && Math.abs(b.y - WID / 2) < GOAL_W / 2 + 3) this.anim(b.shot.by, 'miss_hands');      // so close
       if (lastAtt) this.setRestart('goalkick', 1 - side, b.y);
       else { this.setRestart('corner', side, b.y); this.stats.corners[side]++; }
       return;
@@ -382,6 +383,7 @@ export class Engine {
       this.anim(tk, flip ? 'flip_throw' : 'throw'); if (flip) tk.cd = (this.contactT && this.contactT.flip_throw) || 0.75;
     }
     if (R.kind === 'penalty' || (R.kind === 'freekick' && R.direct)) {
+      if (R.wall) for (const w of R.wall) if (w.p) this.anim(w.p, 'wall_jump');
       this.shoot(tk, R.kind);
       return;
     }
@@ -419,7 +421,15 @@ export class Engine {
     if (pl.clearNext) { pl.clearNext = false; return 'clear'; }
     return kind === 'cross' ? 'cross' : kind === 'long' ? (pl.gk ? (this.restart ? 'goal_kick' : 'punt') : 'lofted') : abx && abx.ab.fx.through ? 'through' : d > 22 ? 'lofted' : 'pass';
   }
+  // every shot winds up in the art's own time; the kicker faces the goal through it
+  shotWindup(pl, fn) {
+    const b = this.ball; if (b.owner !== pl) return fn();
+    const gd = hyp(this.goalX(pl.side) - pl.x, WID / 2 - pl.y), an = b.z > 0.45 ? null : gd < 12 ? 'shot_placed' : 'shot_power';
+    pl.kickAim = [this.goalX(pl.side), WID / 2];
+    this.windup(pl, an ? ((this.contactT && this.contactT[an]) || (gd < 12 ? 0.36 : 0.53)) : 0, an, fn);
+  }
   kickTo(pl, tx, ty, kind, target = null, abx = null) {
+    pl.kickAim = [tx, ty];
     if (kind === 'throw' || pl.pendingKick) return this.kickNow(pl, tx, ty, kind, target, abx);
     const an = this.kickAnimName(pl, kind, tx, ty, abx);
     const secs = (this.contactT && this.contactT[an]) || { pass: 0.34, through: 0.25, lofted: 0.47, cross: 0.46, goal_kick: 0.47, punt: 0.45, clear: 0.45 }[an] || 0.3;
@@ -469,22 +479,23 @@ export class Engine {
       const def = kAb && this.r() < 0.5 ? gk : bAb && this.r() < 0.4 ? blocker : null, dAb = def === gk ? kAb : def ? bAb : null;
       if (def) {
         const result = this.clash(pl, sAb, def, dAb);
-        this.fireClash(pl, sAb, def, dAb, result, () => this.launchShot(pl, setPiece, null, { ab: sAb, result, by: def }));
+        this.fireClash(pl, sAb, def, dAb, result, () => this.shotWindup(pl, () => this.launchShot(pl, setPiece, null, { ab: sAb, result, by: def })));
         return;
       }
       this.spend(pl, sAb);
-      this.fire(pl, sAb, () => this.launchShot(pl, setPiece, null, { ab: sAb }));
+      this.fire(pl, sAb, () => this.shotWindup(pl, () => this.launchShot(pl, setPiece, null, { ab: sAb })));
       return;
     }
     const cutMove = setPiece ? (this.hlCooldown <= 60 ? 'set_piece_kick' : null) : null;
     if (cutMove && this.deferCuts) {
-      this.highlight = { kind: 'shot', player: pl, move: cutMove, pending: () => this.launchShot(pl, setPiece, move) };
+      this.highlight = { kind: 'shot', player: pl, move: cutMove, pending: () => this.shotWindup(pl, () => this.launchShot(pl, setPiece, move)) };
       this.hlCooldown = 300; pl.cd = 9;
       return;
     }
     if (cutMove) this.queueHighlight('shot', pl, cutMove);
     {
       const gd = hyp(this.goalX(pl.side) - pl.x, WID / 2 - pl.y), placed = gd < 12, an = this.ball.z > 0.45 ? null : placed ? 'shot_placed' : 'shot_power';
+      pl.kickAim = [this.goalX(pl.side), WID / 2];
       this.windup(pl, an ? ((this.contactT && this.contactT[an]) || (placed ? 0.36 : 0.53)) : 0, an, () => this.launchShot(pl, setPiece, move));
     }
   }
@@ -861,7 +872,7 @@ export class Engine {
       this.log('fulltime', 0, null, `Full-time: ${this.score[0]}-${this.score[1]}. It goes to penalties!`);
       this.startShootout(); return;
     }
-    if (this.clock >= 5400 && !this.done) { this.done = true; this.log('fulltime', 0, null, `Full-time: ${this.teams[0].name} ${this.score[0]}-${this.score[1]} ${this.teams[1].name}`); return; }
+    if (this.clock >= 5400 && !this.done) { this.done = true; if (this.score[0] !== this.score[1]) { const lo = this.score[0] < this.score[1] ? 0 : 1; for (const p of this.players) if (p.side === lo && this.r() < 0.6) this.anim(p, 'kneel'); } this.log('fulltime', 0, null, `Full-time: ${this.teams[0].name} ${this.score[0]}-${this.score[1]} ${this.teams[1].name}`); return; }
     if (this.done) return;
     const b = this.ball;
     if (this.pendingGoal) {
@@ -886,9 +897,9 @@ export class Engine {
         const [tx, ty] = this.takerSpot(R);
         if (R.wait > 0.7 && !R.placed) { R.placed = true; Object.assign(b, { x: R.spot[0], y: R.spot[1], z: 0, vx: 0, vy: 0, vz: 0 }); }
         ready = ready && R.placed && hyp(R.taker.x - tx, R.taker.y - ty) < 0.5;
-        if (ready && ['corner', 'penalty', 'freekick'].includes(R.kind) && R.wait < 7)
-          ready = this.players.every(p => { if (p === R.taker) return true; const sp = this.setPieceSpot(p, R); return !sp || hyp(sp[0] - p.x, sp[1] - p.y) < 2; });
-        if (R.wait > 8 && R.placed) { R.taker.x = tx; R.taker.y = ty; ready = true; }
+        if (ready && ['corner', 'penalty', 'freekick'].includes(R.kind) && R.wait < 2.6)
+          ready = this.players.every(p => { if (p === R.taker) return true; const sp = this.setPieceSpot(p, R); return !sp || p.stun > 0 || p.injured || hyp(sp[0] - p.x, sp[1] - p.y) < 2.8; });
+        if (R.wait > 4 && R.placed) { R.taker.x = tx; R.taker.y = ty; ready = true; }
       }
       if (ready) this.doRestart();
     }
@@ -944,6 +955,10 @@ export class Engine {
         else { k.t -= dt; if (k.t <= 0) { pl.pendingKick = null; k.fn(); } }
       }
       pl.cd -= dt; pl.stun -= dt; pl.jockey = false; if (pl.plant > 0) pl.plant -= dt;
+      if (!pl.gk && pl.stamina < 0.36 && this.clock > 3600 && !(pl.crampT) && b.owner !== pl && !this.restart && this.r() < dt * 0.004) {
+        pl.crampT = this.clock; this.anim(pl, 'cramp'); pl.stun = Math.max(pl.stun, 3.2); pl.vx = pl.vy = 0;
+        this.log('cramp', pl.side, pl, `${pl.p.name} is down with cramp.`);
+      }
       if (pl.pendingReact) { const q = pl.pendingReact; q.t -= dt; if (q.t <= 0) { pl.pendingReact = null; if (q.name) { this.anim(pl, q.name); pl.crossed = this.clock + 14; } pl.vx *= 0.2; pl.vy *= 0.2; } }
       if (pl.pendingBurst) {
         const q = pl.pendingBurst; q.t -= dt;
@@ -1091,17 +1106,19 @@ export class Engine {
   }
 
   separate(dt) {
+    // spacing is judged on screen (16 px per metre across, 12 down, sprites are tall): bodies never stand inside each other
     const P = this.players;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
-      const a = P[i], c = P[j], dx = c.x - a.x, dy = c.y - a.y, d = hyp(dx, dy);
-      // team-mates give each other room; opponents can get tight, but side by side (on screen) they keep a body's width
-      const min = a.side === c.side ? 1.5 : 1.0 + 0.2 * Math.abs(dx) / (d || 1);
-      if (d < min && d > 1e-4) {
-        const push = (min - d) / 2, nx = dx / d, ny = dy / d;
-        a.x -= nx * push; a.y -= ny * push; c.x += nx * push; c.y += ny * push;
-      }
+      const a = P[i], c = P[j], dx = c.x - a.x, dy = c.y - a.y;
+      const ex = dx * 16, ey = dy * 15, ds = Math.sqrt(ex * ex + ey * ey);
+      const min = a.side === c.side ? 26 : (a.stun > 0 || c.stun > 0 ? 17 : 19);
+      if (ds < min && ds > 1e-4) {
+        const k = (min - ds) / ds / 2;
+        a.x -= dx * k; a.y -= dy * k; c.x += dx * k; c.y += dy * k;
+      } else if (ds <= 1e-4) { a.x -= 0.3; c.x += 0.3; }
     }
   }
+
 
   headers() {
     const b = this.ball;
