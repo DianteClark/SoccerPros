@@ -32,7 +32,7 @@ function xiOf(t) {
 const PLANT = { poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.15], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
-  scorpion_clear: [1.6, 0.2], flip_throw: 1.0, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
+  scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.2], aerial_lose: [1.0, 0.1], fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
 const SKILL_NAME = { crossover: 'crossover', stepover: 'step-over', elastico: 'elastico', nutmeg: 'nutmeg', drag_back: 'drag-back', cruyff: 'Cruyff turn', burst_cut: 'burst of pace', roulette: 'roulette', rainbow_flick: 'rainbow flick', fake_shot: 'dummy shot', phantom_step: 'phantom double-touch' };
 
 export class Engine {
@@ -1128,6 +1128,12 @@ export class Engine {
     best.cd = 0.5; b.pass = null;
     const diving = b.z < 1.15 && bd > 1.05;          // a low cross met at full stretch
     const scorp = diving && !(inBox && b.last && b.last.side === best.side) && best.s.dribble > 72 && this.r() < 0.3;
+    let rival = null, rd = 1.6;
+    for (const o of this.players) if (o.side !== best.side && !o.gk && !(o.stun > 0)) { const d = hyp(o.x - best.x, o.y - best.y); if (d < rd) { rd = d; rival = o; } }
+    if (rival && !diving) {                           // they both go up: the winner rises higher, the loser is bumped
+      this.anim(best, 'aerial_win'); this.anim(rival, 'aerial_lose'); rival.stun = Math.max(rival.stun, 0.7);
+      rival.face = [b.x - rival.x, b.y - rival.y];
+    } else
     if (scorp) this.anim(best, 'scorpion_clear'); else this.anim(best, diving ? (inBox && b.last && b.last.side === best.side ? 'diving_header' : 'diving_clear') : inBox && b.last && b.last.side === best.side ? 'header_attack' : 'header_defend');
     if (inBox && b.last && b.last.side === best.side) {
       // attacking header at goal
@@ -1469,7 +1475,7 @@ export class Engine {
     const lineX = gx + this.dirOf(gk.side) * 0.5;
     const reachY = save ? yAt : gk.y + clamp(yAt - gk.y, -reach * 0.8, reach * 0.8) * 0.7;
     s.plan = { gk, save, hold, yAt, zAt, dx: (gk.x + lineX) / 2, dy: reachY, km: null };
-    if (Math.abs(yAt - gk.y) > 1.2) { gk.diveDir = Math.sign(yAt - gk.y); gk.diveHigh = zAt > 1.3; this.anim(gk, 'dive'); }
+    if (Math.abs(yAt - gk.y) > 1.2) { gk.diveDir = Math.sign(yAt - gk.y); gk.diveHigh = zAt > 1.3; gk.flying = Math.abs(yAt - gk.y) > 2.3 && zAt > 1.0; this.anim(gk, 'dive'); }
     const kms = this.unlocked(gk, 'keeper');
     let km = null;
     if (zAt > 1.8) km = kms.find(m => m === 'keeper_tip_post') || kms.find(m => m === 'keeper_fingertip');

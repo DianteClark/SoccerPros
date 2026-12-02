@@ -1,0 +1,419 @@
+{
+ "name": "cel_team_hug",
+ "durations": [
+  80,
+  80,
+  90,
+  100,
+  120,
+  100,
+  120,
+  100,
+  140,
+  300
+ ],
+ "loop": false,
+ "cheat": true,
+ "root_m": [
+  0.25,
+  0.25,
+  0.1,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "holds": [
+  9
+ ],
+ "events": {
+  "embrace": 3,
+  "jump": 4,
+  "jump2": 6
+ },
+ "atlas": {
+  "note": "team hug: two players run in, wrap their arms round each other and jump together twice (f4, f6). Both actors play this move, facing each other 0.5 m apart. Frames 3-8 can be looped for a longer celebration.",
+  "partner": {
+   "anim": "cel_team_hug",
+   "offset_local_m": [
+    0.5,
+    0.0
+   ],
+   "facing": "opposite",
+   "start_on_frame": 0
+  }
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    8.2
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.6,
+     2.0,
+     2.6
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     2.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    60,
+    40,
+    40
+   ],
+   "armL": [
+    60,
+    40,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.4
+   ],
+   "lean": 16,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.6,
+     2.0,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     -2.6,
+     -2.2,
+     2.6
+    ],
+    "foot_pitch": 40
+   },
+   "armR": [
+    90,
+    70,
+    20
+   ],
+   "armL": [
+    90,
+    70,
+    20
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.0
+   ],
+   "lean": 8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.1,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    100,
+    80,
+    30
+   ],
+   "armL": [
+    100,
+    80,
+    30
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 10,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    80,
+    40,
+    100
+   ],
+   "armL": [
+    80,
+    40,
+    100
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    10.4
+   ],
+   "lean": 8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.4,
+     2.2,
+     3.6
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     -0.4,
+     -2.2,
+     3.6
+    ],
+    "foot_pitch": 40
+   },
+   "armR": [
+    80,
+    40,
+    100
+   ],
+   "armL": [
+    80,
+    40,
+    100
+   ],
+   "glint": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.1,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    80,
+    40,
+    100
+   ],
+   "armL": [
+    80,
+    40,
+    100
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    10.0
+   ],
+   "lean": 8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.4,
+     2.2,
+     3.4
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     -0.4,
+     -2.2,
+     3.4
+    ],
+    "foot_pitch": 40
+   },
+   "armR": [
+    82,
+    42,
+    102
+   ],
+   "armL": [
+    78,
+    38,
+    98
+   ],
+   "glint": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.1,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    82,
+    42,
+    102
+   ],
+   "armL": [
+    78,
+    38,
+    98
+   ]
+  },
+  {
+   "armL": [
+    79.5,
+    39.5,
+    99.5
+   ],
+   "yaw": 0.0,
+   "lean": 10.5,
+   "armR": [
+    80.5,
+    40.5,
+    100.5
+   ],
+   "roll": 0.0,
+   "pelvis": [
+    0.0,
+    0.0,
+    7.65
+   ],
+   "twist": 0.0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "squash": 0.024999999999999994
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 10,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    80,
+    40,
+    100
+   ],
+   "armL": [
+    80,
+    40,
+    100
+   ]
+  }
+ ]
+}

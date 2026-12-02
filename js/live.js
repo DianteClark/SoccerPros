@@ -19,12 +19,12 @@ const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
 const LIVE_ACT = { crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
-  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
+  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
   parry: 'parry_side', punch: 'punch_clear', goal_kick: 'goal_kick', roll_out: 'roll_out', throw_overarm: 'throw_overarm', smother: 'smother' };
 const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_placed: 3, volley: 2, header_attack: 4, header_defend: 4, poke: 2, clear: 3,
   goal_kick: 3, roll_out: 3, throw_overarm: 3, shoulder: 2, punch: 3, parry: 2, kick: 1 };
-const BALL_DIR = new Set(['scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
+const BALL_DIR = new Set(['aerial_win', 'scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
 const FACE_BALL = new Set(['chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
 const FALLBACK_MOVE = { pass: 'driven_pass', shot: 'power_shot', dribble: 'body_feint', defend: 'standing_tackle', keeper: 'keeper_low_dive' };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -418,7 +418,7 @@ export class LiveMatch {
       for (const d of ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']) {
         for (let f = 0; f < A.run.frames; f++) jobs.push(this.load(A.run, d, f, cast));
         for (let f = 0; f < A.idle.frames; f++) jobs.push(this.load(A.idle, d, f, cast));
-        for (const g of [A.jog, A.walk, A.sprint, A.dribble, A.backpedal, A.jockey, A.stunned, A.turn_L, A.turn_R, A.sprint_turn, A.sprint_turn_right, this.L.shield, A.solo_charge, A.slide_tackle, A.tackled, this.L.whiff_lunge, this.L.dash_burst]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
+        for (const g of [A.jog, A.walk, A.sprint, A.dribble, A.backpedal, A.jockey, A.stunned, A.turn_L, A.turn_R, A.sprint_turn, A.sprint_turn_right, this.L.shield, A.solo_charge, A.gk_rush_out, this.L.chase_recover, A.slide_tackle, A.tackled, this.L.whiff_lunge, this.L.dash_burst]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
       }
       await Promise.all(jobs);
       progress && progress(++n / all.length);
@@ -929,6 +929,7 @@ export class LiveMatch {
     if (BALL_DIR.has(name) && this.speed <= 2) this.audio.kick(Math.min(1, (name.startsWith('header') ? 0.2 : 0.35) + Math.hypot(b.vx, b.vy) / 30));
     // left-footed players use the mirrored sheets where the art has them
     const leftFoot = (pl.p.id * 7) % 5 === 0;
+    if (!this._chain) this._chain = { crossed: 'chase_recover', ankle_break: 'chase_recover' };
     if (L.act && !L.act.hold && !L.act.a.loop && L.act.f < L.act.a.frames - 2 && !BALL_DIR.has(name) && !['fall', 'crossed', 'ankle_break', 'dive', 'parry', 'punch', 'whiff'].includes(name) && !name.startsWith('nes:') && !(L.act.a.contactF > L.act.f)) return;
     const key = name.startsWith('nes:') ? name.slice(4) : LIVE_ACT[name];
     const la = key && this.L && ((leftFoot && this.L[key + '_left']) || this.L[key]);
@@ -952,6 +953,7 @@ export class LiveMatch {
       if (pk && cf) { const toC = a.durations.slice(0, cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.8, Math.min(1.35, toC / Math.max(0.05, pk.t))); }
       L.dir = dir;
       if (!next && /^diving_/.test(name)) next = this.A.get_up;
+      if (!next && this._chain[name] && !pl.injured) next = this.L[this._chain[name]] || this.A[this._chain[name]] || null;
       L.act = { a, f: f0, ft: 0, dir, next, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
       for (let f = 0; f < a.frames; f++) this.req(a, dir, f, L.cast);
       return;
@@ -969,7 +971,7 @@ export class LiveMatch {
       // dives are relative to the keeper's facing (E for home, W for away): facing E, 'right' is screen-down
       dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
       const right = this.E.dirOf(pl.side) * pl.diveDir > 0;
-      a = A[`keeper_dive_${right ? 'right' : 'left'}_${pl.diveHigh ? 'high' : 'low'}`];
+      a = (pl.flying && A[right ? 'gk_air_denial_R' : 'gk_air_denial_L']) || A[`keeper_dive_${right ? 'right' : 'left'}_${pl.diveHigh ? 'high' : 'low'}`];
       if (!a) { a = A.fall; next = A.get_up; dir = pl.diveDir > 0 ? 'S' : 'N'; } else next = A[right ? 'gk_get_up_R' : 'gk_get_up_L'] || A.get_up;
     }
     if (!a) return;
@@ -1214,9 +1216,11 @@ export class LiveMatch {
     S2.pre = keeper ? (A.keeper_ready || A.idle) : (A.jockey || A.idle);
     S2.post = keeper ? null : brk ? ((S1.ab.tier === 'S' && L.ankle_break) || A.crossed_stumble || A.stunned) : null;
     S2.after = brk && !keeper ? A.stunned : null;
+    const brace = !keeper && S1.ab.cat !== 'shot' && S1.ab.cat !== 'pass' && L.clash_brace;
+    const shove = !brk && !keeper ? [L.clash_lose_knockback, L.clash_win_shove] : null;
     const jobs = [];
-    for (const S of [S1, S2]) for (const a of [S.a, S.pre, S.post, S.after, A.run].filter(Boolean)) for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, S.dir, f, S.cast));
-    this.cut = { clash: true, A: S1, D: S2, result: h.result, keeper, t: 0, stage: 'load', tIn: 0 };
+    for (const S of [S1, S2]) for (const a of [S.a, S.pre, S.post, S.after, A.run, brace, ...(shove || [])].filter(Boolean)) for (let f = 0; f < a.frames; f++) jobs.push(this.load(a, S.dir, f, S.cast));
+    this.cut = { clash: true, A: S1, D: S2, result: h.result, keeper, brace, shove, t: 0, stage: 'load', tIn: 0 };
     const cut = this.cut;
     Promise.all(jobs).then(() => { if (this.cut === cut) { cut.stage = 'in'; cut.tIn = 0; } });
     this.audio.whistle('short');
@@ -1265,7 +1269,8 @@ export class LiveMatch {
     const vg = g.createRadialGradient(cx, gy - 60, 60, cx, gy - 60, VW * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,6,12,0.7)'); g.fillStyle = vg; g.fillRect(0, 0, VW, VH);
     // positions: they close in during the approach; afterwards the winner drives through
     const ap = c.stage === 'approach' ? Math.min(1, c.ts / 0.7) : 1;
-    const gap = c.keeper ? 7 - 2 * ap : 3.4 - 1.9 * ap;           // metres between them (a shot needs room to fly)
+    let gap = c.keeper ? 7 - 2 * ap : 3.4 - 1.9 * ap;             // metres between them (a shot needs room to fly)
+    if (c.brace && c.stage === 'impact') gap = 1.5 - Math.min(1, c.ts / 0.12) * 0.65;
     let x1 = cx - dirx * gap / 2 * PX * S, x2 = cx + dirx * gap / 2 * PX * S;
     if (res && c.result === 'break' && S1.ab.cat === 'dribble') x1 += dirx * Math.min(3.2, c.ts * 3) * PX * S;
     if (res && c.result !== 'break' && !c.keeper) x1 -= dirx * Math.min(0.7, c.ts * 1.2) * PX * S;   // knocked back off the ball
@@ -1293,9 +1298,12 @@ export class LiveMatch {
     // defender
     let a2 = S2.pre, f2 = Math.floor(c.t * 8) % (S2.pre ? S2.pre.frames : 1);
     if (c.stage === 'play' || c.stage === 'impact') { a2 = S2.a; f2 = this.frameAt(S2.a, c.stage === 'impact' ? c.tBeat : c.tm); }
+    if (c.stage === 'impact' && c.brace) { a1 = a2 = c.brace; f1 = f2 = Math.floor(c.ts * 12) % c.brace.frames; }
     else if (res) {
       if (S2.post) { const tt = c.ts * 0.75; a2 = S2.post; f2 = this.frameAt(S2.post, tt); if (S2.after && tt * 1000 > S2.post.durations.reduce((x, y) => x + y, 0) + 150) { a2 = S2.after; f2 = Math.floor(c.t * 9) % a2.frames; } }
+      else if (c.shove && c.shove[1]) { a2 = c.shove[1]; f2 = this.frameAt(a2, c.ts * 0.8); }
       else { a2 = S2.a; f2 = this.frameAt(S2.a, c.tm); }
+      if (c.shove && c.shove[0] && c.ts * 0.8 > (a2.durations ? a2.durations.slice(0, 2).reduce((x, y) => x + y, 0) / 1000 : 0)) { a1 = c.shove[0]; f1 = this.frameAt(a1, c.ts * 0.8 - 0.15); }
     }
     const order = lane > 0 ? [[a2, S2, f2, x2, 0], [a1, S1, f1, x1, lane]] : [[a1, S1, f1, x1, 0], [a2, S2, f2, x2, 0]];
     for (const [atl, Sd, f, x, dy] of order) put(atl, (Sd === S1 && atl === A.run) ? S1.dir : Sd.dir, f, Sd.cast, x, dy);
@@ -1455,6 +1463,7 @@ export class LiveMatch {
     }
     else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : L.tired && this.E.ball.dead && A.hands_on_knees ? A.hands_on_knees : A.idle;
     else if (L.runA) a = L.runA;
+    else if (L.pl && L.pl.gk && A.gk_rush_out && L.speed > 3.6 && !L.carrier) a = A.gk_rush_out;
     else if (L.injured && A.limp) a = A.limp;
     else if (L.solo && A.solo_charge) a = A.solo_charge;
     else if (L.carrier && A.dribble && L.speed > 1.2) a = A.dribble;
