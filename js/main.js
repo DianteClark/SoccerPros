@@ -2,6 +2,7 @@
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
   FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS } from './data.js';
 import { crestImage } from './sprites.js';
+import { keepAwake } from './awake.js';
 import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, HAIR_SHAPES } from './nes3.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
@@ -643,6 +644,7 @@ function safeInsets() {
 }
 function enterMatchMode(lm) {
   document.body.classList.add('match-mode');
+  keepAwake(true);                                    // no dimming / sleeping mid-match
   const refit = () => {
     lm.fit();
     const ins = safeInsets(), k = lm.VW / (lm.cv.getBoundingClientRect().width || window.innerWidth);
@@ -656,6 +658,7 @@ function enterMatchMode(lm) {
 }
 function exitMatchMode() {
   document.body.classList.remove('match-mode');
+  keepAwake(false);
   if (fitHandler) { window.removeEventListener('resize', fitHandler); window.removeEventListener('orientationchange', fitHandler); if (window.visualViewport) window.visualViewport.removeEventListener('resize', fitHandler); fitHandler = null; }
 }
 async function goFullscreen() {
