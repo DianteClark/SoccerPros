@@ -979,7 +979,11 @@ export class Engine {
       // distribution: throw it out to a free defender, or go long
       const near = this.mates(pl).filter(m => !m.gk && hyp(m.x - pl.x, m.y - pl.y) < 26 && this.nearestOpp(m)[1] > 5)
         .sort((a, c) => this.nearestOpp(c)[1] - this.nearestOpp(a)[1]);
-      if (near.length && this.r() < 0.6) { const dd = hyp(near[0].x - pl.x, near[0].y - pl.y); this.kickTo(pl, near[0].x + d * 1.5, near[0].y, 'throw', near[0]); this.anim(pl, dd < 16 ? (this.r() < 0.4 ? 'gk_roll_sprint' : 'roll_out') : 'throw_overarm'); return; }
+      if (near.length && this.r() < 0.6) { const dd = hyp(near[0].x - pl.x, near[0].y - pl.y); const an = dd < 16 ? (this.r() < 0.4 ? 'gk_roll_sprint' : 'roll_out') : 'throw_overarm', tx = near[0].x + d * 1.5, ty = near[0].y, t = near[0];
+        // the ball leaves his hand on the art's release frame: bowled along the grass, or hurled overarm
+        const ct = (this.contactT && this.contactT[an]) || (an === 'throw_overarm' ? 0.5 : 0.4);
+        pl.pendingKick = { t: ct, t0: ct, fn: () => this.kickNow(pl, tx, ty, an === 'throw_overarm' ? 'throw' : 'ground', t) }; pl.cd = ct + 0.2;
+        this.anim(pl, an); pl.preAnim = true; return; }
       const t = this.mates(pl).filter(m => !m.gk).sort((a, c) => (c.fy - a.fy) * 0.5 + this.r() - 0.5)[0];
       if (t) this.kickTo(pl, t.x, t.y, this.r() < 0.6 ? 'long' : 'ground', t); else { pl.dribble = [this.dirOf(pl.side), 0]; pl.cd = 0.6; }
       return;

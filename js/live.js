@@ -136,7 +136,7 @@ async function loadStadium(home, away, night = false, arena = null) {
     const boardsB = await recolour(bfile, { ...bases, board: A, board2: [20, 22, 28] });
     const flag = await recolour('corner_flag.png', bases);
     let track = null;
-    try { track = { h: await recolour('track_h.png', { ...bases, track: [186, 78, 58] }), v: await recolour('track_v.png', { ...bases, track: [186, 78, 58] }) }; } catch (e) { /* optional */ }
+    if (meta.files && meta.files['track_h.png']) try { track = { h: await recolour('track_h.png', { ...bases, track: [186, 78, 58] }), v: await recolour('track_v.png', { ...bases, track: [186, 78, 58] }) }; } catch (e) { /* optional */ }
     return { meta, crowd, boards: [boardsA, boardsB], flag, track, night: !!nf, dir };
   } catch (e) { return null; }
 }
@@ -407,7 +407,7 @@ export class LiveMatch {
     this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
     // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
     this.E.contactT = {};
-    for (const n of ['gk_volley', 'gk_roll_sprint', 'long_throw', 'pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw', 'rabona', 'ego_long', 'ego_switch', 'sss_shot', 'knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'backheel']) {
+    for (const n of ['gk_volley', 'gk_roll_sprint', 'roll_out', 'throw_overarm', 'long_throw', 'pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw', 'rabona', 'ego_long', 'ego_switch', 'sss_shot', 'knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'backheel']) {
       const a = this.L[LIVE_ACT[n]]; if (!a || !a.contactF) continue;
       this.E.contactT[n] = Math.max(0.18, Math.min(n.startsWith('ego') || n.startsWith('sss') ? 1.2 : 0.7, a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000));
     }
@@ -783,6 +783,13 @@ export class LiveMatch {
     for (const pl of E.players) {
       const L = this.lookOf(pl);
       if (pl.actN !== L.seenAct) { L.seenAct = pl.actN; this.startAct(pl, L, pl.act); }
+      if (L.act && L.act.waitTouch) {
+        // anticipated header: the head meets the ball on the frame it actually arrives
+        const cf = L.act.a.contactF, touched = b.last === pl && (b.touchT || -9) >= L.act.rt0;
+        if (touched) { if (L.act.f < cf) { L.act.f = cf; L.act.ft = 0; } L.act.waitTouch = false; }
+        else if (L.act.f >= cf - 1 && E.rt - L.act.rt0 < 0.6 && !(b.last !== pl && (b.touchT || -9) >= L.act.rt0)) { L.act.f = cf - 1; L.act.ft = Math.min(L.act.ft, (L.act.a.durations[cf - 1] || 80) * 0.95); }
+        else if (E.rt - L.act.rt0 >= 0.6 || (b.last !== pl && (b.touchT || -9) >= L.act.rt0)) L.act.waitTouch = false;   // someone else got there
+      }
       if (L.act) {
         L.act.ft += dt * 1000 * (L.act.rate || 1);
         while (L.act && L.act.ft >= L.act.a.durations[L.act.f]) {
@@ -794,11 +801,18 @@ export class LiveMatch {
             this.chainAct(L);
           }
         }
+        if (L.act && L.act.waitTouch && L.act.f >= L.act.a.contactF && !(b.last === pl && (b.touchT || -9) >= L.act.rt0)) { L.act.f = L.act.a.contactF - 1; L.act.ft = (L.act.a.durations[L.act.f] || 80) * 0.95; }
         // a planted follow-through never slides across the grass: once the touch is done and he is
         // running again, hand straight back to the run cycle
         if (L.act && !L.act.hold && !L.act.holdEnd && !pl.rootAct && !pl.lunge && !pl.diveFly && !MOVING_ACT.test(L.act.a.name || '')) {
           const cf = L.act.a.contactF, past = cf != null ? L.act.f > cf : L.act.f >= 2, rsp = Math.hypot(pl.vx, pl.vy);
           if (past && rsp > 1.5 && !(pl.plant > 0)) L.act = null;
+        } else if (L.act && !L.act.hold && /(_run|aura_run|charge|surge)$/.test(L.act.a.name || '') && Math.hypot(pl.vx, pl.vy) > 1.5) {
+          L.act.dir = dirFromVec(pl.vx * PX, pl.vy * PY);        // a run-cycle act steers with the runner
+        } else if (L.act && !L.act.hold && !pl.lunge && !pl.diveFly && !pl.rootAct && !/^(gk_|keeper|diving|cel_)/.test(L.act.a.name || '') && (L.act.a.contactF == null || L.act.f > L.act.a.contactF) && Math.hypot(pl.vx, pl.vy) > 2) {
+          // running against the sprite after the touch (back on his feet and chasing): drop the tail
+          const h = Math.atan2(pl.vy * PY, pl.vx * PX), d = DIRS8.indexOf(L.act.dir) * Math.PI / 4; let da = Math.abs(h - d); while (da > Math.PI) da = Math.abs(da - 2 * Math.PI);
+          if (da > 1.75) L.act = null;
         } else if (L.act && /^cel_/.test(L.act.a.name || '') && !/slide|cartwheel|airplane|knee/.test(L.act.a.name) && Math.hypot(pl.vx, pl.vy) > 2) L.act = null;   // a standing celebration ends when he jogs off
       }
       // smoothed velocity: the AI re-targets every few frames, raw velocity jitters
@@ -1068,8 +1082,8 @@ export class LiveMatch {
       if (HEAD_ACT.has(name) && pl.face) dir = dirFromVec(pl.face[0] * PX, pl.face[1] * PY);
       if (name.startsWith('nes:') && pl.skillFace) { dir = dirFromVec(pl.skillFace[0] * PX, pl.skillFace[1] * PY); pl.skillFace = null; }
       const pk = pl.pendingKick || (pl.actLead ? { t: pl.actLead } : null), cf = a.contactF ?? (CONTACT[name] ? CONTACT[name] : 0); pl.actLead = 0;
-      // instant contacts (headers, traps, steals) start two frames before the touch so the reach still reads
-      const f0 = pk ? 0 : Math.max(0, Math.min(a.frames - 1, cf ? cf - 2 : 0));
+      // instant contacts (the touch already happened in the engine): open one frame before the touch, most of it already spent
+      const f0 = pk ? 0 : Math.max(0, Math.min(a.frames - 1, cf ? cf - 1 : 0)), ft0 = !pk && cf ? 0.65 * (a.durations[f0] || 0) : 0;
       let rate = 1;
       if (pk && cf) { const toC = a.durations.slice(0, cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.8, Math.min(1.35, toC / Math.max(0.05, pk.t))); }
       if (name === 'awe' && pl.aweAt) dir = dirFromVec((pl.aweAt.x - pl.x) * PX, (pl.aweAt.y - pl.y) * PY);       // row = toward the awakened player
@@ -1080,7 +1094,10 @@ export class LiveMatch {
       if (!next && /^diving_/.test(name)) next = this.A.get_up;
       if (!next && this._chain[name] && !pl.injured) next = this.L[this._chain[name]] || this.A[this._chain[name]] || null;
       if (name === 'cramp') next = this.L.hobble_up || null;
-      L.act = { a, f: name === 'awe' ? 3 : f0, ft: 0, dir, next, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
+      L.act = { a, f: name === 'awe' ? 3 : f0, ft: name === 'awe' ? 0 : ft0, dir, next, hideBall: !!a.ball_in_sheet, endTurn: a.end_turn || 0, rate };
+      if (HEAD_ACT.has(name) && pk && a.contactF > 0) { L.act.waitTouch = true; L.act.rt0 = this.E.rt || 0; }
+      // root motion follows the row actually drawn (screen sector -> world heading)
+      if (pl.rootAct) { const th = DIRS8.indexOf(dir) * Math.PI / 4, wa = Math.atan2(Math.sin(th) / PY, Math.cos(th) / PX); pl.rootAct.c = Math.cos(wa); pl.rootAct.s = Math.sin(wa); }
       if (name === 'awe') { L.act.loopFrom = 7; L.act.loopUntil = this.E.clock + 12; }
       if (name === 'blown_back') { L.act.holdEnd = true; }
       for (let f = 0; f < a.frames; f++) this.req(a, dir, f, L.cast);
