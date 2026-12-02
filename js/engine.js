@@ -245,9 +245,10 @@ export class Engine {
     else depth = (6 + pl.fy * 56) * SC + (rel - LEN * 0.476) * 0.5 + mt * 4;
     depth = clamp(depth, 3, LEN - 4);
     // use the width: attacking shapes stretch the pitch, defending shapes shift but don't collapse onto the ball
-    const width = attacking ? 1.0 : 0.72;
-    let y = WID / 2 + (pl.fx - 0.5) * (WID - 6) * width + (by - WID / 2) * (attacking ? 0.1 : 0.24);
-    return [this.ownGoalX(pl.side) + d * depth, clamp(y, 2, WID - 2)];
+    // in possession the shape stretches the pitch (wide men on the touchline), out of it the block stays compact and shifts
+    const width = attacking ? 1.38 : 0.72;
+    let y = WID / 2 + (pl.fx - 0.5) * (WID - 4) * width + (by - WID / 2) * (attacking ? 0.08 : 0.24);
+    return [this.ownGoalX(pl.side) + d * depth, clamp(y, attacking ? 2.5 : 3, attacking ? WID - 2.5 : WID - 3)];
   }
 
   // ---------------------------------------------------------------- ball physics
@@ -439,6 +440,11 @@ export class Engine {
     const b = this.ball, st = pl.s, fx = abx ? abx.ab.fx : {};
     if (b.owner && b.owner !== pl) return;                       // dispossessed during the wind-up
     const pass = (st.pass || st.coaching || 60) / 100;
+    // lead a moving team-mate: play it where he will be, not where he is
+    if (target && (kind === 'ground' || kind === 'long') && hyp(target.vx, target.vy) > 1) {
+      const d0 = hyp(tx - b.x, ty - b.y), T = kind === 'long' ? 0.7 + d0 / 26 : d0 / 13;
+      tx = clamp(tx + target.vx * T * 0.85, 1, LEN - 1); ty = clamp(ty + target.vy * T * 0.85, 1.5, WID - 1.5);
+    }
     const dx = tx - b.x, dy = ty - b.y, d = Math.max(0.5, hyp(dx, dy));
     const err = (1 - pass) * (kind === 'long' || kind === 'cross' ? 0.13 : 0.07) * this.r.norm(0, 1) * (fx.acc || 1);
     let spin = 0;
@@ -446,7 +452,7 @@ export class Engine {
     let ang = Math.atan2(dy, dx) + err;
     let speed, vz = 0;
     if (kind === 'ground' || kind === 'throw') {
-      speed = Math.sqrt(2 * this.roll * d) + 2.2 + (kind === 'throw' ? 0 : pass * 1.5);
+      speed = Math.sqrt(2 * this.roll * d) + (kind === 'throw' ? 2.2 : 3.6 + pass * 2.2);          // crisp: arrives at ~5-6 m/s
       if (kind === 'throw') { const T = 0.55 + d / 30; speed = d / T; vz = G * T / 2; }
     } else {
       const T = 0.7 + d / 26;
@@ -558,7 +564,7 @@ export class Engine {
       const behind = this.score[pl.side] < this.score[1 - pl.side], late = this.clock > 2700;
       const big = (behind && late) || this.knockout || this.rival || (pl.ace && this.score[pl.side] <= this.score[1 - pl.side] && late);
       if (!big || this.r() > 0.01) continue;
-      pl.zone = this.clock + 600; pl.zoneDone = true; this.anim(pl, 'zone_awaken'); this.zoneCount[pl.side]++; pl.spirit = 100;
+      pl.zone = this.clock + 600; pl.zoneStart = this.clock; pl.zoneDone = true; this.anim(pl, 'zone_awaken'); this.zoneCount[pl.side]++; pl.spirit = 100;
       pl.sBase = pl.s; pl.vmaxBase = pl.vmax;
       pl.s = Object.fromEntries(Object.entries(pl.s).map(([k, v]) => [k, typeof v === 'number' ? Math.min(99, v + 9) : v]));
       pl.vmax *= 1.06;
@@ -650,7 +656,7 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 4.0 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.7 : 0) : -1;
+    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 5.0 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.7 : 0) : -1;
     if (shootU > 0) {
       // bodies between the ball and the goal mouth
       let blockers = 0;
@@ -680,7 +686,7 @@ export class Engine {
       for (const o of this.opps(pl)) {
         const t = clamp(((o.x - pl.x) * (tx - pl.x) + (o.y - pl.y) * (ty - pl.y)) / (pd * pd), 0, 1);
         const dd = hyp(o.x - (pl.x + (tx - pl.x) * t), o.y - (pl.y + (ty - pl.y) * t));
-        risk += Math.exp(-(dd * dd) / (1.2 + t * pd * 0.05));
+        risk += this.cutRisk(o, dd, t * pd);
       }
       return risk;
     };
@@ -695,7 +701,7 @@ export class Engine {
         const td = hyp(tx - pl.x, ty - pl.y);
         if (space > 5 && td > 8 && td < 30) {
           const r2 = laneRisk(tx, ty);
-          const u = ((tx - pl.x) * d) / 16 + Math.min(space, 9) / 9 + (1 - hyp(gx - tx, WID / 2 - ty) / 50) * 0.7 - r2 * (1.4 - st.pass / 180) - td / 90 + (st.pass - 60) / 120 - 0.45;
+          const u = ((tx - pl.x) * d) / 16 + Math.min(space, 9) / 9 + (1 - hyp(gx - tx, WID / 2 - ty) / 50) * 0.7 - r2 * (0.95 - st.pass / 260) - td / 90 + (st.pass - 60) / 120 - 0.45;
           if (u > bestU) { bestU = u; best = m; bestKind = 'ground'; bestPt = [tx, ty]; }
         }
       }
@@ -706,12 +712,12 @@ export class Engine {
         const t = clamp(((o.x - pl.x) * (m.x - pl.x) + (o.y - pl.y) * (m.y - pl.y)) / (pd * pd), 0, 1);
         const cx = pl.x + (m.x - pl.x) * t, cy = pl.y + (m.y - pl.y) * t;
         const dd = hyp(o.x - cx, o.y - cy);
-        risk += Math.exp(-(dd * dd) / (1.2 + t * pd * 0.05));
+        risk += this.cutRisk(o, dd, t * pd);
       }
       const [, mo] = this.nearestOpp(m);
       const prog = ((m.x - pl.x) * d) / 18;
       const goalNear = 1 - hyp(gx - m.x, WID / 2 - m.y) / 50;
-      let u = prog * 0.9 + Math.min(mo, 8) / 10 + goalNear * 0.5 - risk * (1.3 - st.pass / 200) - pd / 65;
+      let u = prog * 0.9 + Math.min(mo, 8) / 10 + goalNear * 0.5 - risk * (1.25 - st.pass / 200) - pd / 65 + (risk < 0.25 ? 0.12 : 0);
       // switch play: an unmarked team-mate on the far side is worth a lot when the near side is crowded
       if (Math.abs(m.y - pl.y) > WID * 0.38 && mo > 6.5 && pressure > 0.2) u += 0.22 + (st.pass - 60) / 300;
       let kind = 'ground';
@@ -1027,6 +1033,11 @@ export class Engine {
         const att = pl.side === attSide;
         [tx, ty] = this.shape(pl, b.x, b.y, att);
         if (att && b.owner && b.owner !== pl && !pl.gk) [tx, ty] = this.findSpace(pl, tx, ty, b.owner);
+        // the support triangle: the two nearest team-mates offer a safe square ball and a forward diagonal in an open lane
+        if (att && b.owner && b.owner !== pl && !pl.gk && b.owner.side === pl.side) {
+          const slot = this.supportSlot(pl, b.owner);
+          if (slot) { tx = tx * 0.3 + slot[0] * 0.7; ty = ty * 0.3 + slot[1] * 0.7; urgency = Math.max(urgency, 0.9); }
+        }
         // forwards make runs when a teammate has it in the middle third
         if (att && b.owner && b.owner !== pl && pl.fy > 0.6) {
           const lastDef = this.players.filter(o => o.side !== pl.side && !o.gk).map(o => (o.x - this.goalX(pl.side)) * -this.dirOf(pl.side)).sort((a, c) => a - c)[0];
@@ -1054,8 +1065,7 @@ export class Engine {
         } else if (pl.dash) pl.dash = null;
         // mark the nearest attacker in my zone when defending
         if (!att) {
-          let mk = null, md = 9;
-          for (const o of this.opps(pl)) { if (o.gk) continue; const dd = hyp(o.x - tx, o.y - ty); if (dd < md) { md = dd; mk = o; } }
+          const mk = this.markOf(pl, tx, ty);
           if (mk) { const gx = this.ownGoalX(pl.side); tx = tx * 0.4 + (mk.x + (gx - mk.x) * 0.08) * 0.6; ty = ty * 0.4 + mk.y * 0.6; }
           // the back line holds a height set by the ball (it only drops when the ball gets close)
           if (ROLE_GROUP[pl.role] === 'DF') {
@@ -1093,7 +1103,7 @@ export class Engine {
     const want = d > 0.05 ? Math.min(vmax, Math.max(d * 2.2, d > 0.6 ? 1.6 : 0)) : 0;   // arrive smoothly, but walk with purpose
     const wx = d > 0.05 ? dx / d * want : 0, wy = d > 0.05 ? dy / d * want : 0;
     // planted players brake hard (a body in a pose must not slide); down on the turf they stop dead
-    const ax = wx - pl.vx, ay = wy - pl.vy, al = hyp(ax, ay), amax = pl.acc * dt * (pl.plant > 0 ? (pl.plantK === 0 ? 8 : 3.5) : 1);
+    const ax = wx - pl.vx, ay = wy - pl.vy, al = hyp(ax, ay), amax = pl.acc * dt * (pl.plant > 0 ? (pl.plantK === 0 ? 8 : pl.plantK <= 0.12 ? 6 : 3.5) : 1);
     if (al > amax) { pl.vx += ax / al * amax; pl.vy += ay / al * amax; } else { pl.vx = wx; pl.vy = wy; }
     pl.x = clamp(pl.x + pl.vx * dt, -2, LEN + 2); pl.y = clamp(pl.y + pl.vy * dt, -2, WID + 2);
     const v = hyp(pl.vx, pl.vy);
@@ -1105,6 +1115,44 @@ export class Engine {
     pl.x = clamp(pl.x + pl.vx * dt, -2, LEN + 2); pl.y = clamp(pl.y + pl.vy * dt, -2, WID + 2);
   }
 
+  // can this opponent get across to the lane before the ball passes the point nearest him? (0 = no chance .. 1 = he cuts it out)
+  cutRisk(o, dd, along) {
+    const tb = along / 13;                                       // the ball's time to that point (crisp ground pass)
+    const can = Math.max(0, tb - 0.22) * (o.vmax || 7) * 0.8 + 1.0 + (o.stun > 0 ? -2 : 0);
+    return clamp((can - dd) / 2.2 + 0.5, 0, 1) * (along < 2 ? 0.5 : 1);
+  }
+  supportSlot(pl, c) {
+    const S = this.sup || (this.sup = [{ t: -1, map: new Map() }, { t: -1, map: new Map() }]), m = S[pl.side];
+    if (this.clock - m.t > 2 || m.carrier !== c) {
+      m.t = this.clock; m.carrier = c; m.map.clear();
+      const dd = this.dirOf(c.side), lat = c.y < WID / 2 ? 1 : -1;            // open side = towards the middle/far touchline
+      const open = (x, y) => { let o = 9; for (const q of this.opps(c)) o = Math.min(o, hyp(q.x - x, q.y - y)); return o; };
+      const cand = [[c.x - dd * 4, c.y + lat * 8], [c.x - dd * 4, c.y - lat * 8], [c.x + dd * 9, c.y + lat * 9], [c.x + dd * 9, c.y - lat * 7]]
+        .map(([x, y]) => [clamp(x, 3, LEN - 3), clamp(y, 3, WID - 3)]).map(p => [p, open(p[0], p[1])]);
+      const safe = cand.slice(0, 2).sort((a, b) => b[1] - a[1])[0][0], fwd = cand.slice(2).sort((a, b) => b[1] - a[1])[0][0];
+      const mates = this.mates(c).filter(q => !q.gk && q !== c && !q.dash).sort((a, b) => hyp(a.x - c.x, a.y - c.y) - hyp(b.x - c.x, b.y - c.y)).slice(0, 2);
+      if (mates[0]) { const [m1, m2] = mates; const near1 = hyp(m1.x - safe[0], m1.y - safe[1]) + (m2 ? hyp(m2.x - fwd[0], m2.y - fwd[1]) : 0), near2 = m2 ? hyp(m2.x - safe[0], m2.y - safe[1]) + hyp(m1.x - fwd[0], m1.y - fwd[1]) : 1e9;
+        if (near1 <= near2) { m.map.set(m1, safe); if (m2) m.map.set(m2, fwd); } else { m.map.set(m2, safe); m.map.set(m1, fwd); } }
+    }
+    return m.map.get(pl) || null;
+  }
+  // man-marking without doubling up: every few tenths of a second each defending side hands out one attacker per defender
+  markOf(pl, tx, ty) {
+    const side = pl.side, now = this.clock;
+    const M = this.marks || (this.marks = [{ t: -1, map: new Map() }, { t: -1, map: new Map() }]);
+    const m = M[side];
+    if (now - m.t > 3) {
+      m.t = now; m.map.clear();
+      const defs = this.players.filter(p => p.side === side && !p.gk), atts = this.players.filter(p => p.side !== side && !p.gk);
+      const pairs = [];
+      for (const dp of defs) { const [sx0, sy0] = dp.mkHome || [dp.x, dp.y]; for (const o of atts) pairs.push([hyp(o.x - sx0, o.y - sy0), dp, o]); }
+      pairs.sort((a, c) => a[0] - c[0]);
+      const usedD = new Set(), usedA = new Set();
+      for (const [dd, dp, o] of pairs) { if (dd > 10 || usedD.has(dp) || usedA.has(o)) continue; usedD.add(dp); usedA.add(o); m.map.set(dp, o); }
+    }
+    pl.mkHome = [tx, ty];
+    return m.map.get(pl) || null;
+  }
   separate(dt) {
     // spacing is judged on screen (16 px per metre across, 12 down, sprites are tall): bodies never stand inside each other
     const P = this.players;
@@ -1477,7 +1525,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.38 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.32 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
     let kAbx = null;
     if (s.result === 'break') p *= 0.45;

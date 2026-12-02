@@ -721,7 +721,7 @@ export class LiveMatch {
     if (this.hist.length > 330) this.hist.shift();
     if (this.clipPending != null && --this.clipPending <= 0) {
       this.clipPending = null;
-      const clip = this.hist.slice(-250);
+      const clip = this.hist.slice(-190);
       (this.goalClips = this.goalClips || []).push({ clip, text: this.lastGoalText || 'GOAL!', min: Math.floor(this.E.clock / 60) });
       if (this.speed <= 2) { this.goalClip = clip; this.replayAt = this.t + 1.4; }
     }
@@ -1550,8 +1550,9 @@ export class LiveMatch {
   drawAura(g, pl, layer, ox, oy) {
     if (pl.zone && layer === 'back') {
       const X = Math.round(sx(pl.x) - ox), Y = Math.round(sy(pl.y) - oy), col = this.typeCol(pl), k = (Math.sin(this.t * 8) + 1) / 2;
+      const fresh = Math.max(0, 1 - (this.E.clock - (pl.zoneStart ?? this.E.clock)) / 48);      // ~4 s burst, then a faint shimmer
       g.save(); g.globalCompositeOperation = 'lighter';
-      g.fillStyle = rgba(col, 0.18 + k * 0.12); g.beginPath(); g.ellipse(X, Y - 12, 9 + k * 2, 16 + k * 3, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = rgba(col, (0.05 + k * 0.04) + fresh * (0.13 + k * 0.08)); g.beginPath(); g.ellipse(X, Y - 12, 9 + k * 2, 16 + k * 3, 0, 0, Math.PI * 2); g.fill();
       for (let i = 0; i < 5; i++) { const ph = (this.t * 1.6 + i / 5) % 1; g.fillStyle = rgba(col, 1 - ph); g.fillRect(X - 7 + ((i * 7) % 14), Y - 4 - ph * 28, 1, 2); }
       g.restore();
     }

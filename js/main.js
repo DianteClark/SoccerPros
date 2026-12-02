@@ -755,7 +755,7 @@ async function screenMatch(s, { watch, fixture = null }) {
       if (!e.text || !SHOW.has(e.type)) return;
       if (e.type === 'tackle' && Math.random() < 0.6) return;
       feed.prepend(el('div', { class: e.type === 'goal' ? 'goal' : e.move ? 'skill' : '' }, `${e.min}' `, e.text));
-      if (['goal', 'save', 'shot', 'yellow', 'red', 'sub', 'injury', 'penalty', 'tactic', 'post', 'bar', 'offside'].includes(e.type)) { ticker.textContent = `${e.min}'  ${e.text}`; ticker.classList.add('show'); clearTimeout(ticker._t); ticker._t = setTimeout(() => ticker.classList.remove('show'), 3800); }
+      if (['goal', 'save', 'shot', 'yellow', 'red', 'sub', 'injury', 'penalty', 'tactic', 'post', 'bar', 'offside'].includes(e.type)) { ticker.textContent = `${e.min}'  ${e.text}`; ticker.classList.add('show'); clearTimeout(ticker._t); ticker._t = setTimeout(() => ticker.classList.remove('show'), e.type === 'goal' ? 3000 : 2200); }
       while (feed.children.length > 60) feed.lastChild.remove();
     },
     onDone: res => { view = null; clearInterval(mgrTimer); setTimeout(() => finish(res), 400); },
