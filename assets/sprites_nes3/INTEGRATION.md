@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 100 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 116 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -224,9 +224,34 @@ Every number below comes from that move's `atlas.json`, which is the source of t
 | zone_awaken | 10 | 26x38 (13,31) | one-shot | charge 1, awaken 3, roar 4, settle 8 | - | `fx.png` (dust shock-ring), `fx_over.png` (eye glint) |
 | solo_charge | 10 | 30x38 (15,30) | loop, distance `stride_m` 3.125 | touch_R [9] | anim | `fx.png` (speed lines); mirrored rows NW/N. Head-down breakaway dribble |
 
+### Batch J: anime showpieces (afterimages in `fx.png`, impact bursts in `fx_over.png`)
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| tornado_volley | 12 | 34x41 (17,34) | one-shot, in place | takeoff 2, spin 3, windup_peak 5, contact 6, release 6, land 9 | anim until release; launch 28 m/s @ 3° | 360° spin in the air with afterimages; burst f6-7; turned rows S/N |
+| power_charge_shot | 12 | 40x49 (20,35) | one-shot, `root_m` (2 m) | plant 2, takeoff 3, windup_peak 4, smear 5, contact 6, release 6, land 8 | anim until release; launch 32 m/s @ 6° | both feet leave the ground, strike in mid-air; afterimages, burst; turned rows S/N |
+| phantom_step | 10 | 34x40 (17,30) | one-shot, `root_local_m` | touch_R [1], blink_L 2, touch_L [3, 4], blink_R 5, burst 6 | anim | afterimage double touch + speed-line burst; mirrored rows NW (negate the right component of root_local_m there); turned rows S/N |
+| sombrero_volley | 14 | 38x37 (19,30) | one-shot, `end_turn` 4 | touch_R [2], flick 2, turn 5, apex 6, windup_peak 10, contact 11, release 11 | anim until release; launch 26 m/s @ 8° along the END facing | flick over the head, 180 turn with afterimages, volley; burst; turned rows S/N |
+| flip_throw | 12 | 66x43 (33,32) | one-shot, `root_local_m` (1 m) | plant 3, flip 4, land 7, hand_contact 8, release 8 | anim until release; launch 18 m/s @ 22° | handspring throw-in; afterimages f4-6, burst f8; turned rows S/N. Start 1 m behind the line |
+| scorpion_clear | 10 | 48x47 (24,29) | one-shot, `root_local_m` | takeoff 2, curl 3, contact 5, release 5, land 7 | anim until release; launch 18 m/s @ 35° (`launch.save` 12 m/s @ 55°) | heels whip over the back; burst; last frame = get_up's first frame (`chain` get_up); turned rows S/N |
+| cel_slide_pose | 14 | 40x47 (20,32) | one-shot, `root_m` (2.9 m) | drop 2, slide 3, stop 8, pose 10 | - | knee slide with spray + afterimages into a fist-to-the-sky hero pose (burst f10-11, eye glint f12-13); hold the last frame |
+
+### Batch K: recovery, clash face-off, aerial duel, keeper showpieces
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| chase_recover | 8 | 30x38 (15,31) | one-shot, `root_local_m` (-0.75 m), `end_turn` 4 | plant 1, pivot 2, drive 4 | - | Beaten defender pivots 180 and sprints after the carrier; chain run/sprint |
+| clash_brace | 6 | 28x36 (14,29) | loop | - | - | `fx.png`. Shoulder-first straining; `partner` clash_brace at [0.85, 0] m, opposite |
+| clash_win_shove | 8 | 32x39 (16,31) | one-shot, `root_local_m` (+0.41 m) | load 1, shove 2, through 3 | - | `fx.png`, `fx_over.png` (burst f2). `partner` clash_lose_knockback at [0.85, 0] m, opposite, from f2 |
+| clash_lose_knockback | 10 | 36x40 (18,30) | one-shot, `root_local_m` (-0.55 m) | impact 1, stagger 3, stun_until 7 | - | `fx.png` (afterimages) |
+| aerial_win | 10 | 30x42 (15,35) | one-shot | crouch 1, takeoff 2, bump 4, head_contact 5, release 5, land 7 | anim until release; launch 15 m/s @ -8° (`launch.clearance` 17 m/s @ 45°) | turned rows S/N. `partner` aerial_lose at [0, -0.6] m, same facing |
+| aerial_lose | 10 | 28x40 (14,33) | one-shot, `root_local_m` (0.26 m left) | crouch 1, takeoff 2, bumped 4, land 6, stun_until 8 | - | turned rows S/N. `partner` aerial_win at [0, 0.6] m, same facing |
+| gk_air_denial_R / _L | 12 | 44x45 (22,30) | one-shot, `root_local_m` | push 2, hand_contact 5, release 5, land 7 | anim until release; launch 11 m/s @ 20° | gloves; afterimages + speed lines f2-5, burst f5-6; E/W rows turned 50°; chain gk_get_up_R / _L |
+| gk_rush_out | 10 | 24x38 (12,30) | loop, distance `stride_m` 2.875 | - | - | gloves spread wide while charging off the line |
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..i>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
-* Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Existing moves build byte-identical.
+`cd tools && python3 author_<a..k>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+* Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.
 * The previews (`*_8dir.gif`, `batch*_showcase.gif`) also act out the engine's side: shadows, root motion, the ball after release and partners.

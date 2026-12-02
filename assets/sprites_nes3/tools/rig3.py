@@ -472,6 +472,9 @@ def draw(pose, facing_deg, W, H, gx, gy, hair="bald", band=False, pattern=None):
     sk = skeleton(pose, facing_deg)
     cv = Canvas(W, H)
     front_t, back_t = head_template(math.degrees(sk["facing"]) + pose.get("head_yaw", 0), hair, band)  # head_yaw: look round (scan)
+    if pose.get("head_flip"):  # upside-down body (flips, handsprings): paste the head template inverted
+        front_t = {(dx, -dy): v for (dx, dy), v in front_t.items()}
+        back_t = {(dx, -dy): v for (dx, dy), v in back_t.items()}
     hc = proj(sk["head"], gx, gy)
     tdep = depth(sk["pel"] + sk["Mt"] @ v3(0, 0, 3))
     hero = set(pose.get("front", ()))

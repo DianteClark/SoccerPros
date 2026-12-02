@@ -1,0 +1,269 @@
+{
+ "name": "clash_brace",
+ "durations": [
+  110,
+  110,
+  110,
+  110,
+  110,
+  110
+ ],
+ "loop": true,
+ "events": {},
+ "atlas": {
+  "note": "clash face-off (loop): driving shoulder-first into the opponent, feet churning, body trembling. Pair two players facing each other.",
+  "partner": {
+   "anim": "clash_brace",
+   "offset_local_m": [
+    0.85,
+    0.0
+   ],
+   "facing": "opposite",
+   "start_on_frame": 0
+  }
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0.0,
+    6.6
+   ],
+   "lean": 30,
+   "twist": -24,
+   "roll": 6,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.4,
+     3.0,
+     1.0
+    ],
+    "foot_pitch": 25
+   },
+   "L": {
+    "foot": [
+     1.4,
+     -2.8,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    30,
+    40,
+    100
+   ],
+   "armL": [
+    -30,
+    50,
+    80
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0.2,
+    6.3999999999999995
+   ],
+   "lean": 32,
+   "twist": -24,
+   "roll": 8,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.4,
+     3.0,
+     1.6
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     1.4,
+     -2.8,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    30,
+    40,
+    94
+   ],
+   "armL": [
+    -30,
+    50,
+    86
+   ],
+   "dust": [
+    [
+     -3.4,
+     3.4,
+     1.4
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    -0.2,
+    6.3999999999999995
+   ],
+   "lean": 28,
+   "twist": -24,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.4,
+     3.0,
+     1.6
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     1.4,
+     -2.8,
+     1.6
+    ],
+    "foot_pitch": 20
+   },
+   "armR": [
+    30,
+    40,
+    106
+   ],
+   "armL": [
+    -30,
+    50,
+    74
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0.2,
+    6.3999999999999995
+   ],
+   "lean": 32,
+   "twist": -24,
+   "roll": 8,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.4,
+     3.0,
+     1.0
+    ],
+    "foot_pitch": 25
+   },
+   "L": {
+    "foot": [
+     1.4,
+     -2.8,
+     1.6
+    ],
+    "foot_pitch": 20
+   },
+   "armR": [
+    30,
+    40,
+    94
+   ],
+   "armL": [
+    -30,
+    50,
+    86
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0.0,
+    6.6
+   ],
+   "lean": 30,
+   "twist": -24,
+   "roll": 6,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.4,
+     3.0,
+     1.0
+    ],
+    "foot_pitch": 25
+   },
+   "L": {
+    "foot": [
+     1.4,
+     -2.8,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    30,
+    40,
+    100
+   ],
+   "armL": [
+    -30,
+    50,
+    80
+   ],
+   "dust": [
+    [
+     -3.4,
+     3.4,
+     1.4
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    -0.2,
+    6.3999999999999995
+   ],
+   "lean": 28,
+   "twist": -24,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.4,
+     3.0,
+     1.4
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     1.4,
+     -2.8,
+     1.2
+    ],
+    "foot_pitch": 20
+   },
+   "armR": [
+    30,
+    40,
+    106
+   ],
+   "armL": [
+    -30,
+    50,
+    74
+   ]
+  }
+ ]
+}

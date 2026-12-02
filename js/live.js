@@ -11,7 +11,7 @@ import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js'
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
 const VW = 960, VH = 540;
-const CELEB = ['knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip', 'point_to_sky', 'shush', 'muscle_flex', 'knee_punch'];
+const CELEB = ['slide_pose', 'slide_pose', 'knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip', 'point_to_sky', 'shush', 'muscle_flex', 'knee_punch'];
 const sx = x => M + x * PX, sy = y => M + y * PY;
 const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // cut-in art for abilities without their own move (B tier) in clashes
@@ -19,12 +19,12 @@ const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
 const LIVE_ACT = { crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
-  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
+  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
   parry: 'parry_side', punch: 'punch_clear', goal_kick: 'goal_kick', roll_out: 'roll_out', throw_overarm: 'throw_overarm', smother: 'smother' };
 const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_placed: 3, volley: 2, header_attack: 4, header_defend: 4, poke: 2, clear: 3,
   goal_kick: 3, roll_out: 3, throw_overarm: 3, shoulder: 2, punch: 3, parry: 2, kick: 1 };
-const BALL_DIR = new Set(['diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
+const BALL_DIR = new Set(['scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
 const FACE_BALL = new Set(['chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
 const FALLBACK_MOVE = { pass: 'driven_pass', shot: 'power_shot', dribble: 'body_feint', defend: 'standing_tackle', keeper: 'keeper_low_dive' };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -367,7 +367,7 @@ export class LiveMatch {
     this.fxShadows = false;
     // skill beats (the frame the defender is beaten on) and how long every action lasts in the art
     const dur = a => a ? a.durations.reduce((x, y) => x + y, 0) / 1000 : 0, upTo = (a, f) => a.durations.slice(0, f).reduce((x, y) => x + y, 0) / 1000;
-    const BEAT = { crossover: 'touch_L', stepover: 'touch_L', elastico: 'snap', nutmeg: 'through_legs', drag_back: 'turn', cruyff: 'turn', burst_cut: 'burst', roulette: 'touch_L', rainbow_flick: 'apex', fake_shot: 'burst' };
+    const BEAT = { phantom_step: 'burst', crossover: 'touch_L', stepover: 'touch_L', elastico: 'snap', nutmeg: 'through_legs', drag_back: 'turn', cruyff: 'turn', burst_cut: 'burst', roulette: 'touch_L', rainbow_flick: 'apex', fake_shot: 'burst' };
     this.E.skillT = {};
     for (const [m, ev] of Object.entries(BEAT)) { const a = this.L[m]; if (!a) continue; const e = a.events && a.events[ev]; const f = Array.isArray(e) ? e[0] : e; this.E.skillT[m] = { beat: f != null ? upTo(a, f) : dur(a) * 0.55, total: dur(a) }; }
     this.E.actT = {};
@@ -375,7 +375,7 @@ export class LiveMatch {
     this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
     // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
     this.E.contactT = {};
-    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley']) {
+    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw']) {
       const a = this.L[LIVE_ACT[n]]; if (!a || !a.contactF) continue;
       this.E.contactT[n] = Math.max(0.18, Math.min(0.7, a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000));
     }
@@ -704,6 +704,7 @@ export class LiveMatch {
         L.act.ft += dt * 1000 * (L.act.rate || 1);
         while (L.act && L.act.ft >= L.act.a.durations[L.act.f]) {
           L.act.ft -= L.act.a.durations[L.act.f]; L.act.f++;
+          if (L.act.f >= L.act.a.frames && L.act.holdEnd && E.pendingGoal) { L.act.f = L.act.a.frames - 1; L.act.ft = 0; break; }   // a pose held while the celebration lasts
           if (L.act.f >= L.act.a.frames) {
             if (L.act.endTurn) { const i = DIRS8.indexOf(L.act.dir); L.dir = DIRS8[(i + L.act.endTurn + 8) % 8]; L.cand = null; }
             L.act = L.act.next ? { a: L.act.next, f: 0, ft: 0, dir: L.act.dir } : null;
@@ -746,7 +747,7 @@ export class LiveMatch {
       this.celebrated = E.pendingGoal;
       const pl = E.pendingGoal.scorer, L = this.lookOf(pl);
       const a = this.A[CELEB[Math.floor(Math.random() * CELEB.length)]];
-      if (a && pl.side === E.pendingGoal.side) L.act = { a, f: 0, ft: 0, dir: pl.side ? 'SW' : 'SE', hold: true };
+      if (a && pl.side === E.pendingGoal.side) L.act = { a, f: 0, ft: 0, dir: pl.side ? 'SW' : 'SE', hold: true, holdEnd: a.name === 'cel_slide_pose' };
     }
     if (!E.pendingGoal) this.celebrated = null;
   }
@@ -941,6 +942,7 @@ export class LiveMatch {
       const bs = Math.hypot(b.vx, b.vy);
       if (BALL_DIR.has(name) && bs > 1) dir = dirFromVec(b.vx * PX, b.vy * PY);
       else if (FACE_BALL.has(name)) dir = dirFromVec((b.x - pl.x) * PX, (b.y - pl.y) * PY);
+      else if (name === 'flip_throw') dir = pl.y < WID / 2 ? 'S' : 'N';
       else if (name.startsWith('catch') || name === 'parry' || name === 'punch' || name === 'smother') dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
       if (name.startsWith('header') && pl.face && !(bs > 1)) dir = dirFromVec(pl.face[0] * PX, pl.face[1] * PY);
       const pk = pl.pendingKick, cf = a.contactF ?? (CONTACT[name] ? CONTACT[name] : 0);

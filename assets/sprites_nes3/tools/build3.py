@@ -109,11 +109,68 @@ def glint_layer(im, pose, facing, sk):
     return im
 
 
+BURST = (255, 226, 70)
+BURST_C = (255, 255, 240)
+
+
+def burst_layer(im, pose, facing):
+    """impact starburst: pose["burst"] = [x, y, z, r] (body-local px, r = ray length). Literal colours, OVER."""
+    x, y, z, r = pose["burst"]
+    w = L2W((x, y, 0), facing)
+    cx, cy = int(round(GX + w[0])), int(round(GY + w[1] * 0.75 - z))
+    pts = {}
+    for k in range(8):
+        a = k * math.pi / 4 + math.pi / 8
+        ln = r if k % 2 == 0 else max(2, r * 0.55)
+        for t in range(1, int(round(ln)) + 1):
+            pts[(int(round(cx + math.cos(a) * t)), int(round(cy + math.sin(a) * t * 0.8)))] = BURST
+    for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+        pts[(cx + dx, cy + dy)] = BURST_C
+    ring = {(px + dx, py + dy) for (px, py) in pts for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - set(pts)
+    for (px, py) in ring:
+        if 0 <= py < CH and 0 <= px < CW:
+            im[py, px] = OUTC + (255,)
+    for (px, py), c in pts.items():
+        if 0 <= py < CH and 0 <= px < CW:
+            im[py, px] = c + (255,)
+    return im
+
+
+TRAIL = [(150, 222, 255, 170), (100, 160, 255, 105), (80, 120, 240, 60)]
+
+
+def trail_layer(mv, frames_d, f, face0, move_deg):
+    """afterimages: silhouettes of the previous pose["trail"] frames at their (root-motion) places, literal
+    translucent colours, drawn UNDER the body (in fx.png)."""
+    im = np.zeros((CH, CW, 4), np.uint8)
+    n = int(frames_d[f].get("trail", 0))
+    nf = len(frames_d)
+    if "root_local_px" in mv:
+        rl = mv["root_local_px"]
+    elif "root_m" in mv:
+        rl = [[m * PX_PER_M[0], 0.0] for m in mv["root_m"]]
+    else:
+        rl = [[0.0, 0.0]] * nf
+    a = math.radians(move_deg)
+    for i in range(min(n, f), 0, -1):
+        g = frames_d[f - i]
+        lx = -sum(rl[j][0] for j in range(f - i + 1, f + 1))
+        ly = -sum(rl[j][1] for j in range(f - i + 1, f + 1))
+        dx = lx * math.cos(a) - ly * math.sin(a)
+        dy = (lx * math.sin(a) + ly * math.cos(a)) * 0.75
+        s, _ = R.draw(g, face0 + g.get("yaw", 0), CW, CH, GX + round(dx), GY + round(dy))
+        col = TRAIL[min(i - 1, len(TRAIL) - 1)]
+        im[(s >= 0) & (im[:, :, 3] == 0)] = col
+    return im
+
+
 def over_layer(pose, facing, sk):
     """stars circling above the head (stunned) and/or a vision glint, literal colours, drawn OVER the body"""
     im = np.zeros((CH, CW, 4), np.uint8)
     if pose.get("glint"):
         glint_layer(im, pose, facing, sk)
+    if pose.get("burst"):
+        burst_layer(im, pose, facing)
     if pose.get("stars") is None:
         return im
     hx, hy = R.proj(sk["head"], GX, GY)
@@ -235,7 +292,13 @@ def render(mv):
                 s, _ = R.draw(pose, face, CW, CH, GX, GY, hair=h, band=True)
                 bands[h] = np.where((s != withh[h]) & (s >= 0), s, -1)
             fx = dust_layer(pose, face) if (pose.get("dust") or pose.get("speed")) else None
-            fxo = over_layer(pose, face, sk) if (pose.get("stars") is not None or pose.get("glint")) else None
+            if pose.get("trail"):  # afterimages sit under the dust / speed lines
+                tr = trail_layer(mv, frames_d, f, face0, move_deg)
+                if fx is not None:
+                    keep = fx[:, :, 3] > 0
+                    tr[keep] = fx[keep]
+                fx = tr
+            fxo = over_layer(pose, face, sk) if (pose.get("stars") is not None or pose.get("glint") or pose.get("burst")) else None
             ball = None
             if pose.get("ball") is not None:
                 w = L2W(pose["ball"], face)

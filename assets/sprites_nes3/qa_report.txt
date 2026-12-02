@@ -1,4 +1,6 @@
 NES3 QA (every dir x frame x 30 hair/headband/pattern combos)
+aerial_lose gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
+aerial_win gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 ankle_break gap=0 border=0 stray=0 sliver=54 static=0 contact=0 slide=0 ball_hidden=0  OK
 appeal     gap=0 border=0 stray=0 sliver=36 static=0 contact=0 slide=0 ball_hidden=0  OK
 ar_flag_up gap=0 border=0 stray=0 sliver=144 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -13,8 +15,13 @@ cel_airplane gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hi
 cel_fist_pump gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_huddle gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_knee_slide gap=0 border=0 stray=0 sliver=78 static=0 contact=0 slide=0 ball_hidden=0  OK
+cel_slide_pose gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_spin_point gap=0 border=0 stray=0 sliver=36 static=0 contact=0 slide=0 ball_hidden=0  OK
+chase_recover gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 chip       gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
+clash_brace gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+clash_lose_knockback gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
+clash_win_shove gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 clear_header gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 clearance  gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 cross      gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -32,8 +39,11 @@ fake_shot  gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidd
 fall       gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 fatigue_jog gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 first_touch gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
+flip_throw gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 flying_intercept gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 get_up     gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+gk_air_denial_L gap=0 border=0 stray=0 sliver=240 static=0 contact=0 slide=0 ball_hidden=0  OK
+gk_air_denial_R gap=0 border=0 stray=0 sliver=282 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_catch_chest gap=0 border=0 stray=0 sliver=84 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_catch_high gap=0 border=0 stray=0 sliver=312 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_catch_low gap=0 border=0 stray=0 sliver=120 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -52,6 +62,7 @@ gk_punch   gap=0 border=0 stray=0 sliver=282 static=0 contact=0 slide=0 ball_hid
 gk_punt    gap=0 border=0 stray=0 sliver=144 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_ready   gap=0 border=0 stray=0 sliver=240 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_roll_out gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+gk_rush_out gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_shuffle_L gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_shuffle_R gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_smother gap=0 border=0 stray=0 sliver=138 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -69,8 +80,10 @@ jog        gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidde
 limp       gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
 lofted_pass gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 nutmeg     gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
+phantom_step gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 placed_shot gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 poke_steal gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+power_charge_shot gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 powershot  gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
 rainbow_flick gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 ref_card   gap=0 border=0 stray=0 sliver=216 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -80,11 +93,13 @@ ref_whistle gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidd
 roulette   gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 run        gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 scan       gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
+scorpion_clear gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 shield     gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 short_pass gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 shoulder_charge gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 side_roll  gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 solo_charge gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+sombrero_volley gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 sprint     gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 stepover   gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 stunned    gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -93,6 +108,7 @@ tackled    gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidd
 thigh_trap gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 through_ball gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 throw_in   gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
+tornado_volley gap=0 border=0 stray=0 sliver=42 static=0 contact=0 slide=0 ball_hidden=0  OK
 turn_L     gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 turn_R     gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 volley     gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK

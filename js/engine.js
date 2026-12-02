@@ -32,8 +32,8 @@ function xiOf(t) {
 const PLANT = { poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.15], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
-  fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
-const SKILL_NAME = { crossover: 'crossover', stepover: 'step-over', elastico: 'elastico', nutmeg: 'nutmeg', drag_back: 'drag-back', cruyff: 'Cruyff turn', burst_cut: 'burst of pace', roulette: 'roulette', rainbow_flick: 'rainbow flick', fake_shot: 'dummy shot' };
+  scorpion_clear: [1.6, 0.2], flip_throw: 1.0, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
+const SKILL_NAME = { crossover: 'crossover', stepover: 'step-over', elastico: 'elastico', nutmeg: 'nutmeg', drag_back: 'drag-back', cruyff: 'Cruyff turn', burst_cut: 'burst of pace', roulette: 'roulette', rainbow_flick: 'rainbow flick', fake_shot: 'dummy shot', phantom_step: 'phantom double-touch' };
 
 export class Engine {
   constructor(home, away, seed, opts = {}) {
@@ -377,7 +377,10 @@ export class Engine {
     tk.vx = tk.vy = 0;
     b.owner = tk; b.last = tk; tk.cd = 0;
     // the kick itself animates through its wind-up when he plays it; only the throw-in starts here
-    if (R.kind === 'throw') this.anim(tk, 'throw');
+    if (R.kind === 'throw') {                          // showmen flip it in: the ball leaves his hands at the end of the flip
+      const flip = tk.s.dribble > 78 && this.r() < 0.25;
+      this.anim(tk, flip ? 'flip_throw' : 'throw'); if (flip) tk.cd = (this.contactT && this.contactT.flip_throw) || 0.75;
+    }
     if (R.kind === 'penalty' || (R.kind === 'freekick' && R.direct)) {
       this.shoot(tk, R.kind);
       return;
@@ -1124,7 +1127,8 @@ export class Engine {
     const inBox = Math.abs(best.x - gx) < BOX_D && Math.abs(best.y - WID / 2) < BOX_HW - 2;
     best.cd = 0.5; b.pass = null;
     const diving = b.z < 1.15 && bd > 1.05;          // a low cross met at full stretch
-    this.anim(best, diving ? (inBox && b.last && b.last.side === best.side ? 'diving_header' : 'diving_clear') : inBox && b.last && b.last.side === best.side ? 'header_attack' : 'header_defend');
+    const scorp = diving && !(inBox && b.last && b.last.side === best.side) && best.s.dribble > 72 && this.r() < 0.3;
+    if (scorp) this.anim(best, 'scorpion_clear'); else this.anim(best, diving ? (inBox && b.last && b.last.side === best.side ? 'diving_header' : 'diving_clear') : inBox && b.last && b.last.side === best.side ? 'header_attack' : 'header_defend');
     if (inBox && b.last && b.last.side === best.side) {
       // attacking header at goal
       const ty = WID / 2 + (this.r() - 0.5) * (GOAL_W - 1), aim = Math.atan2(ty - b.y, gx - b.x) + ((1 - best.s.shoot / 100) * 0.3 + 0.06) * this.r.norm(0, 1);
@@ -1243,7 +1247,7 @@ export class Engine {
       // the skill the carrier actually performs (what the commentary will name)
       const t = oAb ? oAb.type : ['tech', 'read', 'power', 'speed'][Math.floor(this.r() * 4)];
       const rr = this.r();
-      const sk = oAb && oAb.move ? nesMoveFor(oAb.move, 'dribbles') : { tech: rr < 0.4 ? 'stepover' : rr < 0.7 ? 'nutmeg' : 'drag_back', read: rr < 0.6 ? 'crossover' : 'fake_shot', power: rr < 0.5 ? 'cruyff' : 'drag_back', speed: 'burst_cut' }[t];
+      const sk = oAb && oAb.move ? nesMoveFor(oAb.move, 'dribbles') : { tech: rr < 0.35 ? 'stepover' : rr < 0.6 ? 'nutmeg' : rr < 0.8 ? 'drag_back' : 'phantom_step', read: rr < 0.6 ? 'crossover' : 'fake_shot', power: rr < 0.5 ? 'cruyff' : 'drag_back', speed: 'burst_cut' }[t];
       const ST = (this.skillT && this.skillT[sk]) || { beat: 0.42, total: 0.8 };
       const dd = this.dirOf(o.side), lat = Math.sign(o.y - pl.y) || 1;
       const stunAfter = brk ? 1.75 : skill ? 1.15 : 0.7;
