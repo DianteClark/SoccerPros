@@ -1,6 +1,6 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
-  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS } from './data.js';
+  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, makePlayer, SQUAD_ROLES, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS } from './data.js';
 import { crestImage } from './sprites.js';
 import { keepAwake } from './awake.js';
 import { VERSION, BUILD } from './version.js';
@@ -108,9 +108,9 @@ function hexagon(p, size = 240) {
 }
 
 // ---------------------------------------------------------------- navigation
-const SCREENS = { hub: 'Club', kit: 'Kit', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers', moves: 'Moves', exhibition: 'Friendly', campaign: 'Academy', clubs: 'Clubs' };
+const SCREENS = { hub: 'Club', kit: 'Kit', squad: 'Squad', tactics: 'Tactics', league: 'League', cup: 'Cup', fixtures: 'Fixtures', training: 'Training', transfers: 'Transfers', moves: 'Moves', exhibition: 'Friendly', campaign: 'Academy', clubs: 'Clubs', guide: 'Stats guide' };
 const ICONS = ['club', 'squad', 'tactics', 'league', 'cup', 'fixtures', 'training', 'transfers', 'kit', 'moves', 'play', 'settings', 'back', 'sound_on', 'sound_off', 'speed', 'drawer', 'fullscreen', 'skip'];
-const SCREEN_ICON = { hub: 'club', kit: 'kit', squad: 'squad', tactics: 'tactics', league: 'league', cup: 'cup', fixtures: 'fixtures', training: 'training', transfers: 'transfers', moves: 'moves', exhibition: 'play', campaign: 'training', clubs: 'squad' };
+const SCREEN_ICON = { hub: 'club', guide: 'training', kit: 'kit', squad: 'squad', tactics: 'tactics', league: 'league', cup: 'cup', fixtures: 'fixtures', training: 'training', transfers: 'transfers', moves: 'moves', exhibition: 'play', campaign: 'training', clubs: 'squad' };
 const icon = (name, cls = '') => el('i', { class: 'ico ' + cls, style: `--ix:${ICONS.indexOf(name)}` });
 // tiny UI blip (created on first tap)
 let uiCtx = null;
@@ -130,7 +130,7 @@ function nav(active) {
   if (W && W.myTeam == null) {
     // no career yet: a short rail for the other modes
     document.body.classList.remove('no-rail'); $('#clubchip').innerHTML = '';
-    for (const [k, label, ic] of [["start", "Home", "club"], ["campaign", "Academy", "training"], ["clubs", "Clubs", "squad"], ["exhibition", "Friendly", "play"]])
+    for (const [k, label, ic] of [["start", "Home", "club"], ["campaign", "Academy", "training"], ["clubs", "Clubs", "squad"], ["exhibition", "Friendly", "play"], ["guide", "Guide", "training"]])
       n.append(el('button', { class: 'railbtn' + (k === active ? ' active' : ''), onclick: () => show(k) }, icon(ic), el('span', {}, label)));
     return;
   }
@@ -146,7 +146,7 @@ function show(screen, arg) {
   nav(screen);
   const s = $('#screen'); s.innerHTML = '';
   s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter');
-  ({ start: screenStart, hub: screenHub, squad: screenSquad, player: screenPlayer, tactics: screenTactics, league: screenLeague,
+  ({ start: screenStart, guide: screenGuide, hub: screenHub, squad: screenSquad, player: screenPlayer, tactics: screenTactics, league: screenLeague,
      fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook, moves: screenMoves, exhibition: screenExhibition, campaign: screenCampaign, clubs: screenClubs })[screen](s, arg);
   window.scrollTo(0, 0);
 }
@@ -156,11 +156,12 @@ function screenStart(s) {
   s.append(el('div', { class: 'hero splash' }, el('img', { class: 'splashimg', src: 'assets/ui/splash_2x.png', alt: '' }),
     el('div', { class: 'herotext' }, el('img', { class: 'logo big', src: 'assets/ui/logo_2x.png', alt: 'SOCCERPROS' }), el('div', {}, 'Pixel football. Real physics. Anime flair.')), splashRun()));
   s.append(el('div', { class: 'panel row modecard', style: 'justify-content:space-between;flex-wrap:wrap;gap:8px' },
-    el('div', {}, el('b', {}, 'Academy · survival'), el('div', { class: 'dim' }, 'Create one player. 3v3 to 8v8. Win and draft, lose and get poached. Graduate your own club.')),
+    el('div', {}, el('b', {}, 'Academy · survival'), el('div', { class: 'dim' }, 'Create one player. Climb from 3v3 to 11v11 in 18 matches: win to go up, lose to drop down. Graduate your own club.')),
     el('button', { class: 'gold', onclick: () => show('campaign') }, icon('training', 'sm'), W.run ? ' Continue run' : ' Start a run')));
   s.append(el('div', { class: 'panel row', style: 'justify-content:space-between;flex-wrap:wrap;gap:8px' },
     el('div', {}, el('b', {}, 'Friendly match'), el('div', { class: 'dim' }, 'Any two teams, your formations, no consequences.')),
-    el('button', { class: 'gold', onclick: () => show('exhibition') }, icon('play', 'sm'), ' Play a friendly')));
+    el('button', { class: 'gold', onclick: () => show('exhibition') }, icon('play', 'sm'), ' Play a friendly')),
+    el('div', { class: 'row', style: 'justify-content:center;margin-top:8px' }, el('button', { class: 'small', onclick: () => show('guide') }, 'Stats guide: what every stat does')));
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'New career — choose your club'),
     el('p', { class: 'dim' }, 'Pick a club, set your tactics, buy and sell players, and chase the league and the Pixel Cup. Watch matches live: every pass, tackle and shot is simulated with real ball physics, and the better your players, the more of their special moves you will see.')));
   const grid = el('div', { class: 'grid3' });
@@ -193,7 +194,7 @@ function heroTeam(t, tb) {
 }
 
 // ---------------------------------------------------------------- friendly / exhibition
-const exSel = { home: null, away: null, hf: null, af: null, hm: 'balanced', am: 'balanced' };
+const exSel = { home: null, away: null, hf: null, af: null, hm: 'balanced', am: 'balanced', size: 11 };
 window.__W = () => W; window.__show = (s, a) => show(s, a);
 function allTeams() { return W.teams.concat(W.clubs || []); }
 function screenExhibition(s) {
@@ -205,7 +206,8 @@ function screenExhibition(s) {
     const box = el('div', { class: 'panel' }, el('h2', {}, label));
     box.append(el('div', { class: 'row', style: 'gap:10px' }, crest(t, 48), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, 'strength ', gradeEl(teamStrength(t)), ` ${teamStrength(t)}`))));
     const sel = el('select', { onchange: e => { exSel[key] = +e.target.value; exSel[fkey] = null; draw(); } }, ...T.map(x => el('option', x.id === exSel[key] ? { value: x.id, selected: '' } : { value: x.id }, `${x.name} (${teamStrength(x)})`)));
-    const fsel = el('select', { onchange: e => { exSel[fkey] = e.target.value; } }, ...formationsFor(FORMATIONS[t.formation] ? FORMATIONS[t.formation].length : 8).map(f => el('option', f === (exSel[fkey] || t.formation) ? { selected: '' } : {}, f)));
+    const shapes = formationsFor(exSel.size), cur = shapes.includes(exSel[fkey]) ? exSel[fkey] : shapes.includes(t.formation) ? t.formation : shapes[0];
+    const fsel = el('select', { onchange: e => { exSel[fkey] = e.target.value; } }, ...shapes.map(f => el('option', f === cur ? { selected: '' } : {}, f)));
     const msel = el('select', { onchange: e => { exSel[mkey] = e.target.value; } }, ...['defensive', 'balanced', 'attacking'].map(m => el('option', m === exSel[mkey] ? { selected: '' } : {}, m)));
     box.append(el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap;gap:8px' }, el('span', { class: 'dim' }, 'Team'), sel), el('div', { class: 'row', style: 'margin-top:6px;gap:8px' }, el('span', { class: 'dim' }, 'Shape'), fsel, el('span', { class: 'dim' }, 'Mentality'), msel));
     return box;
@@ -213,6 +215,8 @@ function screenExhibition(s) {
   const draw = () => {
     s.innerHTML = '';
     s.append(el('div', { class: 'panel' }, el('h2', {}, 'Friendly match'), el('p', { class: 'dim' }, 'You manage the home side from the touchline: change shape, mentality and subs live. Nothing here affects your career.')),
+      el('div', { class: 'row', style: 'justify-content:center;gap:6px;margin:6px 0' }, el('span', { class: 'dim' }, 'Format'),
+        ...[5, 8, 11].map(n => el('button', { class: 'small' + (exSel.size === n ? ' gold' : ''), onclick: () => { exSel.size = n; exSel.hf = exSel.af = null; draw(); } }, `${n}v${n}`))),
       el('div', { class: 'grid2' }, pick('home', 'hf', 'hm', 'Home · you manage'), pick('away', 'af', 'am', 'Away')),
       el('div', { class: 'row', style: 'justify-content:center;gap:12px;margin-top:8px' },
         el('button', { class: 'gold big', onclick: () => go(true) }, icon('play', 'sm'), ' Kick off'),
@@ -223,8 +227,10 @@ function screenExhibition(s) {
     const clone = (id, f, m) => {
       const src = allTeams().find(x => x.id === id), mine = (W.clubs || []).includes(src), t = JSON.parse(JSON.stringify(src));
       t.mentality = m;
-      if (mine) { if (f) t.formation = f; CAMP.fitClub(t); t.players = t.players.filter(p => !(p.injured > 0)); }   // no subs, no rest: your club plays as it is
-      else { if (f) t.formation = f; for (const p of t.players) { p.fitness = 100; p.injured = 0; } autoLineup(t); }
+      const n = exSel.size, shapes = formationsFor(n);
+      t.formation = f && shapes.includes(f) ? f : shapes.includes(t.formation) ? t.formation : shapes[0];
+      if (mine) { CAMP.fitClub(t, n); t.players = t.players.filter(p => !(p.injured > 0)); }   // no subs, no rest: your club plays as it is
+      else { for (const p of t.players) { p.fitness = 100; p.injured = 0; } autoLineup(t); }
       return t;
     };
     const home = clone(exSel.home, exSel.hf, exSel.hm), away = clone(exSel.away, exSel.af, exSel.am);
@@ -232,6 +238,46 @@ function screenExhibition(s) {
   };
   draw();
 }
+
+
+// ---------------------------------------------------------------- stats guide
+const STAT_GUIDE = {
+  outfield: [
+    ['speed', 'Speed', 'Top pace and acceleration. Wins footraces, gets in behind, recovers on defence. Fast players also tire a little slower when sprinting.', 'Wingers, full-backs, strikers who run in behind.'],
+    ['offense', 'Offense', 'Attacking brain off the ball: timing runs in behind the last defender, moving again after a pass (give-and-go), getting into the box. Low Offense means runs get mistimed.', 'Strikers, attacking midfielders, wingers.'],
+    ['defense', 'Defense', 'Tackling, interceptions and staying with a dribbler. Every tackle is your Defense against their Dribble, so this is what stops skill moves.', 'Centre-backs, defensive midfielders, full-backs.'],
+    ['pass', 'Pass', 'Accuracy and weight of passes, how far ahead you lead a runner, threading through balls, long switches and crosses. Higher Pass also means fewer passes picked off.', 'Midfielders, playmakers, ball-playing defenders.'],
+    ['shoot', 'Shoot', 'Shot power and accuracy, and how far out you are willing (and able) to shoot from. Decides whether a chance becomes a goal.', 'Strikers, wingers, long-range midfielders.'],
+    ['dribble', 'Dribble', 'Close control and skill moves: crossovers, nutmegs, step-overs. Beats a defender when it is higher than their Defense, and unlocks flashier skills as it climbs.', 'Wingers, attacking midfielders, flair strikers.'],
+  ],
+  gk: [
+    ['save', 'Save', 'Shot-stopping reach: how far the keeper can dive and still get a hand to it. The main keeper stat.', 'Every keeper. Iron Wall keepers max it.'],
+    ['block', 'Block', 'Smothering one-on-ones and blocking at close range: closing down a dribbler and taking the ball off his feet.', 'Keepers who come off their line.'],
+    ['catch', 'Catch', 'Holding the ball instead of parrying it. A high Catch means no rebounds for strikers to tap in.', 'Keepers who face lots of shots.'],
+    ['position', 'Position', 'Angles and starting spot. Cuts down the goal before the shot and decides when to rush out for through balls.', 'Sweeper keepers, every keeper behind a high line.'],
+    ['reaction', 'Reaction', 'Reflexes and speed off the line: point-blank saves and how quickly the keeper moves around the box.', 'Keepers facing close-range shots and deflections.'],
+    ['coaching', 'Coaching', 'Distribution and command: throws, rolls and kicks to start attacks, and organising the defence in front.', 'Keepers who start the play.'],
+  ],
+};
+function screenGuide(s) {
+  const bands = GRADES_INFO.map(([g, lo, hi]) => el('div', { class: 'row', style: 'gap:8px' }, gradeEl(lo), el('span', {}, `${g}: ${lo}–${hi}`)));
+  const sec = (title, rows) => el('div', { class: 'panel' }, el('h2', {}, title),
+    ...rows.map(([k, name, what, who]) => el('div', { class: 'guiderow' }, el('b', {}, name), el('div', {}, what), el('div', { class: 'dim' }, 'Key for: ', who))));
+  s.append(
+    el('div', { class: 'panel' }, el('h2', {}, 'Stats guide'),
+      el('p', {}, 'Every player has six stats shown on their hexagon. Outfield players and goalkeepers use completely different sets. Each stat gets a rank, and so does the overall (the average of all six).'),
+      el('div', { class: 'grid2' }, el('div', {}, ...bands.slice(0, 4)), el('div', {}, ...bands.slice(4)))),
+    sec('Outfield stats', STAT_GUIDE.outfield),
+    sec('Goalkeeper stats', STAT_GUIDE.gk),
+    el('div', { class: 'panel' }, el('h2', {}, 'How players grow'),
+      el('ul', {},
+        el('li', {}, el('b', {}, 'Experience'), ': every match pays XP. Bigger formats pay more, wins pay double a loss, and goals, a high rating and Man of the Match add a bonus.'),
+        el('li', {}, el('b', {}, 'Levels'), `: each level gives ${CAMP.POINTS_PER_LEVEL} points to spend anywhere. Every ${CAMP.BREAKTHROUGH_EVERY}th level is a breakthrough worth ${CAMP.BREAKTHROUGH_POINTS} more.`),
+        el('li', {}, el('b', {}, 'Use it to grow it'), ': stats you use a lot in a match (dribbles, tackles, shots, saves...) go up by themselves.'),
+        el('li', {}, el('b', {}, 'Building'), ': a specialist (two or three stats in the 90s) wins moments; a balanced player has the higher overall. Higher stats also unlock new moves and abilities.'),
+        el('li', {}, el('b', {}, 'Ceilings'), ': your own player can reach 99 in anything. Rookies are limited by their potential.'))));
+}
+const GRADES_INFO = [['S', 90, 100], ['A', 80, 89], ['B', 70, 79], ['C', 60, 69], ['D', 50, 59], ['E', 40, 49], ['F', 30, 39], ['G', 0, 29]];
 
 // ---------------------------------------------------------------- Academy (survival campaign)
 let heroDraft = null;
@@ -244,7 +290,7 @@ const pcard = (p, t, extra = []) => {
 };
 const renameBox = (p, after) => el('input', { class: 'rename', value: p.name, maxlength: 22, onchange: e => { const v = e.target.value.trim(); if (v) { p.name = v; save(); after && after(); } } });
 function screenCampaign(s) {
-  const run = W.run;
+  const run = W.run; CAMP.migrateRun(run);
   if (!run) return campaignCreate(s);
   if (run.phase === 'draft' && run.draft) return campaignDraft(s);
   if (run.phase === 'graduation') return campaignGraduate(s);
@@ -256,14 +302,14 @@ function campaignCreate(s) {
   const draw = () => {
     s.innerHTML = '';
     s.append(el('div', { class: 'panel campintro' }, el('h2', {}, 'The Academy'),
-      el('p', {}, 'Create one player. You start with two rookies in a 3v3 cage and fight up to 8v8. ', el('b', {}, 'Win'), ' and you draft a new rookie. ', el('b', {}, 'Lose'), ' and the rival academy poaches one of yours. Six matches, no second chances. Whoever survives graduates as your own club.')));
+      el('p', {}, `Create one player. You start with two rookies in a 3v3 cage and climb a ladder all the way to 11v11. Every run is ${CAMP.MATCHES} matches. `, el('b', {}, 'Win'), ' and you go up a rung (drafting a rookie when the bigger format needs one). ', el('b', {}, 'Lose'), ' and you drop a rung. Everyone earns experience, more at bigger formats and less for a loss. A perfect run turns your player into an A or S rank; a rough one still graduates them at B.')));
     const roleRow = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Position'),
       ...CAMP.ROLES.map(ro => el('button', { class: 'small' + (heroDraft.role === ro ? ' on' : ''), onclick: () => { const nm = heroDraft.name, lk = heroDraft.look; heroDraft = CAMP.newHero(ro); heroDraft.name = nm; heroDraft.look = lk; draw(); } }, ro)));
     const card = el('div', { class: 'panel herobuild' }, el('h2', {}, 'Your player'), roleRow,
       el('div', { class: 'row', style: 'gap:14px;margin-top:10px;align-items:flex-start' }, pcard(heroDraft, kit),
         el('div', {}, el('div', { class: 'dim' }, 'Name'), renameBox(heroDraft, null),
           el('div', { class: 'row', style: 'gap:6px;margin-top:8px' }, el('button', { class: 'small', onclick: () => { CAMP.rerollLook(heroDraft); draw(); } }, '🎲 New look'), el('button', { class: 'small', onclick: () => { CAMP.rerollName(heroDraft); draw(); } }, '🎲 New name')),
-          el('div', { class: 'dim', style: 'margin-top:8px' }, 'You grow by spending points after every match. Rookies grow on their own.'),
+          el('div', { class: 'dim', style: 'margin-top:8px' }, `Every level gives you ${CAMP.POINTS_PER_LEVEL} points to spend (more at breakthroughs), and the stats you use in matches grow by themselves. Rookies level up on their own. `, el('a', { href: '#', onclick: e => { e.preventDefault(); show('guide'); } }, 'Stats guide ›')),
           el('button', { class: 'gold big', style: 'margin-top:10px', onclick: () => { CAMP.startRun(W, heroDraft); heroDraft = null; save(); show('campaign'); } }, 'Enter the Academy ▶'))));
     s.append(card);
     if (W.runs && W.runs.length) s.append(el('div', { class: 'panel' }, el('h2', {}, 'Past runs'),
@@ -273,18 +319,23 @@ function campaignCreate(s) {
 }
 function campaignLobby(s) {
   const run = W.run, n = CAMP.STAGES[run.stage], t = CAMP.runTeam(run), opp = run.opp, hero = run.squad.find(p => p.hero);
-  s.append(el('div', { class: 'panel stagebar' }, ...CAMP.STAGES.map((k, i) => el('div', { class: 'stg' + (i < run.stage ? (run.record[i] && run.record[i].win ? ' won' : ' lost') : i === run.stage ? ' now' : '') }, `${k}v${k}`))));
+  s.append(el('div', { class: 'panel stagebar' }, ...CAMP.STAGES.map((k, i) => el('div', { class: 'stg' + (i === run.stage ? ' now' : i <= (run.top || 0) ? ' won' : '') }, `${k}v${k}`))));
   const top = el('div', { class: 'grid2' });
+  const need = hero ? CAMP.XP_NEED(hero.level || 1) : 1;
   const mine = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 26), ' ', run.name)),
-    el('div', { class: 'dim' }, `Stage ${run.stage + 1}/6 · ${n}v${n} · squad ${run.squad.length}${run.squad.length < n ? ` — short-handed (${run.squad.length}v${n})!` : ''}`));
+    el('div', { class: 'dim' }, `Match ${run.played + 1}/${CAMP.MATCHES} · ${n}v${n} · ${run.record.filter(r => r.win).length}W-${run.record.filter(r => !r.win).length}L · squad ${run.squad.length}${run.squad.length < n ? ` — short-handed (${run.squad.length}v${n})!` : ''}`),
+    hero ? el('div', { class: 'xprow' }, el('b', {}, `Lv ${hero.level || 1}`), el('div', { class: 'xpbar' }, el('i', { style: `width:${Math.round(100 * (hero.xp || 0) / need)}%` })), el('span', { class: 'dim' }, `${hero.xp || 0}/${need} XP`)) : '');
   const grid = el('div', { class: 'pgrid' }); for (const p of run.squad) grid.append(pcard(p, t)); mine.append(grid);
   const shapes = formationsFor(Math.max(2, Math.min(n, run.squad.length)));
   mine.append(el('div', { class: 'row', style: 'gap:6px;margin-top:8px;flex-wrap:wrap' }, el('span', { class: 'dim' }, 'Shape'),
     ...shapes.map(f => el('button', { class: 'small' + (t.formation === f ? ' on' : ''), onclick: () => { run.formation = f; save(); show('campaign'); } }, f))));
   if (run.points > 0 && hero) {
     const keys = hero.role === 'GK' ? GK_STATS : OUTFIELD_STATS, labels = hero.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
-    mine.append(el('div', { class: 'points' }, el('b', {}, `${hero.name}: ${run.points} point${run.points > 1 ? 's' : ''} to spend`),
-      el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:4px' }, ...keys.map(k => el('button', { class: 'small', onclick: () => { CAMP.spendPoint(run, k); save(); show('campaign'); } }, `${labels[k]} ${hero.stats[k]} +`)))));
+    const spend = (k, n) => { for (let i = 0; i < n; i++) if (!CAMP.spendPoint(run, k)) break; save(); show('campaign'); };
+    mine.append(el('div', { class: 'points' }, el('b', {}, `${hero.name}: ${run.points} point${run.points > 1 ? 's' : ''} to spend`), ' ', el('a', { href: '#', onclick: e => { e.preventDefault(); show('guide'); } }, 'what do stats do?'),
+      el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:4px' }, ...keys.map(k => el('span', { class: 'spendgrp' },
+        el('button', { class: 'small', onclick: () => spend(k, 1) }, `${labels[k]} `, gradeEl(hero.stats[k]), ` ${hero.stats[k]} +1`),
+        run.points >= 5 ? el('button', { class: 'small', onclick: () => spend(k, 5) }, '+5') : '')))));
   }
   const ace = opp.lineup.map(id => opp.players.find(p => p.id === id)).filter(p => p && p.role !== 'GK').sort((a, b) => overall(b) - overall(a))[0];
   const them = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(opp, 26), ' ', opp.name)),
@@ -293,13 +344,13 @@ function campaignLobby(s) {
   top.append(mine, them); s.append(top);
   const fx = { home: t, away: opp, campaign: true, stage: run.stage, n };
   s.append(el('div', { class: 'row', style: 'justify-content:center;gap:12px;margin:10px 0' },
-    el('button', { class: 'gold big', onclick: () => show('match', { watch: true, fixture: fx }) }, icon('play', 'sm'), ' Play stage'),
+    el('button', { class: 'gold big', onclick: () => show('match', { watch: true, fixture: fx }) }, icon('play', 'sm'), ' Play match'),
     el('button', { onclick: () => show('match', { watch: false, fixture: fx }) }, icon('skip', 'sm'), ' Quick sim'),
     el('button', { class: 'small', onclick: () => { if (confirm('Abandon this run? Your squad will be lost.')) { W.run = null; save(); show('campaign'); } } }, 'Abandon')));
 }
 function campaignDraft(s) {
   const run = W.run, t = CAMP.runTeam(run);
-  s.append(el('div', { class: 'panel' }, el('h2', {}, 'You survived. Draft a rookie.'), el('p', { class: 'dim' }, `Next: ${CAMP.STAGES[run.stage]}v${CAMP.STAGES[run.stage]} against ${run.opp.name}. Pick one; you can rename them.`)));
+  s.append(el('div', { class: 'panel' }, el('h2', {}, `Up to ${CAMP.STAGES[run.stage]}v${CAMP.STAGES[run.stage]}! Draft a rookie.`), el('p', { class: 'dim' }, `The bigger format needs one more player. Next: ${run.opp.name}. Pick one; you can rename them.`)));
   const grid = el('div', { class: 'grid3' });
   for (const p of run.draft) grid.append(el('div', { class: 'panel' }, pcard(p, t), renameBox(p, null),
     el('button', { class: 'primary', style: 'margin-top:6px', onclick: () => { CAMP.draftPick(run, p); save(); show('campaign'); } }, 'Draft')));
@@ -308,7 +359,7 @@ function campaignDraft(s) {
 function campaignGraduate(s) {
   const run = W.run, t = CAMP.runTeam(run), wins = run.record.filter(r => r.win).length;
   s.append(el('div', { class: 'panel campintro' }, el('h2', {}, 'Graduation'),
-    el('p', {}, `${run.name} finished the Academy with ${wins} win${wins === 1 ? '' : 's'} from 6. ${run.squad.length} player${run.squad.length === 1 ? '' : 's'} made it.`),
+    el('p', {}, `${run.name} finished the Academy with ${wins} win${wins === 1 ? '' : 's'} from ${run.record.length}, ending at ${CAMP.STAGES[run.stage]}v${CAMP.STAGES[run.stage]} (highest ${CAMP.STAGES[run.top || 0]}v${CAMP.STAGES[run.top || 0]}). ${run.squad.length} player${run.squad.length === 1 ? '' : 's'} graduate.`),
     el('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, ...run.record.map(r => el('span', { class: 'pill ' + (r.win ? 'pw' : 'pl') }, `${r.n}v${r.n} ${r.gf}-${r.ga}${r.pens ? ' (p)' : ''}`)))));
   const grid = el('div', { class: 'pgrid' }); for (const p of run.squad) grid.append(pcard(p, t)); s.append(el('div', { class: 'panel' }, grid));
   const nm = el('input', { class: 'rename', value: run.name, maxlength: 24 });
@@ -399,10 +450,10 @@ async function screenHub(s) {
     s.append(el('div', { class: 'panel guide' }, el('h2', {}, 'How to play'),
       el('ul', {},
         el('li', {}, el('b', {}, '▶ Watching'), ' a fixture plays it live: real ball physics, special-move cut-ins for players who unlock them, replays of every goal. Use the Touchline panel to change mentality or make up to 5 subs (they come on at the next stoppage).'),
-        el('li', {}, el('b', {}, '8-a-side'), ': keeper plus 7 on a compact pitch, and no offside, so forwards can hang on the last defender.'),
+        el('li', {}, el('b', {}, '11-a-side'), ': keeper plus 10 on a full 105 x 68 pitch. No offside, so forwards can hang on the last defender.'),
         el('li', {}, el('b', {}, 'Abilities'), ': B-tier players get a useful skill; A and S tiers get the flashy ones. Spirit fills during play; when a defensive ability meets an attacking one they clash, and the winner locks it down or breaks through.'),
         el('li', {}, el('b', {}, 'Quick sim'), ' gives you the result straight away.'),
-        el('li', {}, el('b', {}, 'Tactics'), ': pick a formation, then tap a position and a player to swap your starting 8. ', el('b', {}, 'Training'), ' sets a weekly focus.'),
+        el('li', {}, el('b', {}, 'Tactics'), ': pick a formation, then tap a position and a player to swap your starting 11. ', el('b', {}, 'Training'), ' sets a weekly focus.'),
         el('li', {}, el('b', {}, 'Transfers'), ': buy and sell with your budget. ', el('b', {}, 'Kit & crest'), ' and the player page ✂ ', el('b', {}, 'Edit look'), ' let you style everything.'),
         el('li', {}, 'Keep the board happy (target on the Club panel), win the league and the ', el('b', {}, CUP_NAME), '.')),
       el('button', { class: 'small', onclick: e => { W.seenGuide = true; save(); e.target.closest('.panel').remove(); } }, 'Got it')));
@@ -680,7 +731,7 @@ function applyLive(res, home, away) {
   for (const ids of res.lineups) for (const id of ids) { const p = byId(id); p.apps++; if (res.ratings && res.ratings[id]) p.ratings = (p.ratings || []).slice(-9).concat(res.ratings[id]); p.fitness = Math.max(55, p.fitness - 18 - Math.floor(r() * 8)); }
 }
 
-// the assistant swaps injured players out of your starting 8 (keeps the rest of your picks)
+// the assistant swaps injured players out of your starting 11 (keeps the rest of your picks)
 function coverInjuries(t) {
   const roles = formationRoles(t.formation);
   t.lineup.forEach((id, i) => {
@@ -815,7 +866,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   const kick = el('button', { class: 'primary', disabled: '', onclick: () => { pre.remove(); cv.style.display = ''; bar.style.display = ''; mgrid.style.display = '';
     enterMatchMode(lm); if (view === lm) lm.start(); } }, 'Kick off ▶');
   const side = t => {
-    const ids = t.lineup.slice(0, 8), roles = formationRoles(t.formation);
+    const ids = t.lineup.slice(0, 11), roles = formationRoles(t.formation);
     const box = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 28), ' ', t.name)),
       el('div', { class: 'dim' }, `${t.formation} · ${t.mentality || 'balanced'} · strength `, gradeEl(teamStrength(t)), ` ${teamStrength(t)}`));
     const grid = el('div', { class: 'xi' });
@@ -829,7 +880,7 @@ async function screenMatch(s, { watch, fixture = null }) {
     box.append(grid, el('div', { class: 'dim', style: 'margin-top:6px' }, 'Key man: ', el('b', {}, star.name), ` (${unlockedMoves(star).length} special moves)`));
     return box;
   };
-  const aceOf = t => t.lineup.slice(0, 8).map(id => t.players.find(x => x.id === id)).filter(p => p && p.role !== 'GK').sort((a, b) => overall(b) - overall(a))[0];
+  const aceOf = t => t.lineup.slice(0, 11).map(id => t.players.find(x => x.id === id)).filter(p => p && p.role !== 'GK').sort((a, b) => overall(b) - overall(a))[0];
   const oppT = nf.home.id === W.myTeam ? nf.away : nf.home, rec = (W.h2h || {})[oppT.id];
   const rival = rec && (rec.w + rec.d + rec.l) >= 2 && rec.l >= rec.w;
   if (rival && !nf.exhibition && !nf.campaign) lm.E.rival = true;
@@ -839,7 +890,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   const stare = el('div', { class: 'panel stare' }, el('div', { class: 'staretitle' }, rival ? `RIVALS · ${rec.w}W ${rec.d}D ${rec.l}L` : 'ACE vs ACE'),
     el('div', { class: 'row', style: 'justify-content:center;gap:10px;align-items:center' }, aceCard(nf.home, false), el('div', { class: 'starevs' }, 'VS'), aceCard(nf.away, true)));
   const pre = el('div', {}, el('div', { class: 'panel', style: 'text-align:center' },
-    el('h2', {}, nf.campaign ? `Academy · Stage ${nf.stage + 1}/6 · ${nf.n}v${nf.n}` : nf.exhibition ? 'Friendly' : nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
+    el('h2', {}, nf.campaign ? `Academy · Match ${(W.run ? W.run.played : 0) + 1}/${CAMP.MATCHES} · ${nf.n}v${nf.n}` : nf.exhibition ? 'Friendly' : nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
     el('div', { class: 'row', style: 'justify-content:center;gap:18px' }, crest(nf.home, 56), el('div', { class: 'score' }, 'VS'), crest(nf.away, 56)),
     el('div', { style: 'margin:6px 0' }, cond), load, el('div', { style: 'margin-top:8px' }, kick)),
     stare, el('div', { class: 'grid2' }, side(nf.home), side(nf.away)));
@@ -1018,15 +1069,18 @@ function showResult(s, nf, res) {
   const goals = res.events.filter(e => e.type === 'goal');
   const name = id => nf.home.players.concat(nf.away.players).find(p => p.id === id)?.name || '';
   const tie = nf.cup && W.cup ? W.cup.rounds.flat().find(t => t.home === nf.home.id && t.away === nf.away.id && t.hg != null) : null;
-  s.append(el('div', { class: 'panel' }, el('h2', {}, nf.campaign ? `Academy · Stage ${nf.stage + 1} — full time` : nf.exhibition ? 'Friendly — full time' : nf.cup ? `${CUP_NAME} · ${nf.cup} — full time` : 'Full time'),
+  s.append(el('div', { class: 'panel' }, el('h2', {}, nf.campaign ? `Academy · ${nf.n}v${nf.n} — full time` : nf.exhibition ? 'Friendly — full time' : nf.cup ? `${CUP_NAME} · ${nf.cup} — full time` : 'Full time'),
     (tie && tie.pens) || res.pens ? (pp => el('div', { style: 'text-align:center;color:var(--accent2)' }, `${(pp[0] > pp[1] ? nf.home : nf.away).name} win ${Math.max(...pp)}-${Math.min(...pp)} on penalties`))(res.pens || tie.pens) : '',
     el('div', { class: 'row', style: 'justify-content:center;gap:24px' }, el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)),
       el('div', { class: 'score' }, `${res.hg} - ${res.ag}`), el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
     el('div', { style: 'text-align:center;margin-top:8px' }, ...goals.map(g => el('div', {}, `⚽ ${g.min}' ${name(g.player)} (${(g.team ? nf.away : nf.home).short})`))),
     ...(res.evos || []).map(ev => el('div', { class: 'evo' }, el('b', {}, 'EVOLUTION! '), `${ev.p.name}: `, abChip(ev.a))),
     res.camp ? el('div', { class: 'campres ' + (res.camp.win ? 'win' : 'loss') },
-      el('div', { class: 'campverdict' }, res.camp.win ? (res.camp.pens ? 'THROUGH ON PENALTIES!' : 'YOU SURVIVE!') : (res.camp.pens ? 'OUT ON PENALTIES…' : 'DEFEATED…')),
-      res.camp.poached ? el('div', {}, `${nf.away.name} poach `, el('b', {}, res.camp.poached.name), ` (${res.camp.poached.role}). They're gone.`) : '',
+      el('div', { class: 'campverdict' }, res.camp.win ? (res.camp.pens ? 'WON ON PENALTIES!' : 'VICTORY!') : (res.camp.pens ? 'LOST ON PENALTIES…' : 'DEFEATED…')),
+      el('div', {}, res.camp.moved > 0 ? `Up to ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}!` : res.camp.moved < 0 ? `Down to ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}.` : res.camp.win ? 'Holding the top rung: 11v11.' : 'Still on the bottom rung.'),
+      (() => { const h = W.run && W.run.squad.find(p => p.hero) || (nf.home.players || []).find(p => p.hero); if (!h) return ''; const ul = res.camp.levels.filter(l => l.p === h);
+        return el('div', {}, el('b', {}, `+${res.camp.xp[h.id] || 0} XP`), ul.length ? ` · LEVEL UP → Lv ${ul[ul.length - 1].lv}` : '', ul.some(l => l.breakthrough) ? el('b', { class: 'brk' }, ' · BREAKTHROUGH!') : '',
+          Object.keys(res.camp.usage || {}).length ? el('div', { class: 'dim' }, 'Grew from use: ', Object.entries(res.camp.usage).map(([k, v]) => `${(OUTFIELD_LABELS[k] || GK_LABELS[k] || k)} +${v}`).join(' · ')) : ''); })(),
       res.camp.grew.length ? el('div', { class: 'dim' }, 'Growth: ', res.camp.grew.map(g => `${g.p.name} +${g.d}`).join(' · ')) : '') : '',
     el('table', { style: 'max-width:420px;margin:10px auto' }, ...[['Possession', res.stats.possession.map(v => v + '%')], ['Shots', res.stats.shots], ['On target', res.stats.onTarget],
       ['Corners', res.stats.corners], ['Fouls', res.stats.fouls], ['Yellow cards', res.stats.yellows], ['Red cards', res.stats.reds]].filter(([, v]) => v)
@@ -1052,17 +1106,26 @@ function showResult(s, nf, res) {
 }
 
 // ---------------------------------------------------------------- boot
-// older saves were 11-a-side: map formations to the 8v8 shapes and re-pick lineups (squads are kept)
-function migrate8v8(W) {
-  if (W.format === '8v8') return;
+// 8v8 league saves move up to 11-a-side: bigger squads (18), 11-player shapes, the full 105 x 68 pitch
+function migrate11(W) {
+  if (W.format === '11v11') return;
+  const r = RNG((W.seed || 1) + 77);
   for (const t of W.teams) {
-    if (!FORMATIONS[t.formation]) t.formation = LEGACY_FORMATION[t.formation] || '3-3-1';
+    const lvl = Math.round(t.players.reduce((a, p) => a + overall(p), 0) / Math.max(1, t.players.length));
+    const need = SQUAD_ROLES.slice();
+    for (const p of t.players) { const i = need.indexOf(p.role); if (i >= 0) need.splice(i, 1); }
+    const used = new Set(t.players.map(p => p.num));
+    for (const ro of need.slice(0, Math.max(0, 18 - t.players.length))) {
+      let n; do { n = r.int(1, 60); } while (used.has(n)); used.add(n);
+      const p = makePlayer(r, ro, lvl, t.kit, n); if (ro === 'GK' && p.look.accessory === 'cap') delete p.look.accessory;
+      t.players.push(p);
+    }
+    t.formation = formationsFor(11).includes(t.formation) ? t.formation : LEGACY_FORMATION[t.formation] || '4-4-2';
     autoLineup(t);
   }
-  W.format = '8v8';
+  W.format = '11v11';
   W.news = W.news || [];
-  W.news.push('The league has switched to 8-a-side: smaller pitches, no offside. Check your new formation in Tactics.');
-  if (W.myTeam != null) save();
+  if (W.myTeam != null) { W.news.push('The league is back to 11-a-side on full-size pitches. Every club has signed new players: check your squad and formation in Tactics.'); save(); }
 }
 async function boot(fresh = false) {
   $('#loading').style.display = 'flex';
@@ -1070,7 +1133,7 @@ async function boot(fresh = false) {
   { const tb = $('#topbar'); if (tb && !$('#ver')) tb.insertBefore(el('span', { id: 'ver', class: 'ver', title: BUILD }, 'v' + VERSION), $('#clubchip')); }
   const raw = !fresh && localStorage.getItem(SAVE);
   W = raw ? JSON.parse(raw) : newWorld((Math.random() * 1e9) >>> 0);
-  migrate8v8(W);
+  syncPID(W); migrate11(W);
   if (!W.cup) newCup(W);
   if (!W.board && W.myTeam != null) newBoard(W);
   syncPID(W);

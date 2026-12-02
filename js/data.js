@@ -110,6 +110,23 @@ export const BOOTS = [[20, 20, 20], [250, 250, 250], [240, 60, 40], [40, 200, 24
 
 // formations for every format (keeper included in the count); career clubs use the 8-player shapes
 const FORMATION_ROLES = {
+  // 11v11
+  '4-4-2': ['GK', 'FB', 'CB', 'CB', 'FB', 'W', 'CM', 'CM', 'W', 'ST', 'ST'],
+  '4-3-3': ['GK', 'FB', 'CB', 'CB', 'FB', 'CM', 'DM', 'CM', 'W', 'ST', 'W'],
+  '4-2-3-1': ['GK', 'FB', 'CB', 'CB', 'FB', 'DM', 'DM', 'W', 'AM', 'W', 'ST'],
+  '3-5-2': ['GK', 'CB', 'CB', 'CB', 'W', 'CM', 'DM', 'CM', 'W', 'ST', 'ST'],
+  '5-3-2': ['GK', 'FB', 'CB', 'CB', 'CB', 'FB', 'CM', 'DM', 'CM', 'ST', 'ST'],
+  '4-1-4-1': ['GK', 'FB', 'CB', 'CB', 'FB', 'DM', 'W', 'CM', 'CM', 'W', 'ST'],
+  // 10v10
+  '4-3-2': ['GK', 'FB', 'CB', 'CB', 'FB', 'CM', 'DM', 'CM', 'ST', 'ST'],
+  '3-4-2': ['GK', 'CB', 'CB', 'CB', 'W', 'CM', 'CM', 'W', 'ST', 'ST'],
+  '3-3-3': ['GK', 'FB', 'CB', 'FB', 'CM', 'DM', 'CM', 'W', 'ST', 'W'],
+  '4-2-3': ['GK', 'FB', 'CB', 'CB', 'FB', 'CM', 'CM', 'W', 'ST', 'W'],
+  // 9v9
+  '3-3-2': ['GK', 'FB', 'CB', 'FB', 'W', 'CM', 'W', 'ST', 'ST'],
+  '3-2-3': ['GK', 'FB', 'CB', 'FB', 'CM', 'CM', 'W', 'ST', 'W'],
+  '2-4-2': ['GK', 'CB', 'CB', 'W', 'DM', 'AM', 'W', 'ST', 'ST'],
+  '4-3-1': ['GK', 'FB', 'CB', 'CB', 'FB', 'CM', 'DM', 'CM', 'ST'],
   // 8v8
   '3-3-1': ['GK', 'FB', 'CB', 'FB', 'W', 'CM', 'W', 'ST'],
   '2-3-2': ['GK', 'CB', 'CB', 'W', 'CM', 'W', 'ST', 'ST'],
@@ -138,6 +155,20 @@ const FORMATION_ROLES = {
 };
 // slot positions: x = across (0 left .. 1 right), y = depth (0 own goal .. 1 opponent goal)
 export const FORMATIONS = {
+  '4-4-2': [[.5, .04], [.14, .26], [.38, .2], [.62, .2], [.86, .26], [.12, .5], [.38, .46], [.62, .46], [.88, .5], [.38, .8], [.62, .8]],
+  '4-3-3': [[.5, .04], [.14, .26], [.38, .2], [.62, .2], [.86, .26], [.3, .5], [.5, .4], [.7, .5], [.14, .76], [.5, .84], [.86, .76]],
+  '4-2-3-1': [[.5, .04], [.14, .26], [.38, .2], [.62, .2], [.86, .26], [.36, .4], [.64, .4], [.14, .64], [.5, .62], [.86, .64], [.5, .85]],
+  '3-5-2': [[.5, .04], [.26, .2], [.5, .18], [.74, .2], [.08, .52], [.32, .5], [.5, .4], [.68, .5], [.92, .52], [.38, .8], [.62, .8]],
+  '5-3-2': [[.5, .04], [.08, .3], [.28, .2], [.5, .18], [.72, .2], [.92, .3], [.3, .48], [.5, .42], [.7, .48], [.38, .8], [.62, .8]],
+  '4-1-4-1': [[.5, .04], [.14, .26], [.38, .2], [.62, .2], [.86, .26], [.5, .37], [.12, .58], [.38, .54], [.62, .54], [.88, .58], [.5, .84]],
+  '4-3-2': [[.5, .04], [.14, .26], [.38, .2], [.62, .2], [.86, .26], [.28, .5], [.5, .42], [.72, .5], [.36, .8], [.64, .8]],
+  '3-4-2': [[.5, .04], [.24, .22], [.5, .19], [.76, .22], [.1, .52], [.38, .47], [.62, .47], [.9, .52], [.36, .8], [.64, .8]],
+  '3-3-3': [[.5, .04], [.18, .25], [.5, .2], [.82, .25], [.3, .48], [.5, .4], [.7, .48], [.15, .76], [.5, .84], [.85, .76]],
+  '4-2-3': [[.5, .04], [.14, .26], [.38, .2], [.62, .2], [.86, .26], [.36, .46], [.64, .46], [.15, .76], [.5, .84], [.85, .76]],
+  '3-3-2': [[.5, .04], [.18, .24], [.5, .2], [.82, .24], [.13, .52], [.5, .46], [.87, .52], [.36, .8], [.64, .8]],
+  '3-2-3': [[.5, .04], [.18, .24], [.5, .2], [.82, .24], [.34, .46], [.66, .46], [.15, .76], [.5, .84], [.85, .76]],
+  '2-4-2': [[.5, .04], [.32, .22], [.68, .22], [.1, .52], [.5, .4], [.5, .6], [.9, .52], [.36, .82], [.64, .82]],
+  '4-3-1': [[.5, .04], [.14, .26], [.38, .2], [.62, .2], [.86, .26], [.28, .5], [.5, .42], [.72, .5], [.5, .8]],
   '3-3-1': [[.5, .04], [.18, .24], [.5, .2], [.82, .24], [.14, .55], [.5, .48], [.86, .55], [.5, .82]],
   '2-3-2': [[.5, .04], [.32, .22], [.68, .22], [.12, .52], [.5, .46], [.88, .52], [.34, .8], [.66, .8]],
   '3-2-2': [[.5, .04], [.16, .26], [.5, .2], [.84, .26], [.34, .48], [.66, .48], [.34, .8], [.66, .8]],
@@ -158,8 +189,8 @@ export const FORMATIONS = {
   '1': [[.5, .04], [.5, .55]],
 };
 export const formationsFor = n => Object.keys(FORMATIONS).filter(f => FORMATIONS[f].length === n);
-// saves from before 8v8 used 11-a-side shapes
-export const LEGACY_FORMATION = { '4-4-2': '2-3-2', '4-3-3': '3-1-3', '4-2-3-1': '2-4-1', '3-5-2': '3-2-2', '5-3-2': '3-3-1' };
+// 8v8 league saves move up to the matching 11-a-side shape
+export const LEGACY_FORMATION = { '2-3-2': '4-4-2', '3-1-3': '4-3-3', '2-4-1': '4-2-3-1', '3-2-2': '3-5-2', '3-3-1': '4-3-3' };
 export const formationRoles = f => FORMATION_ROLES[f];
 
 const ROLE_PROFILE = {
@@ -209,16 +240,17 @@ export function makePlayer(r, role, level, kit, num) {
   return p;
 }
 
+export const SQUAD_ROLES = ['GK', 'GK', 'CB', 'CB', 'CB', 'FB', 'FB', 'FB', 'DM', 'CM', 'CM', 'CM', 'AM', 'W', 'W', 'W', 'ST', 'ST'];
 export function makeTeam(r, idx, level) {
   const c1 = r.int(0, KIT_COLOURS.length - 1);
   let c2 = r.int(0, KIT_COLOURS.length - 1); if (c2 === c1) c2 = (c1 + 2) % KIT_COLOURS.length;
   const name = `${CITY[idx % CITY.length]} ${r.pick(SUFFIX)}`;
   const kit = { jersey: c1, trim: c2, pattern: r.pick(PATTERNS), shorts: r.pick([c1, c2, 2, 3]), sock: r.pick([c1, c2, 2]) };
-  const formation = r.pick(formationsFor(8));
-  const roles = ['GK', 'GK', 'CB', 'CB', 'FB', 'FB', 'DM', 'CM', 'CM', 'AM', 'W', 'W', 'ST', 'ST'];   // 14-man 8v8 squad
+  const formation = r.pick(formationsFor(11));
+  const roles = SQUAD_ROLES;   // 18-man 11v11 squad
   const used = new Set();
   const players = roles.map((ro) => {
-    let n; do { n = r.int(1, 40); } while (used.has(n)); used.add(n);
+    let n; do { n = r.int(1, 45); } while (used.has(n)); used.add(n);
     return makePlayer(r, ro, level, kit, n);
   });
   const t = { id: idx, name, short: name.split(' ')[0].slice(0, 3).toUpperCase(), kit, formation, mentality: 'balanced',

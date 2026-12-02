@@ -1,19 +1,20 @@
 // Live match engine: real ball physics + team AI. Pure simulation (no DOM) so it can run headless.
-// Units: metres, seconds. 8v8 pitch 72 x 46, no offside. Home (side 0) attacks +x, away attacks -x.
+// Units: metres, seconds. Pitch grows with the format (3v3 44 x 28 .. 11v11 105 x 68), no offside. Home (side 0) attacks +x, away attacks -x.
 import { RNG, FORMATIONS, formationRoles, unlockedMoves, prettyMove, ROLE_GROUP, overall } from './data.js';
 import { abilitiesOf, TIERS, TYPES, clashPower, typeEdge } from './abilities.js';
 import { nesMoveFor } from './nes3.js';
 
 export const GOAL_W = 7.32, GOAL_H = 2.44;
 // pitch size follows the format: 3v3 is a cage, 8v8 is the full small-sided pitch (live bindings: importers see the change)
-export const PITCH_SIZES = { 2: [40, 26], 3: [44, 28], 4: [50, 32], 5: [56, 36], 6: [61, 39], 7: [67, 43], 8: [72, 46] };
+export const PITCH_SIZES = { 2: [40, 26], 3: [44, 28], 4: [50, 32], 5: [56, 36], 6: [61, 39], 7: [67, 43], 8: [72, 46], 9: [84, 54], 10: [95, 61], 11: [105, 68] };
 export let LEN = 72, WID = 46, BOX_D = 12, BOX_HW = 13.5, SIX_D = 4, SIX_HW = 7, PEN_D = 8.5, CIRCLE_R = 7;
 let SC = LEN / 105;                       // tactical distances were tuned on a 105 m pitch
 export function setPitch(n = 8) {
-  const [l, w] = PITCH_SIZES[Math.max(2, Math.min(8, n))];
+  const [l, w] = PITCH_SIZES[Math.max(2, Math.min(11, n))];
   const k = l / 72, kw = w / 46;
-  LEN = l; WID = w; BOX_D = 12 * k; BOX_HW = Math.max(GOAL_W / 2 + 4, 13.5 * kw); SIX_D = Math.max(3, 4 * k); SIX_HW = Math.max(GOAL_W / 2 + 1.5, 7 * kw);
-  PEN_D = Math.max(6.5, 8.5 * k); CIRCLE_R = Math.max(4.5, 7 * k); SC = LEN / 105;
+  // small-sided pitches scale down from 8v8; 9v9 and up grow toward the real 105 x 68 markings
+  LEN = l; WID = w; BOX_D = Math.min(16.5, 12 * k); BOX_HW = Math.min(20.16, Math.max(GOAL_W / 2 + 4, 13.5 * kw)); SIX_D = Math.min(5.5, Math.max(3, 4 * k)); SIX_HW = Math.min(9.16, Math.max(GOAL_W / 2 + 1.5, 7 * kw));
+  PEN_D = Math.min(11, Math.max(6.5, 8.5 * k)); CIRCLE_R = Math.min(9.15, Math.max(4.5, 7 * k)); SC = LEN / 105;
 }
 export const sizeOf = (home, away) => Math.max(home.lineup.length, away.lineup.length, 2);
 const G = 9.81, ROLL = 2.6, DRAG = 0.06, BOUNCE = 0.5;
@@ -39,6 +40,7 @@ export class Engine {
   constructor(home, away, seed, opts = {}) {
     this.size = opts.size || sizeOf(home, away); setPitch(this.size);
     this.smallK = Math.max(0, 8 - this.size);          // 0 for 8v8 .. 6 for 2v2
+    this.bigK = Math.max(0, this.size - 8);            // 0 for 8v8 .. 3 for 11v11 (crowded boxes need braver shooting)
     this.r = RNG(seed || 1);
     this.tr = RNG((seed || 1) * 13 + 1);                 // commentary wording only (keeps play deterministic)
     // matchday conditions (deterministic per fixture): rain makes the ball skid on
@@ -663,7 +665,7 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 4.2 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.7 : 0) : -1;
+    let shootU = gd < 28 + this.bigK * 1.5 ? (st.shoot / 100) * (1 - gd / (31 + this.bigK * 1.5)) * Math.cos(ang) * 4.2 * (1 - this.smallK * 0.12 + this.bigK * 0.32) + (gd < 10 ? 0.7 : 0) : -1;
     if (shootU > 0) {
       // bodies between the ball and the goal mouth
       let blockers = 0;
@@ -674,7 +676,7 @@ export class Engine {
         const dd = hyp(o.x - (pl.x + (gx - pl.x) * t), o.y - (pl.y + (WID / 2 - pl.y) * t));
         if (dd < 1.2 + t * 2.5) blockers += dd < 0.8 ? 1 : 0.5;
       }
-      shootU -= blockers * 0.32;
+      shootU -= blockers * (0.32 - this.bigK * 0.05);
       // a body in the way: sell the shot, chop it across, go round him
       if (blockers >= 1 && gd < 22 && st.dribble > 60 && !pl.pendingKick && !(pl.fakeT > this.clock - 60) && this.r() < 0.3) {
         pl.fakeT = this.clock;
@@ -1595,7 +1597,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.58 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.58 + this.smallK * 0.13 - this.bigK * 0.065 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
     let kAbx = null;
     if (s.result === 'break') p *= 0.45;

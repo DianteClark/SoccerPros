@@ -131,7 +131,7 @@ async function loadStadium(home, away, night = false) {
 }
 
 // art-team pitch (assets/pitch): base image + goal overlays layered with the players
-// 8v8 pitch markings (drawn at runtime on top of the art team's line-free grass)
+// pitch markings (drawn at runtime on top of the art team's line-free grass)
 function drawMarkings(g, colour) {
   g.fillStyle = colour;
   const L = (x0, y0, x1, y1) => pline(g, sx(x0), sy(y0), sx(x1), sy(y1));
@@ -153,7 +153,7 @@ function drawMarkings(g, colour) {
 
 async function loadArtPitch(home, away, deco = true, weather = {}, week = null) {
   try {
-    const meta = await (await fetch('assets/pitch/pitch8.json')).json();      // 8v8 bases (no painted lines)
+    const meta = await (await fetch(LEN > 72 ? 'assets/pitch/pitch.json' : 'assets/pitch/pitch8.json')).json();      // 105 x 68 bases for 9v9 and up, 8v8 bases below (no painted lines)
     const W2 = LEN * PX + 2 * M, H2 = WID * PY + 2 * M, dW = meta.width - W2, dH = Math.round((meta.height - H2) / 2);
     if (dW < 0 || dH < 0) return null;
     if (meta.px_per_m_x !== PX || meta.px_per_m_y !== PY || meta.margin !== M) return null;
