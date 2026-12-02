@@ -37,11 +37,18 @@ crossed_stumble gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball
 crossover  gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 cruyff     gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 dash_burst gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+defender_left_behind gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+defender_spun gap=0 border=0 stray=0 sliver=54 static=0 contact=0 slide=0 ball_hidden=0  OK
 dejected   gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 diving_header gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 drag_back  gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 dribble    gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 driven_pass gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+ego_aura_run gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+ego_awaken gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
+ego_cross_field_pass gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
+ego_gauntlet_cut gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+ego_long_strike gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 elastico   gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 fake_shot  gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 fall       gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -99,6 +106,7 @@ jog        gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidde
 kneel_dejected gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 limp       gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
 lofted_pass gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
+metavision gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 miss_hands_on_head gap=0 border=0 stray=0 sliver=48 static=0 contact=0 slide=0 ball_hidden=0  OK
 nutmeg     gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 penalty_stutter_runup gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -129,6 +137,8 @@ sliding_block gap=0 border=0 stray=0 sliver=48 static=0 contact=0 slide=0 ball_h
 solo_charge gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 sombrero_volley gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 sprint     gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+sss_field_shot gap=0 border=0 stray=0 sliver=42 static=0 contact=0 slide=0 ball_hidden=0  OK
+sss_flash_step gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 stepover   gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 stunned    gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 tackle     gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK

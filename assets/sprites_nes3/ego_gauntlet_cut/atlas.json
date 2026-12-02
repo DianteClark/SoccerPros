@@ -1,0 +1,1134 @@
+{
+ "name": "ego_gauntlet_cut",
+ "category": "nes3",
+ "frame_w": 34,
+ "frame_h": 38,
+ "frames": 7,
+ "durations": [
+  55,
+  55,
+  45,
+  55,
+  55,
+  55,
+  55
+ ],
+ "dirs": [
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE"
+ ],
+ "origin": {
+  "E": [
+   17,
+   30
+  ],
+  "SE": [
+   17,
+   30
+  ],
+  "S": [
+   17,
+   30
+  ],
+  "SW": [
+   17,
+   30
+  ],
+  "W": [
+   17,
+   30
+  ],
+  "NW": [
+   17,
+   30
+  ],
+  "N": [
+   17,
+   30
+  ],
+  "NE": [
+   17,
+   30
+  ]
+ },
+ "scale": 1,
+ "draw_scale": 2,
+ "loop": false,
+ "layout": "rows = dirs (E,SE,S,SW,W,NW,N,NE), cols = frames",
+ "sheets": {
+  "body": "body.png",
+  "pattern_stripes_short": "patterns/stripes_short.png",
+  "pattern_stripes_long": "patterns/stripes_long.png",
+  "pattern_stripes_afro": "patterns/stripes_afro.png",
+  "pattern_stripes_spiky": "patterns/stripes_spiky.png",
+  "pattern_stripes_bald": "patterns/stripes_bald.png",
+  "pattern_hoops_short": "patterns/hoops_short.png",
+  "pattern_hoops_long": "patterns/hoops_long.png",
+  "pattern_hoops_afro": "patterns/hoops_afro.png",
+  "pattern_hoops_spiky": "patterns/hoops_spiky.png",
+  "pattern_hoops_bald": "patterns/hoops_bald.png",
+  "pattern_halves_short": "patterns/halves_short.png",
+  "pattern_halves_long": "patterns/halves_long.png",
+  "pattern_halves_afro": "patterns/halves_afro.png",
+  "pattern_halves_spiky": "patterns/halves_spiky.png",
+  "pattern_halves_bald": "patterns/halves_bald.png",
+  "pattern_sash_short": "patterns/sash_short.png",
+  "pattern_sash_long": "patterns/sash_long.png",
+  "pattern_sash_afro": "patterns/sash_afro.png",
+  "pattern_sash_spiky": "patterns/sash_spiky.png",
+  "pattern_sash_bald": "patterns/sash_bald.png",
+  "hair_short": "hair_short.png",
+  "hair_long": "hair_long.png",
+  "hair_afro": "hair_afro.png",
+  "hair_spiky": "hair_spiky.png",
+  "headband_short": "headband_short.png",
+  "headband_long": "headband_long.png",
+  "headband_afro": "headband_afro.png",
+  "headband_spiky": "headband_spiky.png",
+  "headband_bald": "headband_bald.png"
+ },
+ "ball_in_sheet": false,
+ "footedness": "right (mirror horizontally + swap E<->W, SE<->SW, NE<->NW for left)",
+ "events": {
+  "plant": 1,
+  "touch_R": [
+   2
+  ],
+  "cut": 2,
+  "burst": 4
+ },
+ "compose": "fx (under) -> body -> hair_<h> -> headband_<h> -> patterns/<p>_<h> (same hair shape; only over jersey/jersey_s) -> recolour",
+ "shadow": {
+  "E": [
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ]
+  ],
+  "SE": [
+   [
+    0,
+    0,
+    13
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    10
+   ],
+   [
+    1,
+    0,
+    10
+   ]
+  ],
+  "S": [
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ]
+  ],
+  "SW": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    11
+   ],
+   [
+    0,
+    1,
+    10
+   ],
+   [
+    -1,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ]
+  ],
+  "W": [
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ]
+  ],
+  "NW": [
+   [
+    0,
+    0,
+    13
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    10
+   ],
+   [
+    -1,
+    0,
+    10
+   ]
+  ],
+  "N": [
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    -1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ]
+  ],
+  "NE": [
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    -1,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    -1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ]
+  ]
+ },
+ "shadow_note": "shadow[dir][f] = [dx, dy, width_px] relative to origin; draw ../shadow.png scaled to width",
+ "body_facing_deg": {
+  "E": 0.0,
+  "SE": 45.0,
+  "S": 55.0,
+  "SW": 135.0,
+  "W": 180.0,
+  "NW": 210.0,
+  "N": 305.0,
+  "NE": 300.0
+ },
+ "root_local_m": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   0.2,
+   0.0
+  ],
+  [
+   0.0875,
+   -0.025
+  ],
+  [
+   0.05,
+   -0.075
+  ],
+  [
+   0.0875,
+   -0.1125
+  ],
+  [
+   0.125,
+   -0.125
+  ],
+  [
+   0.1625,
+   -0.1625
+  ]
+ ],
+ "root_px": {
+  "E": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    3.2,
+    0.0
+   ],
+   [
+    1.4,
+    -0.3
+   ],
+   [
+    0.8,
+    -0.9
+   ],
+   [
+    1.4,
+    -1.35
+   ],
+   [
+    2.0,
+    -1.5
+   ],
+   [
+    2.6,
+    -1.95
+   ]
+  ],
+  "SE": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    2.26,
+    1.7
+   ],
+   [
+    1.27,
+    0.53
+   ],
+   [
+    1.41,
+    -0.21
+   ],
+   [
+    2.26,
+    -0.21
+   ],
+   [
+    2.83,
+    -0.0
+   ],
+   [
+    3.68,
+    -0.0
+   ]
+  ],
+  "S": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    2.4
+   ],
+   [
+    0.4,
+    1.05
+   ],
+   [
+    1.2,
+    0.6
+   ],
+   [
+    1.8,
+    1.05
+   ],
+   [
+    2.0,
+    1.5
+   ],
+   [
+    2.6,
+    1.95
+   ]
+  ],
+  "SW": [
+   [
+    -0.0,
+    0.0
+   ],
+   [
+    -2.26,
+    1.7
+   ],
+   [
+    -0.71,
+    0.95
+   ],
+   [
+    0.28,
+    1.06
+   ],
+   [
+    0.28,
+    1.7
+   ],
+   [
+    0.0,
+    2.12
+   ],
+   [
+    0.0,
+    2.76
+   ]
+  ],
+  "W": [
+   [
+    -0.0,
+    0.0
+   ],
+   [
+    -3.2,
+    0.0
+   ],
+   [
+    -1.4,
+    0.3
+   ],
+   [
+    -0.8,
+    0.9
+   ],
+   [
+    -1.4,
+    1.35
+   ],
+   [
+    -2.0,
+    1.5
+   ],
+   [
+    -2.6,
+    1.95
+   ]
+  ],
+  "NW": [
+   [
+    0.0,
+    -0.0
+   ],
+   [
+    -2.26,
+    -1.7
+   ],
+   [
+    -1.27,
+    -0.53
+   ],
+   [
+    -1.41,
+    0.21
+   ],
+   [
+    -2.26,
+    0.21
+   ],
+   [
+    -2.83,
+    0.0
+   ],
+   [
+    -3.68,
+    0.0
+   ]
+  ],
+  "N": [
+   [
+    0.0,
+    -0.0
+   ],
+   [
+    -0.0,
+    -2.4
+   ],
+   [
+    -0.4,
+    -1.05
+   ],
+   [
+    -1.2,
+    -0.6
+   ],
+   [
+    -1.8,
+    -1.05
+   ],
+   [
+    -2.0,
+    -1.5
+   ],
+   [
+    -2.6,
+    -1.95
+   ]
+  ],
+  "NE": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    2.26,
+    -1.7
+   ],
+   [
+    0.71,
+    -0.95
+   ],
+   [
+    -0.28,
+    -1.06
+   ],
+   [
+    -0.28,
+    -1.7
+   ],
+   [
+    -0.0,
+    -2.12
+   ],
+   [
+    -0.0,
+    -2.76
+   ]
+  ]
+ },
+ "root_note": "root_local_m[f] = [forward, right] metres to move the player when frame f starts (relative to the row's facing); root_px = the same in screen px per row",
+ "ball": {
+  "E": [
+   [
+    4,
+    -1,
+    0,
+    false
+   ],
+   [
+    3,
+    -1,
+    0,
+    false
+   ],
+   [
+    4,
+    -1,
+    0,
+    false
+   ],
+   [
+    5,
+    -2,
+    0,
+    false
+   ],
+   [
+    6,
+    -2,
+    0,
+    false
+   ],
+   [
+    6,
+    -2,
+    0,
+    false
+   ],
+   [
+    6,
+    -2,
+    0,
+    false
+   ]
+  ],
+  "SE": [
+   [
+    4,
+    2,
+    0,
+    true
+   ],
+   [
+    3,
+    1,
+    0,
+    true
+   ],
+   [
+    3,
+    1,
+    0,
+    true
+   ],
+   [
+    5,
+    2,
+    0,
+    true
+   ],
+   [
+    6,
+    2,
+    0,
+    true
+   ],
+   [
+    7,
+    2,
+    0,
+    true
+   ],
+   [
+    6,
+    2,
+    0,
+    true
+   ]
+  ],
+  "S": [
+   [
+    3,
+    2,
+    0,
+    true
+   ],
+   [
+    3,
+    1,
+    0,
+    true
+   ],
+   [
+    3,
+    2,
+    0,
+    true
+   ],
+   [
+    5,
+    2,
+    0,
+    true
+   ],
+   [
+    6,
+    3,
+    0,
+    true
+   ],
+   [
+    6,
+    3,
+    0,
+    true
+   ],
+   [
+    6,
+    3,
+    0,
+    true
+   ]
+  ],
+  "SW": [
+   [
+    -2,
+    3,
+    0,
+    true
+   ],
+   [
+    -1,
+    2,
+    0,
+    true
+   ],
+   [
+    -2,
+    3,
+    0,
+    true
+   ],
+   [
+    -2,
+    4,
+    0,
+    true
+   ],
+   [
+    -2,
+    5,
+    0,
+    true
+   ],
+   [
+    -2,
+    5,
+    0,
+    true
+   ],
+   [
+    -2,
+    5,
+    0,
+    true
+   ]
+  ],
+  "W": [
+   [
+    -4,
+    1,
+    0,
+    true
+   ],
+   [
+    -3,
+    1,
+    0,
+    true
+   ],
+   [
+    -4,
+    1,
+    0,
+    true
+   ],
+   [
+    -5,
+    2,
+    0,
+    true
+   ],
+   [
+    -6,
+    2,
+    0,
+    true
+   ],
+   [
+    -6,
+    2,
+    0,
+    true
+   ],
+   [
+    -6,
+    2,
+    0,
+    true
+   ]
+  ],
+  "NW": [
+   [
+    -4,
+    -1,
+    0,
+    false
+   ],
+   [
+    -3,
+    0,
+    0,
+    false
+   ],
+   [
+    -4,
+    -1,
+    0,
+    false
+   ],
+   [
+    -6,
+    -1,
+    0,
+    false
+   ],
+   [
+    -7,
+    -1,
+    0,
+    false
+   ],
+   [
+    -7,
+    0,
+    0,
+    false
+   ],
+   [
+    -6,
+    -1,
+    0,
+    false
+   ]
+  ],
+  "N": [
+   [
+    3,
+    -2,
+    0,
+    false
+   ],
+   [
+    3,
+    -1,
+    0,
+    false
+   ],
+   [
+    3,
+    -2,
+    0,
+    false
+   ],
+   [
+    5,
+    -2,
+    0,
+    false
+   ],
+   [
+    6,
+    -3,
+    0,
+    false
+   ],
+   [
+    6,
+    -3,
+    0,
+    false
+   ],
+   [
+    6,
+    -3,
+    0,
+    false
+   ]
+  ],
+  "NE": [
+   [
+    3,
+    -2,
+    0,
+    false
+   ],
+   [
+    3,
+    -2,
+    0,
+    false
+   ],
+   [
+    3,
+    -2,
+    0,
+    false
+   ],
+   [
+    4,
+    -3,
+    0,
+    false
+   ],
+   [
+    5,
+    -3,
+    0,
+    false
+   ],
+   [
+    6,
+    -3,
+    0,
+    false
+   ],
+   [
+    5,
+    -3,
+    0,
+    false
+   ]
+  ]
+ },
+ "ball_hidden": {
+  "E": [
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "SE": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "S": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "SW": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "W": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "NW": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "N": [
+   true,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false
+  ],
+  "NE": [
+   true,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "ball_hidden_note": "true when the ball (drawn behind the body) is fully covered on that frame: draw its dark outline over the body ('x-ray')",
+ "ball_note": "ball[dir][f] = [dx, dy, h, front] or null: ball ground point relative to origin (px), h = height px, front = draw after the body. Draw ../ball.png (5x5, roll frame f%2) centred at (dx, dy - h - 2). null = engine owns the ball.",
+ "fx": "fx.png",
+ "fx_over": "fx_over.png",
+ "fx_over_note": "literal colours (stars etc.); draw OVER the body",
+ "fx_tint": "fx_tint.png",
+ "fx_tint_note": "tint layers: near-white + alpha; fill them with the aura / ego colour (canvas 'source-atop') and draw fx_tint UNDER the body (after fx.png), fx_tint_over OVER it (eyes, crackle, rings). Untinted they read as a white glow.",
+ "fx_tint_over": "fx_tint_over.png",
+ "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
+ "mirrored_rows": [
+  "N",
+  "NE"
+ ],
+ "solver_note": "ball choreography solver: per row, the body facing was turned by the smallest offset (and/or the move mirrored to the left foot) that keeps the ball visible",
+ "end_turn": -1,
+ "note": "awakened cut: from full sprint, a low hard plant, the inside of the right foot snaps the ball 45 degrees left (f2, sparks + burst) and the body explodes after it, leaving aura afterimages. Ends in the ego_aura_run stride facing dirs[(i-1)%8]; chain ego_aura_run. One cut per defender in the gauntlet; play defender_spun / defender_left_behind on the man beaten from f2.",
+ "ball_owner": "anim"
+}

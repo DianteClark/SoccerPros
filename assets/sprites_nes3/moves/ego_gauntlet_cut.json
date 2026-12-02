@@ -1,0 +1,403 @@
+{
+ "name": "ego_gauntlet_cut",
+ "durations": [
+  55,
+  55,
+  45,
+  55,
+  55,
+  55,
+  55
+ ],
+ "loop": false,
+ "ball_solve": true,
+ "cheat": true,
+ "ball_hidden_allow": {
+  "N": 3
+ },
+ "root_local_px": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   3.2,
+   0
+  ],
+  [
+   1.4,
+   -0.4
+  ],
+  [
+   0.8,
+   -1.2
+  ],
+  [
+   1.4,
+   -1.8
+  ],
+  [
+   2.0,
+   -2.0
+  ],
+  [
+   2.6,
+   -2.6
+  ]
+ ],
+ "events": {
+  "plant": 1,
+  "touch_R": [
+   2
+  ],
+  "cut": 2,
+  "burst": 4
+ },
+ "atlas": {
+  "end_turn": -1,
+  "note": "awakened cut: from full sprint, a low hard plant, the inside of the right foot snaps the ball 45 degrees left (f2, sparks + burst) and the body explodes after it, leaving aura afterimages. Ends in the ego_aura_run stride facing dirs[(i-1)%8]; chain ego_aura_run. One cut per defender in the gauntlet; play defender_spun / defender_left_behind on the man beaten from f2.",
+  "ball_owner": "anim"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    8.6
+   ],
+   "lean": 24,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -3.0,
+     2.0,
+     3.2
+    ],
+    "foot_pitch": 45
+   },
+   "L": {
+    "foot": [
+     2.6,
+     -2.0,
+     1.0
+    ]
+   },
+   "armR": [
+    70,
+    20,
+    90
+   ],
+   "armL": [
+    -70,
+    20,
+    90
+   ],
+   "ball": [
+    4.31,
+    -0.9,
+    0.0
+   ],
+   "aura_trail": 2,
+   "eyes": 2,
+   "speed": 0
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.4
+   ],
+   "lean": 20,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.1,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.4,
+     2.0,
+     1.8
+    ],
+    "foot_pitch": -10
+   },
+   "L": {
+    "foot": [
+     -0.6,
+     -2.0,
+     2.0
+    ],
+    "foot_pitch": 40
+   },
+   "armR": [
+    -30,
+    50,
+    60
+   ],
+   "armL": [
+    40,
+    60,
+    60
+   ],
+   "ball": [
+    3.11,
+    -1.2,
+    0.0
+   ],
+   "aura_trail": 2,
+   "eyes": 2,
+   "speed": 0
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.0
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": -24,
+   "squash": 0.12,
+   "yaw": -15,
+   "R": {
+    "foot": [
+     1.956,
+     1.973,
+     1.6
+    ],
+    "foot_pitch": -10,
+    "foot_yaw": -60
+   },
+   "L": {
+    "foot": [
+     1.497,
+     -2.498,
+     1.0
+    ]
+   },
+   "armR": [
+    20,
+    80,
+    40
+   ],
+   "armL": [
+    -40,
+    80,
+    30
+   ],
+   "front": [
+    "legR"
+   ],
+   "ball": [
+    3.87,
+    -0.11,
+    0.0
+   ],
+   "aura_trail": 3,
+   "eyes": 2,
+   "speed": 0,
+   "crackle": 5,
+   "burst": [
+    3.87,
+    -0.11,
+    2.0,
+    4
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.2
+   ],
+   "lean": 22,
+   "twist": 0,
+   "roll": -20,
+   "squash": 0.0,
+   "yaw": -40,
+   "R": {
+    "foot": [
+     -0.446,
+     3.02,
+     2.6
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     1.028,
+     -1.226,
+     1.0
+    ]
+   },
+   "armR": [
+    50,
+    50,
+    70
+   ],
+   "armL": [
+    -50,
+    60,
+    70
+   ],
+   "dust": [
+    [
+     0.0,
+     -3.0,
+     2.2
+    ],
+    [
+     1.0,
+     0.0,
+     1.6
+    ]
+   ],
+   "ball": [
+    5.37,
+    1.66,
+    0.0
+   ],
+   "aura_trail": 2,
+   "eyes": 2,
+   "speed": 0
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.2
+   ],
+   "lean": 26,
+   "twist": 0,
+   "roll": -6,
+   "squash": 0.0,
+   "yaw": -45,
+   "R": {
+    "foot": [
+     1.697,
+     1.697,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     -1.131,
+     -0.849,
+     3.0
+    ],
+    "foot_pitch": 45
+   },
+   "armR": [
+    -70,
+    20,
+    90
+   ],
+   "armL": [
+    70,
+    20,
+    90
+   ],
+   "ball": [
+    6.15,
+    2.41,
+    0.0
+   ],
+   "aura_trail": 2,
+   "eyes": 2,
+   "speed": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.6
+   ],
+   "lean": 24,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": -45,
+   "R": {
+    "foot": [
+     -1.131,
+     1.697,
+     3.2
+    ],
+    "foot_pitch": 45
+   },
+   "L": {
+    "foot": [
+     3.111,
+     0.283,
+     1.0
+    ]
+   },
+   "armR": [
+    70,
+    20,
+    90
+   ],
+   "armL": [
+    -70,
+    20,
+    90
+   ],
+   "ball": [
+    6.54,
+    2.41,
+    0.0
+   ],
+   "aura_trail": 2,
+   "eyes": 2,
+   "speed": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.4
+   ],
+   "lean": 24,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": -45,
+   "R": {
+    "foot": [
+     2.97,
+     0.424,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     -1.414,
+     0.566,
+     3.2
+    ],
+    "foot_pitch": 45
+   },
+   "armR": [
+    -70,
+    20,
+    90
+   ],
+   "armL": [
+    70,
+    20,
+    90
+   ],
+   "ball": [
+    6.07,
+    2.41,
+    0.0
+   ],
+   "aura_trail": 2,
+   "eyes": 2,
+   "speed": 2
+  }
+ ]
+}

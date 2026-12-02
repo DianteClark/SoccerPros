@@ -44,6 +44,9 @@ export async function nesAtlas(name) {
 const shade = c => (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] > 200) ? [c[0] * 0.74, c[1] * 0.76, Math.min(255, c[2] * 0.82 + 14)].map(Math.round) : [c[0] * 0.62, c[1] * 0.62, Math.min(255, c[2] * 0.68 + 18)].map(Math.round);
 
 // the look of one actor in slot terms
+// glow colour for a player's tint layers (Ego / SSS eyes, auras, rings): set by the renderer per match
+const TINT = new WeakMap();
+export function setTint(player, col) { if (player) TINT.set(player, col); }
 export function nesLook(player, team, opts = {}) {
   const L = player.look || {}, kit = (team && team.kit) || { jersey: 1, trim: 2, pattern: 'plain', shorts: 2, sock: 1 };
   const keeper = player.role === 'GK' || opts.keeper;
@@ -69,7 +72,8 @@ export function nesLook(player, team, opts = {}) {
     c: { skin, hair, jersey, jersey2, sleeve: jersey, shorts, socks, boots: BOOTS[L.boot ?? 0] || [20, 20, 20], gloves: keeper ? [250, 250, 250] : [255, 255, 255], card: opts.card || [250, 210, 20], flag: [240, 220, 20] },
   };
   if (opts.override) Object.assign(look.c, opts.override);
-  look.key = JSON.stringify([look.hairShape, !!look.headband && look.headband, look.pattern, look.longSleeve, look.c]);
+  look.tint = opts.tint || TINT.get(player) || [120, 220, 255];
+  look.key = JSON.stringify([look.hairShape, !!look.headband && look.headband, look.pattern, look.longSleeve, look.c, look.tint]);
   return look;
 }
 
@@ -79,10 +83,15 @@ async function composeSheet(a, look) {
   if (sheetCache.has(k)) return sheetCache.get(k);
   const p = (async () => {
     const dir = ROOT + a.name + '/', h = look.hairShape;
-    const [body, hair, band, pat, fx, fxo] = await Promise.all([
+    const [body, hair, band, pat, fx, fxo, ft, fto] = await Promise.all([
       loadImg(dir + 'body.png'), h !== 'bald' ? loadImg(dir + `hair_${h}.png`) : null, look.headband ? loadImg(dir + `headband_${h}.png`) : null,
-      look.pattern ? loadImg(dir + `patterns/${look.pattern}_${h}.png`) : null, a.fx ? loadImg(dir + a.fx) : null, a.fx_over ? loadImg(dir + a.fx_over) : null]);
+      look.pattern ? loadImg(dir + `patterns/${look.pattern}_${h}.png`) : null, a.fx ? loadImg(dir + a.fx) : null, a.fx_over ? loadImg(dir + a.fx_over) : null,
+      a.fx_tint ? loadImg(dir + a.fx_tint) : null, a.fx_tint_over ? loadImg(dir + a.fx_tint_over) : null]);
     if (!body) return null;
+    // tint layers are near-white glow: multiply in the player's colour, keep their alpha
+    const tint = im => { if (!im) return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const tg = c.getContext('2d');
+      tg.drawImage(im, 0, 0); tg.globalCompositeOperation = 'multiply'; tg.fillStyle = `rgb(${look.tint.join(',')})`; tg.fillRect(0, 0, c.width, c.height);
+      tg.globalCompositeOperation = 'destination-in'; tg.drawImage(im, 0, 0); return c; };
     const W = body.width, H = body.height, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(body, 0, 0); if (hair) g.drawImage(hair, 0, 0); if (band) g.drawImage(band, 0, 0);
@@ -100,7 +109,7 @@ async function composeSheet(a, look) {
     const fa = look.longSleeve ? C.sleeve : C.skin; put('forearm', fa); put('forearm_s', shade(fa));
     for (let i = 0; i < px.length; i += 4) { if (!px[i + 3]) continue; const col = map.get(px[i] + ',' + px[i + 1] + ',' + px[i + 2]); if (col) { px[i] = col[0]; px[i + 1] = col[1]; px[i + 2] = col[2]; } }
     g.putImageData(d, 0, 0);
-    return { body: c, fx, fxo, W, H };
+    return { body: c, fx, fxo, ft: tint(ft), fto: tint(fto), W, H };
   })();
   sheetCache.set(k, p);
   return p;
@@ -112,9 +121,11 @@ export async function nesFrame(a, dir, f, look) {
   const row = DIRS.indexOf(dir), fw = a.frame_w, fh = a.frame_h, c = document.createElement('canvas'); c.width = fw; c.height = fh;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const sx = f * fw, sy = row * fh;
+  if (S.ft) g.drawImage(S.ft, sx, sy, fw, fh, 0, 0, fw, fh);
   if (S.fx) g.drawImage(S.fx, sx, sy, fw, fh, 0, 0, fw, fh);
   g.drawImage(S.body, sx, sy, fw, fh, 0, 0, fw, fh);
   if (S.fxo) g.drawImage(S.fxo, sx, sy, fw, fh, 0, 0, fw, fh);
+  if (S.fto) g.drawImage(S.fto, sx, sy, fw, fh, 0, 0, fw, fh);
   return c;
 }
 
@@ -125,7 +136,7 @@ export const NES_BASE = { idle: 'idle', run: 'run', walk: 'walk', jog: 'jog', ba
   throw_in: 'throw_in', keeper_throw: 'gk_throw', ref_whistle: 'ref_whistle', ref_card_yellow: 'ref_card', ref_card_red: 'ref_card', ref_point: 'ref_point', ref_advantage: 'ref_advantage', ref_card_sprint: 'ref_card_sprint', linesman_flag_up: 'ar_flag_up', linesman_run: 'ar_run',
   badge_kiss: 'cel_badge_kiss', slide_pose: 'cel_slide_pose', knee_slide: 'cel_knee_slide', jump_fist_pump: 'cel_fist_pump', airplane_run: 'cel_airplane', backflip: 'cel_backflip', point_to_sky: 'cel_spin_point', shush: 'cel_shush', muscle_flex: 'cel_fist_pump', knee_punch: 'cel_knee_slide',
   sprint: 'sprint', stunned: 'stunned', crossed_stumble: 'crossed_stumble', beaten_spin: 'beaten_spin', tackled: 'tackled', dejected: 'dejected', appeal: 'appeal', dribble: 'dribble', shield_loop: 'shield', injured_down: 'injured_down', limp: 'limp', side_roll: 'side_roll', gk_air_denial_R: 'gk_air_denial_R', gk_air_denial_L: 'gk_air_denial_L', gk_rush_out: 'gk_rush_out', solo_charge: 'solo_charge', fatigue_jog: 'fatigue_jog', hands_on_knees: 'hands_on_knees', gk_get_up_L: 'gk_get_up_L', gk_get_up_R: 'gk_get_up_R' };
-export const NES_LIVE = { driven_pass: 'driven_pass', through_pass: 'through_ball', lofted_pass: 'lofted_pass', cross: 'cross', shot_power: 'powershot', shot_placed: 'placed_shot', volley_strike: 'volley',
+export const NES_LIVE = { ego_awaken: 'ego_awaken', ego_aura_run: 'ego_aura_run', ego_gauntlet_cut: 'ego_gauntlet_cut', ego_long_strike: 'ego_long_strike', ego_cross_field_pass: 'ego_cross_field_pass', metavision: 'metavision', sss_flash_step: 'sss_flash_step', sss_field_shot: 'sss_field_shot', defender_spun: 'defender_spun', defender_left_behind: 'defender_left_behind', driven_pass: 'driven_pass', through_pass: 'through_ball', lofted_pass: 'lofted_pass', cross: 'cross', shot_power: 'powershot', shot_placed: 'placed_shot', volley_strike: 'volley',
   header_attack: 'header', header_defend: 'clear_header', chest_control: 'thigh_trap', intercept_stretch: 'intercept', poke_tackle: 'poke_steal', shoulder_charge_live: 'shoulder_charge', standing_block: 'block',
   clearance_kick: 'clearance', rainbow: 'rainbow_flick', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', backheel: 'backheel_pass', bicycle: 'bicycle_kick', diving_header: 'diving_header', diving_clear: 'diving_header', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff_lunge', dash_burst: 'dash_burst', punt: 'gk_punt', star_block: 'gk_star_block', stepover_live: 'stepover', body_feint: 'crossover', drag_back: 'drag_back', cruyff_turn: 'cruyff', skill_burst: 'burst_cut', catch_low: 'gk_catch_low', catch_chest: 'gk_catch_chest',
   catch_high: 'gk_catch_high', parry_side: 'gk_dive_low_R_parry', punch_clear: 'gk_punch', goal_kick: 'gk_goal_kick', roll_out: 'gk_roll_out', throw_overarm: 'gk_throw', smother: 'gk_smother', shield: 'shield', set_shuffle: 'gk_shuffle_R',
@@ -159,7 +170,7 @@ export async function nesPrefetch(moves, looks, conc = 6) {
   for (const m of moves) {
     const a = await nesAtlas(m); if (!a) continue;
     const dir = ROOT + m + '/';
-    urls.push(dir + 'body.png'); if (a.fx) urls.push(dir + a.fx); if (a.fx_over) urls.push(dir + a.fx_over);
+    urls.push(dir + 'body.png'); if (a.fx) urls.push(dir + a.fx); if (a.fx_over) urls.push(dir + a.fx_over); if (a.fx_tint) urls.push(dir + a.fx_tint); if (a.fx_tint_over) urls.push(dir + a.fx_tint_over);
     for (const L of looks) {
       if (L.hairShape !== 'bald') urls.push(dir + `hair_${L.hairShape}.png`);
       if (L.headband) urls.push(dir + `headband_${L.hairShape}.png`);

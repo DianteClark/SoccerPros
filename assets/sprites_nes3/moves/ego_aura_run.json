@@ -1,0 +1,439 @@
+{
+ "name": "ego_aura_run",
+ "durations": [
+  55,
+  55,
+  55,
+  55,
+  55,
+  55,
+  55,
+  55,
+  55,
+  55
+ ],
+ "loop": true,
+ "cycle": "distance",
+ "body_travel_px_per_frame": 5.6,
+ "events": {},
+ "atlas": {
+  "note": "awakened sprint (loop): the sprint cycle with a trailing aura afterimage (2 ghosts, fx_tint), glowing eyes and sparks (fx_tint_over). Ghost spacing follows the stride, so it reads at any speed. For the dribbler's gauntlet and speedster bursts."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.5
+   ],
+   "lean": 24,
+   "twist": 11.41,
+   "roll": 0,
+   "squash": 0.1,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.8,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "L": {
+    "foot": [
+     -0.465,
+     -2.0,
+     6.712
+    ],
+    "foot_pitch": 21.4
+   },
+   "armR": [
+    64.5,
+    14,
+    92
+   ],
+   "armL": [
+    -72.5,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2,
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.88
+   ],
+   "lean": 24,
+   "twist": 7.05,
+   "roll": 0,
+   "squash": 0.031,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.8,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 45
+   },
+   "L": {
+    "foot": [
+     0.465,
+     -2.0,
+     6.712
+    ],
+    "foot_pitch": 15.6
+   },
+   "armR": [
+    38.3,
+    14,
+    92
+   ],
+   "armL": [
+    -46.3,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.495
+   ],
+   "lean": 24,
+   "twist": 0.0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.608,
+     2.0,
+     2.984
+    ],
+    "foot_pitch": 39.1
+   },
+   "L": {
+    "foot": [
+     1.348,
+     -2.0,
+     6.023
+    ],
+    "foot_pitch": 9.7
+   },
+   "armR": [
+    -4.0,
+    14,
+    92
+   ],
+   "armL": [
+    -4.0,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2,
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.495
+   ],
+   "lean": 24,
+   "twist": -7.05,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.093,
+     2.0,
+     4.728
+    ],
+    "foot_pitch": 33.2
+   },
+   "L": {
+    "foot": [
+     2.093,
+     -2.0,
+     4.728
+    ],
+    "foot_pitch": 3.8
+   },
+   "armR": [
+    -46.3,
+    14,
+    92
+   ],
+   "armL": [
+    38.3,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.88
+   ],
+   "lean": 24,
+   "twist": -11.41,
+   "roll": 0,
+   "squash": 0.031,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.348,
+     2.0,
+     6.023
+    ],
+    "foot_pitch": 27.3
+   },
+   "L": {
+    "foot": [
+     2.608,
+     -2.0,
+     2.984
+    ],
+    "foot_pitch": -2.1
+   },
+   "armR": [
+    -72.5,
+    14,
+    92
+   ],
+   "armL": [
+    64.5,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2,
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.5
+   ],
+   "lean": 24,
+   "twist": -11.41,
+   "roll": 0,
+   "squash": 0.1,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.465,
+     2.0,
+     6.712
+    ],
+    "foot_pitch": 21.4
+   },
+   "L": {
+    "foot": [
+     2.8,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "armR": [
+    -72.5,
+    14,
+    92
+   ],
+   "armL": [
+    64.5,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.88
+   ],
+   "lean": 24,
+   "twist": -7.05,
+   "roll": 0,
+   "squash": 0.031,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.465,
+     2.0,
+     6.712
+    ],
+    "foot_pitch": 15.6
+   },
+   "L": {
+    "foot": [
+     -2.8,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 45
+   },
+   "armR": [
+    -46.3,
+    14,
+    92
+   ],
+   "armL": [
+    38.3,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2,
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.495
+   ],
+   "lean": 24,
+   "twist": -0.0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.348,
+     2.0,
+     6.023
+    ],
+    "foot_pitch": 9.7
+   },
+   "L": {
+    "foot": [
+     -2.608,
+     -2.0,
+     2.984
+    ],
+    "foot_pitch": 39.1
+   },
+   "armR": [
+    -4.0,
+    14,
+    92
+   ],
+   "armL": [
+    -4.0,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.495
+   ],
+   "lean": 24,
+   "twist": 7.05,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.093,
+     2.0,
+     4.728
+    ],
+    "foot_pitch": 3.8
+   },
+   "L": {
+    "foot": [
+     -2.093,
+     -2.0,
+     4.728
+    ],
+    "foot_pitch": 33.2
+   },
+   "armR": [
+    38.3,
+    14,
+    92
+   ],
+   "armL": [
+    -46.3,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2,
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.88
+   ],
+   "lean": 24,
+   "twist": 11.41,
+   "roll": 0,
+   "squash": 0.031,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.608,
+     2.0,
+     2.984
+    ],
+    "foot_pitch": -2.1
+   },
+   "L": {
+    "foot": [
+     -1.348,
+     -2.0,
+     6.023
+    ],
+    "foot_pitch": 27.3
+   },
+   "armR": [
+    64.5,
+    14,
+    92
+   ],
+   "armL": [
+    -72.5,
+    14,
+    92
+   ],
+   "speed": 3,
+   "aura_trail": 2,
+   "eyes": 2
+  }
+ ]
+}

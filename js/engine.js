@@ -32,7 +32,7 @@ function xiOf(t) {
 
 // seconds a player stays planted, and the fraction of pace he keeps, while the action animation plays
 // (numbers: [secs, 0.1]; down states keep nothing so bodies on the turf never slide)
-const PLANT = { poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.08], intercept: 0.4, shoulder: 0.4,
+const PLANT = { ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.08], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
   scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.2], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.05], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], turn_touch: [0.7, 0.1], slide_block: [0.9, 0.3], flick_on: 0.5, sim_dive: [1.6, 0], call: 0.7, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
@@ -610,6 +610,9 @@ export class Engine {
   egoShoot(pl, ab) {
     if (this.ball.owner !== pl) return;
     pl.kickAim = [this.goalX(pl.side), WID / 2];
+    // the big strikes have their own wind-up art (contact timing published by the renderer)
+    const an = ab.id === 'sss_field_shot' ? 'sss_shot' : ab.id === 'ego_long' || ab.id === 'ego_gauntlet' ? 'ego_long' : null;
+    if (an && this.ball.z < 0.45) { pl.preAnim = true; return this.windup(pl, (this.contactT && this.contactT[an]) || (an === 'sss_shot' ? 0.95 : 0.7), an, () => this.launchShot(pl, null, null, { ab })); }
     this.shotWindup(pl, () => this.launchShot(pl, null, null, { ab }));
   }
   egoPass(pl, to, ab, lead = 3) {
@@ -622,6 +625,7 @@ export class Engine {
     }
     const tx = to.egoRun.x, ty = to.egoRun.y;
     const far = hyp(tx - pl.x, ty - pl.y);
+    if (far > 20 && !pl.pendingKick) { pl.kickAim = [tx, ty]; return this.windup(pl, (this.contactT && this.contactT.ego_switch) || 0.55, 'ego_switch', () => this.kickNow(pl, tx, ty, 'long', to, { ab })); }
     this.kickTo(pl, tx, ty, far > 24 ? 'long' : 'through', to, { ab });
   }
   egoCarrier(pl, gd, gx, d) {
@@ -660,7 +664,7 @@ export class Engine {
       if (k === 'zero_pass' || k === 'metavision') {
         const best = mates.filter(m => (m.x - pl.x) * d > 4).sort((a, c) => hyp(gx - a.x, WID / 2 - a.y) - hyp(gx - c.x, WID / 2 - c.y))[0];
         if (k === 'metavision') {
-          this.startEgo(pl, k, true); this.metaRuns(pl, true);
+          this.startEgo(pl, k, true); this.metaRuns(pl, true); this.anim(pl, 'metavision');
           if (gd < 28 && ang < 0.9 && this.r() < 0.45) { this.egoCut(pl, true, () => this.egoShoot(pl, this.egoAb('metavision', true))); return true; }
           const to = mates.filter(m => m.egoRun).sort((a, c) => hyp(gx - a.egoRun.x, WID / 2 - a.egoRun.y) - hyp(gx - c.egoRun.x, WID / 2 - c.egoRun.y))[0] || best;
           if (to) { this.egoCut(pl, true, () => this.egoPass(pl, to, this.egoAb('metavision', true))); return true; }
@@ -674,7 +678,7 @@ export class Engine {
       this.startEgo(pl, k);
       pl.gauntlet = { left: 5, until: this.clock + 90, beaten: 0, ego: true }; pl.gauntT = this.clock + 360;
       pl.egoRun = { carry: true, until: this.clock + 90, ab: this.egoAb('gauntlet') }; pl.boost = { k: 1.22, t: 4 };
-      this.flagCut(pl, false); pl.dribble = [d, 0]; pl.cd = 0.2; return true;
+      this.flagCut(pl, false); this.anim(pl, 'ego_cut'); pl.dribble = [d, 0]; pl.cd = 0.2; return true;
     }
     if (k === 'long' && gd > 21 && gd < 36 + this.bigK * 2 && ang < 0.75) { this.startEgo(pl, k); this.egoCut(pl, false, () => this.egoShoot(pl, this.egoAb('long'))); return true; }
     if (k === 'switch') {
@@ -682,7 +686,7 @@ export class Engine {
       if (to) { this.startEgo(pl, k); this.egoCut(pl, false, () => this.egoPass(pl, to, this.egoAb('switch'), 5)); return true; }
     }
     if (k === 'metavision') {
-      this.startEgo(pl, k); this.metaRuns(pl, false);
+      this.startEgo(pl, k); this.metaRuns(pl, false); this.anim(pl, 'metavision');
       const to = mates.filter(m => m.egoRun)[0];
       if (gd < 26 && ang < 0.8 && this.r() < 0.4) { this.egoCut(pl, false, () => this.egoShoot(pl, this.egoAb('meta_shot'))); return true; }
       if (to) { this.egoCut(pl, false, () => this.egoPass(pl, to, { ...this.egoAb('switch'), name: EGO.metavision.name })); return true; }
@@ -709,7 +713,7 @@ export class Engine {
         const y = clamp(pl.y + (WID / 2 - pl.y) * 0.6, 8, WID - 8), x = gx - d * 11;
         this.startEgo(pl, 'flash_step', true);
         pl.flashFrom = { x: pl.x, y: pl.y, t: this.clock }; pl.x = x; pl.y = y; pl.vx = pl.vy = 0; pl.stx = x; pl.sty = y;
-        pl.egoRun = { x, y, until: this.clock + 70 };
+        pl.egoRun = { x, y, until: this.clock + 70 }; this.anim(pl, 'flash_step');
         c.forcePass = { to: pl, until: this.clock + 40, ab: { id: 'ego_feed', name: 'Feed', tier: 'S', cat: 'ego', type: 'speed', fx: { acc: 0.4, pace: 1.25, untouchable: 1 } } }; c.cd = Math.min(c.cd, 0.1);
         this.flagCut(pl, true); return;
       }
@@ -1558,8 +1562,11 @@ export class Engine {
       // the skill the carrier actually performs (what the commentary will name)
       const t = oAb ? oAb.type : ['tech', 'read', 'power', 'speed'][Math.floor(this.r() * 4)];
       const rr = this.r();
-      const sk = oAb && oAb.move ? nesMoveFor(oAb.move, 'dribbles') : { tech: rr < 0.35 ? 'stepover' : rr < 0.6 ? 'nutmeg' : rr < 0.8 ? 'drag_back' : 'phantom_step', read: rr < 0.6 ? 'crossover' : 'fake_shot', power: rr < 0.5 ? 'cruyff' : 'drag_back', speed: 'burst_cut' }[t];
-      const ST = (this.skillT && this.skillT[sk]) || { beat: 0.42, total: 0.8 };
+      const egoG = o.gauntlet && o.gauntlet.ego && this.clock < o.gauntlet.until;
+      const sk = egoG ? 'ego_gauntlet_cut' : oAb && oAb.move ? nesMoveFor(oAb.move, 'dribbles') : { tech: rr < 0.35 ? 'stepover' : rr < 0.6 ? 'nutmeg' : rr < 0.8 ? 'drag_back' : 'phantom_step', read: rr < 0.6 ? 'crossover' : 'fake_shot', power: rr < 0.5 ? 'cruyff' : 'drag_back', speed: 'burst_cut' }[t];
+      const ST = (this.skillT && this.skillT[sk]) || (egoG ? { beat: 0.22, total: 0.55 } : { beat: 0.42, total: 0.8 });
+      // an awakened gauntlet spins defenders round or leaves them reaching at thin air
+      const react = egoG ? (this.r() < 0.5 ? 'spun' : 'left_behind') : brk ? 'ankle_break' : skill ? 'crossed' : null;
       const dd = this.dirOf(o.side), lat = Math.sign(o.y - pl.y) || 1;
       const stunAfter = brk ? 1.75 : skill ? 1.15 : 0.7;
       pl.cd = ST.beat + stunAfter; pl.crossed = 0;
@@ -1567,14 +1574,14 @@ export class Engine {
       const burst = { vx: dd * 4.2, vy: lat * 2.2, boost: skill ? { k: 1.3, t: 0.9 } : oAb && oAb.fx.sprint ? { k: oAb.fx.sprint, t: 1.2 } : null, nutmeg: sk === 'nutmeg', victim: pl };
       if (this.afterCut) {
         // the close-up already showed the skill: he comes back on screen through, the defender dazed
-        pl.stun = stunAfter; pl.crossed = skill ? this.clock + 14 : 0; this.anim(pl, brk ? 'ankle_break' : skill ? 'crossed' : 'whiff');
+        pl.stun = stunAfter; pl.crossed = skill ? this.clock + 14 : 0; this.anim(pl, react || 'whiff');
         o.x = clamp(pl.x + dd * 1.4, 1, LEN - 1); o.y = clamp(pl.y + lat * 0.7, 1, WID - 1); b.x = o.x + dd * 0.5; b.y = o.y;
         o.vx = burst.vx; o.vy = burst.vy; if (burst.boost) o.boost = burst.boost;
       } else {
         // 1) the defender commits (lunge or slide), 2) the carrier does the skill on him, 3) at the skill's beat he goes, 4) the carrier bursts away
         pl.stun = ST.beat + stunAfter;
         this.anim(pl, !skill && this.r() < 0.3 ? 'slide_tackle' : 'whiff');
-        pl.pendingReact = { t: Math.max(0.05, ST.beat - 0.12), name: brk ? 'ankle_break' : skill ? 'crossed' : null, crossed: skill };
+        pl.pendingReact = { t: Math.max(0.05, ST.beat - 0.12), name: react, crossed: skill };
         this.anim(o, 'nes:' + sk); o.plant = ST.beat; o.plantK = 0.15; o.cd = ST.beat + 0.1; o.dribble = null;
         o.pendingBurst = { t: ST.beat, ...burst };
       }

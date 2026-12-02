@@ -7,7 +7,7 @@ import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { EGO, SSS } from './ego.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
-import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, nesPrefetch, NES_BASE, NES_LIVE } from './nes3.js';
+import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, nesPrefetch, NES_BASE, NES_LIVE, setTint } from './nes3.js';
 import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
@@ -18,7 +18,7 @@ const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // cut-in art for abilities without their own move (B tier) in clashes
 // engine action -> live one-actor animation (assets/sprites/live), and the frame to start on so the foot meets the ball
 const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
-const LIVE_ACT = { crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
+const LIVE_ACT = { ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
   poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', rabona: 'rabona', turn_touch: 'turn_touch', slide_block: 'slide_block', flick_on: 'flick_on', sim_dive: 'sim_dive', call: 'call', pen_runup: 'pen_runup', miss_hands: 'miss_hands', wall_jump: 'wall_jump', kneel: 'kneel', cramp: 'cramp', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
@@ -314,6 +314,8 @@ export class LiveMatch {
       awayLook = { ...away, id: away.id + ':alt', kit: { ...ak, jersey: alt, trim, shorts: alt, sock: alt } };
     }
     this.kitTeam = [home, awayLook];
+    // glow colour of each player's Ego/SSS layers: white-gold for SSS, otherwise his ability type
+    for (const pl of this.E.players) setTint(pl.p, pl.sss ? [255, 236, 160] : (pl.ab && pl.ab[0] ? TYPES[pl.ab[0].type].col : [120, 220, 255]));
     this.look = new Map();
     for (const pl of this.E.players) { const t = this.kitTeam[pl.side]; this.look.set(pl, { pl, dir: pl.side ? 'W' : 'E', cand: null, candT: 0, phase: Math.random() * 8, act: null, seenAct: 0, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } }); }
     // the officials wear a colour that clashes with nobody
@@ -370,7 +372,7 @@ export class LiveMatch {
     this.fxShadows = false;
     // skill beats (the frame the defender is beaten on) and how long every action lasts in the art
     const dur = a => a ? a.durations.reduce((x, y) => x + y, 0) / 1000 : 0, upTo = (a, f) => a.durations.slice(0, f).reduce((x, y) => x + y, 0) / 1000;
-    const BEAT = { phantom_step: 'burst', crossover: 'touch_L', stepover: 'touch_L', elastico: 'snap', nutmeg: 'through_legs', drag_back: 'turn', cruyff: 'turn', burst_cut: 'burst', roulette: 'touch_L', rainbow_flick: 'apex', fake_shot: 'burst' };
+    const BEAT = { phantom_step: 'burst', crossover: 'touch_L', stepover: 'touch_L', elastico: 'snap', nutmeg: 'through_legs', drag_back: 'turn', cruyff: 'turn', burst_cut: 'burst', roulette: 'touch_L', rainbow_flick: 'apex', fake_shot: 'burst', ego_gauntlet_cut: 'cut' };
     this.E.skillT = {};
     for (const [m, ev] of Object.entries(BEAT)) { const a = this.L[m]; if (!a) continue; const e = a.events && a.events[ev]; const f = Array.isArray(e) ? e[0] : e; this.E.skillT[m] = { beat: f != null ? upTo(a, f) : dur(a) * 0.55, total: dur(a) }; }
     this.E.actT = {};
@@ -378,9 +380,9 @@ export class LiveMatch {
     this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
     // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
     this.E.contactT = {};
-    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw', 'rabona']) {
+    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw', 'rabona', 'ego_long', 'ego_switch', 'sss_shot']) {
       const a = this.L[LIVE_ACT[n]]; if (!a || !a.contactF) continue;
-      this.E.contactT[n] = Math.max(0.18, Math.min(0.7, a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000));
+      this.E.contactT[n] = Math.max(0.18, Math.min(n.startsWith('ego') || n.startsWith('sss') ? 1.2 : 0.7, a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000));
     }
     if (this.E.weather.night) { try { this.glow = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/stadium/light_glow.png'; }); } catch (e) { this.glow = null; } }
     // NES3 ball (5 px, 2 roll frames) + its shadow
@@ -771,7 +773,7 @@ export class LiveMatch {
         } else L.cand = null;
       }
       // stride-synced run cycle: ~3.9 m per 8 frames at sprint, never slower than a jog cadence
-      L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.injured = !!pl.injured; L.tired = pl.stamina < 0.5; L.carrier = E.ball.owner === pl; L.solo = L.carrier && pl.soloUntil > E.clock;
+      L.speed = sp; L.boosted = !!(pl.boost || pl.dash); L.injured = !!pl.injured; L.tired = pl.stamina < 0.5; L.carrier = E.ball.owner === pl; L.solo = L.carrier && pl.soloUntil > E.clock; L.ego = !L.carrier && !!pl.egoRun && !pl.egoRun.carry;
       // gait with hysteresis so players near a threshold don't flip walk/jog/run every frame
       const gt = L.gait || 'walk';
       L.gait = gt === 'walk' ? (sp > 2.5 ? (sp > 5.4 ? 'run' : 'jog') : 'walk')
@@ -1533,6 +1535,7 @@ export class LiveMatch {
     else if (L.runA) a = L.runA;
     else if (L.pl && L.pl.gk && A.gk_rush_out && L.speed > 3.6 && !L.carrier) a = A.gk_rush_out;
     else if (L.injured && A.limp) a = A.limp;
+    else if (L.ego && this.L.ego_aura_run && L.speed > 3) a = this.L.ego_aura_run;
     else if (L.solo && A.solo_charge) a = A.solo_charge;
     else if (L.carrier && A.dribble && L.speed > 1.2) a = A.dribble;
     else if (L.tired && !L.boosted && A.fatigue_jog && L.speed > 1.6) a = A.fatigue_jog;
@@ -1564,6 +1567,7 @@ export class LiveMatch {
     this.drawScene();
   }
   // art FX (assets/fx): tier auras per ability type, clash / locked-down / breakthrough bursts
+  fxImgP(file) { return this.fxImg('../sprites_nes3/fx_sss/' + file); }
   fxImg(file) {
     this.fxCache = this.fxCache || {};
     if (!(file in this.fxCache)) {
@@ -1589,6 +1593,12 @@ export class LiveMatch {
       for (let i = 0; i < 8; i++) { const k = i / 8, X = Math.round(sx(pl.flashFrom.x + (pl.x - pl.flashFrom.x) * k) - ox), Y = Math.round(sy(pl.flashFrom.y + (pl.y - pl.flashFrom.y) * k) - oy);
         g.fillStyle = rgba(col, a * (0.15 + k * 0.35)); g.fillRect(X - 5, Y - 26, 10, 26); }
       g.restore();
+    }
+    // SSS: the prismatic aura sprite (white-gold), behind and in front of him
+    if (egoAge < 70 && pl.egoSSS) {
+      const F = this.fxImgP(layer === 'back' ? 'aura_sss_back_gold.png' : 'aura_sss_front_gold.png');
+      if (F) { const fr = Math.floor(this.t * 1000 / 70) % 8, X = Math.round(sx(pl.x) - ox), Y = Math.round(sy(pl.y) - oy);
+        g.save(); g.globalAlpha = Math.min(1, (70 - egoAge) / 20); g.drawImage(F, fr * 72, 0, 72, 88, X - 36, Y - 76, 72, 88); g.restore(); }
     }
     // Ego / SSS aura: a hard burst, then a shimmer while the moment lasts
     if (egoAge < 70 && layer === 'back') {
@@ -1885,6 +1895,12 @@ export class LiveMatch {
         this.drawActor(g, it.o.look, it.o.x, it.o.y, ox, oy);
       } else if (it.ball) {
         if (ballHidden) continue;
+        // SSS shots burn: the fire trail sits under the ball, row = its direction of travel
+        if (b.shot && b.shot.sss && !b.owner) {
+          const F = this.fxImgP('ball_fire.png'), sp = Math.hypot(b.vx, b.vy);
+          if (F && sp > 3) { const row = DIRS8.indexOf(dirFromVec(b.vx * PX, b.vy * PY)), fr = Math.floor(this.t * 20) % 6;
+            g.drawImage(F, fr * 56, row * 40, 56, 40, Math.round(sx(b.x) - ox - 28), Math.round(sy(b.y) - oy - b.z * ZP - 22), 56, 40); }
+        }
         if (this.ballArt) {
           const BA = this.ballArt, f = Math.floor(this.ballRoll * 2) % BA.frames;
           g.drawImage(BA.img, f * BA.frame, 0, BA.frame, BA.frame, Math.round(sx(b.x) - ox - BA.centre[0]), Math.round(sy(b.y) - oy - BA.frame + 1 - b.z * ZP), BA.frame, BA.frame);

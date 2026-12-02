@@ -164,6 +164,93 @@ def trail_layer(mv, frames_d, f, face0, move_deg):
     return im
 
 
+# ---------------------------------------------------------------- tint layers (batch P): white + alpha, the engine
+# tints them with any colour (aura / ego / tier colour), e.g. canvas 'source-atop' fill. fx_tint.png = UNDER the body,
+# fx_tint_over.png = OVER it. Drawn untinted they read as a white glow.
+TINT_A = (255, 245, 210)
+
+
+def _sil(pose, face):
+    s, sk = R.draw(pose, face, CW, CH, GX, GY)
+    return s >= 0, sk
+
+
+def _dilate(m, n=1):
+    for _ in range(n):
+        p = np.pad(m, 1)
+        m = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return m
+
+
+def tint_under(mv, frames_d, f, face0, move_deg, pose, face):
+    im = np.zeros((CH, CW, 4), np.uint8)
+    if pose.get("aura_trail"):
+        tr = trail_layer(dict(mv), [dict(p, trail=0) for p in frames_d[:f]] + [dict(pose, trail=pose["aura_trail"])] +
+                         [dict(p) for p in frames_d[f + 1:]], f, face0, move_deg)
+        k = tr[:, :, 3] > 0
+        im[k] = TINT_A + (0,)
+        im[k, 3] = np.where(tr[k, 3] >= 150, 165, np.where(tr[k, 3] >= 100, 105, 55))
+    if pose.get("aura_flare"):
+        body, _ = _sil(pose, face)
+        w = int(pose["aura_flare"])
+        r1 = _dilate(body, 1) & ~body
+        r2 = _dilate(body, 1 + w) & ~_dilate(body, 1)
+        # flicker: drop every other pixel of the outer ring, phase by frame
+        yy, xx = np.mgrid[0:CH, 0:CW]
+        r2 &= ((xx + yy + f) % 2 == 0)
+        # flames lick upward: extend the outer ring 1-3 px above the top of the silhouette on alternate columns
+        top = np.argmax(body, axis=0)
+        for x in np.nonzero(body.any(axis=0))[0]:
+            ln = 1 + (x * 7 + f * 3) % (2 + w)
+            y0 = top[x]
+            for t in range(1, ln + 1):
+                if 0 <= y0 - 1 - t < CH:
+                    r2[y0 - 1 - t, x] = True
+        for m_, a_ in ((r2, 90), (r1, 175)):
+            im[m_ & (im[:, :, 3] < a_)] = TINT_A + (a_,)
+    return im
+
+
+def tint_over(pose, face, sk, f):
+    im = np.zeros((CH, CW, 4), np.uint8)
+    a = math.radians(face)
+    if pose.get("eyes") and math.sin(a) > -0.35:
+        hx, hy = R.proj(sk["head"], GX, GY)
+        cx, cy = hx + int(round(math.cos(a) * 2.6)), hy
+        lat = int(round(-math.sin(a) * 1.6))
+        pts = {(cx + lat, cy), (cx - lat, cy)}
+        if pose["eyes"] >= 2:  # glow streaks trailing away from the face
+            back = -1 if math.cos(a) >= 0 else 1
+            pts |= {(x + back * k, y) for (x, y) in list(pts) for k in (1, 2)}
+        for (x, y) in pts:
+            if 0 <= y < CH and 0 <= x < CW:
+                im[y, x] = (255, 255, 255, 255)
+    if pose.get("crackle"):
+        body, _ = _sil(pose, face)
+        edge = _dilate(body, 2) & ~_dilate(body, 1)
+        ys, xs = np.nonzero(edge)
+        if len(ys):
+            n = int(pose["crackle"])
+            for i in range(n):
+                j = (i * 977 + f * 131 + 7) % len(ys)
+                x, y = xs[j], ys[j]
+                dx = 1 if (i + f) % 2 else -1
+                for t, (ox, oy) in enumerate(((0, 0), (dx, -1), (0, -2), (dx, -3))):
+                    X, Y = x + ox, y + oy
+                    if 0 <= Y < CH and 0 <= X < CW:
+                        im[Y, X] = (255, 255, 255, 255 - 40 * t)
+    if pose.get("ring"):
+        x, y, r = pose["ring"]
+        w = L2W((x, y, 0), face)
+        cx, cy = GX + w[0], GY + w[1] * 0.75
+        for k in range(48):
+            t = 2 * math.pi * k / 48
+            X, Y = int(round(cx + math.cos(t) * r)), int(round(cy + math.sin(t) * r * 0.55))
+            if 0 <= Y < CH and 0 <= X < CW:
+                im[Y, X] = (255, 255, 255, 230)
+    return im
+
+
 def over_layer(pose, facing, sk):
     """stars circling above the head (stunned) and/or a vision glint, literal colours, drawn OVER the body"""
     im = np.zeros((CH, CW, 4), np.uint8)
@@ -278,6 +365,7 @@ def render(mv):
         for f, pose in enumerate(frames_d):
             face = face0 + pose.get("yaw", 0)
             base, sk = R.draw(pose, face, CW, CH, GX, GY)
+            vanish = bool(pose.get("vanish"))
             pats = {}
             for p in R.PATTERNS:
                 for h in R.HAIRS + ["bald"]:  # per hair shape: hair outlines change which shirt pixels show
@@ -299,6 +387,13 @@ def render(mv):
                     tr[keep] = fx[keep]
                 fx = tr
             fxo = over_layer(pose, face, sk) if (pose.get("stars") is not None or pose.get("glint") or pose.get("burst")) else None
+            tint = tint_under(mv, frames_d, f, face0, move_deg, pose, face) if (pose.get("aura_trail") or pose.get("aura_flare")) else None
+            tinto = tint_over(pose, face, sk, f) if (pose.get("eyes") or pose.get("crackle") or pose.get("ring")) else None
+            if vanish:  # near-teleport frames: the body is gone, only the fx remain
+                base = np.full_like(base, -1)
+                pats = {k: np.full_like(v, -1) for k, v in pats.items()}
+                hairs = {k: np.full_like(v, -1) for k, v in hairs.items()}
+                bands = {k: np.full_like(v, -1) for k, v in bands.items()}
             ball = None
             if pose.get("ball") is not None:
                 w = L2W(pose["ball"], face)
@@ -322,7 +417,7 @@ def render(mv):
                 ball.append(bool(cov >= 24))
             elif ball is not None:
                 ball.append(False)
-            frs.append(dict(base=base, pat=pats, hair=hairs, band=bands, fx=fx, fxo=fxo, ball=ball, shadow=shadow,
+            frs.append(dict(base=base, pat=pats, hair=hairs, band=bands, fx=fx, fxo=fxo, tint=tint, tinto=tinto, ball=ball, shadow=shadow,
                             toes=toes, face=face0))
         out[d] = frs
     if solved:
@@ -346,6 +441,9 @@ def build(name):
                 acc |= fr["fx"][:, :, 3] > 0
             if fr["fxo"] is not None:
                 acc |= fr["fxo"][:, :, 3] > 0
+            for k_ in ("tint", "tinto"):
+                if fr.get(k_) is not None:
+                    acc |= fr[k_][:, :, 3] > 0
     ys, xs = np.nonzero(acc)
     if ys.min() == 0 or xs.min() == 0 or ys.max() == CH - 1 or xs.max() == CW - 1:
         raise SystemExit(f"{name}: content touches the work canvas edge - enlarge CW/CH")
@@ -442,6 +540,13 @@ def build(name):
         sheet(lambda fr: fr["fxo"], rgba=True).save(os.path.join(odir, "fx_over.png"))
         atlas["fx_over"] = "fx_over.png"
         atlas["fx_over_note"] = "literal colours (stars etc.); draw OVER the body"
+    for k_, fn_, where in (("tint", "fx_tint.png", "UNDER"), ("tinto", "fx_tint_over.png", "OVER")):
+        if any(fr.get(k_) is not None for d in R.DIRS for fr in data[d]):
+            sheet(lambda fr, k_=k_: fr.get(k_), rgba=True).save(os.path.join(odir, fn_))
+            atlas["fx_tint" if k_ == "tint" else "fx_tint_over"] = fn_
+            atlas["fx_tint_note"] = ("tint layers: near-white + alpha; fill them with the aura / ego colour (canvas "
+                                     "'source-atop') and draw fx_tint UNDER the body (after fx.png), fx_tint_over "
+                                     "OVER it (eyes, crackle, rings). Untinted they read as a white glow.")
     if "fx" in atlas:
         atlas["fx_note"] = "literal colours (dust, speed lines); draw UNDER the body"
     if solved:

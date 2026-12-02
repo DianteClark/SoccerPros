@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 145 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 155 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -293,9 +293,30 @@ Every number below comes from that move's `atlas.json`, which is the source of t
 | corner_signal | 8 | 24x34 (12,28) | one-shot, `root_local_m` (backs off) | signal 2, step_back 4, ready 7 | anim (on the spot) | mirrored rows NW; turned rows S/N; hold f7, then cross / lofted_pass |
 | first_touch_turn | 10 | 30x37 (15,31) | one-shot, `root_local_m`, `end_turn` 4 | touch_R [3], spin 4, away 6 | anim (ball arrives from ahead, leaves the other way) | speed lines; mirrored rows E/SE/NE (spins the other way there; end_turn is still 4) |
 
+### Batch P: Ego / awakening, SSS tier, gauntlet reactions
+
+New layers: `fx_tint.png` (under the body) and `fx_tint_over.png` (over it) are near-white + alpha. Fill them with the
+ego / tier colour (canvas `source-atop`) before drawing: aura afterimages and flaring outlines go under, glowing eyes,
+energy crackle and ground shockwave rings go over. `sss_flash_step` frames 3-5 have an EMPTY body (vanish): hide the
+shadow there (`atlas.shadow_hidden`). SSS aura layers, the fire-trail ball FX and the EGO! / AWAKENING! / SSS cards are
+in `fx_sss/` (see `fx_sss/fx_sss.json`; same formats as assets/fx auras and assets/ui cards).
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| ego_awaken | 14 | 30x41 (15,32) | one-shot, in place | head_down 2, still 4, snap 6, glow 7, ready 11 | - | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png` |
+| ego_aura_run | 10 | 30x38 (15,31) | loop, loop, distance `stride_m` 3.5 | - | - | `fx.png`, `fx_tint.png`, `fx_tint_over.png` |
+| ego_gauntlet_cut | 7 | 34x38 (17,30) | one-shot, `root_local_m` [0.71, -0.5] m, `end_turn` -1 | plant 1, touch_R [2], cut 2, burst 4 | - | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png`; mirrored rows N/NE |
+| ego_long_strike | 12 | 38x42 (19,30) | one-shot, in place | plant 2, windup_peak 4, smear 5, contact 6, release 6, land 10 | launch 30 m/s @ 8° | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png`; mirrored rows NW |
+| ego_cross_field_pass | 10 | 30x38 (15,29) | one-shot, in place | plant 2, windup_peak 4, contact 5, release 5 | launch 24 m/s @ 24° | `fx.png`, `fx_over.png`, `fx_tint_over.png`; mirrored rows NW |
+| metavision | 15 | 28x35 (14,29) | loop, in place | lock_L 3, lock_R 10 | - | `fx_over.png`, `fx_tint_over.png` |
+| sss_flash_step | 10 | 66x58 (33,34) | one-shot, `root_m` 3.9 m | load 2, vanish 3, reappear 6, run 7 | - | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png` |
+| sss_field_shot | 14 | 44x46 (22,32) | one-shot, in place | plant 2, coil 3, windup_peak 5, smear 6, contact 7, release 7, land 11, pose 13 | launch 38 m/s @ 10° | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png`; mirrored rows NW |
+| defender_spun | 12 | 30x37 (15,29) | one-shot, `root_local_m` [-0.07, 0.02] m, `end_turn` -3 | turned 1, spin 3, down 7, stun_until 11 | - | `fx.png`, `fx_over.png` |
+| defender_left_behind | 10 | 30x37 (15,30) | one-shot, `root_local_m` [0.05, -0.1] m, `end_turn` -2 | bite 2, late_turn 3, reach 6, stun_until 8 | - | `fx.png` |
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..o>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
-* Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
+`cd tools && python3 author_<a..p>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+* Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch P adds tint keys `aura_trail`, `aura_flare`, `eyes`, `crackle`, `ring` and `vanish` (fx_tint layers; `tools/fx_sss.py` builds `fx_sss/`). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.
 * The previews (`*_8dir.gif`, `batch*_showcase.gif`) also act out the engine's side: shadows, root motion, the ball after release and partners.

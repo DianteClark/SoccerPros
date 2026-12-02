@@ -1,0 +1,120 @@
+{
+ "version": 1,
+ "note": "Batch P SSS / ego FX. Merge 'aura' into assets/fx/fx.json auras as 'SSS', the cards into assets/ui/goal_card.json cards (copy the PNGs next to the existing ones).",
+ "aura": {
+  "back": "aura_sss_back.png",
+  "front": "aura_sss_front.png",
+  "prebaked_gold": [
+   "aura_sss_back_gold.png",
+   "aura_sss_front_gold.png"
+  ],
+  "frame_w": 72,
+  "frame_h": 88,
+  "frames": 8,
+  "durations": [
+   70,
+   70,
+   70,
+   70,
+   70,
+   70,
+   70,
+   70
+  ],
+  "loop": true,
+  "origin": [
+   36,
+   76
+  ],
+  "recolour": "fx.json slot A ramp (hi/mid/shade/deep); sparkles are final colours",
+  "draw": "back layer before the player sprite, front layer after it (same as aura_s)"
+ },
+ "ball_fire": {
+  "file": "ball_fire.png",
+  "frame_w": 56,
+  "frame_h": 40,
+  "frames": 6,
+  "durations": [
+   50,
+   50,
+   50,
+   50,
+   50,
+   50
+  ],
+  "loop": true,
+  "rows": [
+   "E",
+   "SE",
+   "S",
+   "SW",
+   "W",
+   "NW",
+   "N",
+   "NE"
+  ],
+  "anchor": [
+   28,
+   20
+  ],
+  "draw": "row = the ball's direction of travel; centre [28,20] on the ball, draw UNDER the ball; final colours. Attach after sss_field_shot release (or any SSS shot) until the ball stops / is caught."
+ },
+ "cards": {
+  "ego": {
+   "word": "EGO!",
+   "file": "card_ego.png",
+   "frame_w": 182,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "awakening": {
+   "word": "AWAKENING!",
+   "file": "card_awakening.png",
+   "frame_w": 468,
+   "frame_h": 72,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4
+  },
+  "tier_sss": {
+   "word": "SSS",
+   "file": "card_tier_sss.png",
+   "frame_w": 100,
+   "frame_h": 56,
+   "frames": 8,
+   "durations": [
+    50,
+    50,
+    60,
+    60,
+    120,
+    70,
+    70,
+    300
+   ],
+   "loop_from": 4,
+   "fixed_colours": true,
+   "note": "SSS tier stamp: three S shields (cyan, gold, magenta); final colours."
+  }
+ }
+}
