@@ -508,7 +508,7 @@ export class Engine {
     const gd = hyp(this.goalX(pl.side) - pl.x, WID / 2 - pl.y), an = b.z > 0.45 ? null : this.shotStyle(pl, gd);
     pl.kickAim = [this.goalX(pl.side), WID / 2];
     pl.shotStyle = an;
-    if (an && b.owner === pl) { pl.vx *= 0.7; pl.vy *= 0.7; }   // he sets himself for the strike
+    if (an && b.owner === pl) { pl.vx *= 0.5; pl.vy *= 0.5; }   // he sets himself for the strike
     this.windup(pl, an ? ((this.contactT && this.contactT[an]) || ({ toe_poke: 0.22, curler: 0.38, trivela: 0.4, knuckle: 0.45 }[an]) || (gd < 12 ? 0.36 : 0.53)) : 0, an, fn);
   }
   // which strike the art shows (and how the ball flies): the shooter's tools decide
@@ -627,7 +627,7 @@ export class Engine {
     const tz = style === 'curler' ? 0.9 + this.r() * 1.2 : style === 'knuckle' ? 0.6 + this.r() * 1.4 : style === 'toe_poke' ? 0.2 + this.r() * 0.5 : 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = (19 + s * 13 + this.r() * 3) * (fx.pace || 1) * ({ knuckle: 1.12, toe_poke: 0.85, curler: 0.92, trivela: 1.02 }[style] || 1);
     if (style === 'knuckle') b.knuckle = this.clock;
-    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (this.passErr || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.18 + 0.032) * this.r.norm(0, 1) + (d > 18 ? 0.035 * (fx.acc ? Math.min(1, fx.acc * 1.5) : 1) * this.r.norm(0, 1) : 0);
+    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (this.passErr || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.18 + 0.037) * this.r.norm(0, 1) + (d > 18 ? 0.035 * (fx.acc ? Math.min(1, fx.acc * 1.5) : 1) * this.r.norm(0, 1) : 0);
     // sidespin: curl from outside the target line back in (finesse), stronger for curl specialists
     const curl = setPiece === 'penalty' || style === 'knuckle' || style === 'toe_poke' ? 0 : (fx.curve || style === 'curler' || style === 'trivela' ? 1 : this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * (style === 'trivela' ? -1 : 1) * this.dirOf(pl.side) * (1.5 + s * 3) * (fx.curve || (style === 'curler' ? 1.3 : 1));
     let ang = Math.atan2(ty - b.y, gx - b.x) + err;
@@ -1647,7 +1647,7 @@ export class Engine {
       const t = ((pl.x - b.x) * b.vx + (pl.y - b.y) * b.vy) / v2;
       if (t < 0.14 || t > bt) continue;
       const lx = b.x + b.vx * t - pl.x, ly = b.y + b.vy * t - pl.y, z = b.z + b.vz * t - 0.5 * G * t * t;
-      if (hyp(lx, ly) > 0.85 || z < 1.3 || z > 2.6) continue;
+      if (hyp(lx, ly) > 0.85 || z < 1.3 || z > 2.45) continue;
       bt = t; best = pl;
     }
     if (!best) return;
@@ -1662,7 +1662,7 @@ export class Engine {
   headers() {
     const b = this.ball;
     this.headerAnticipate();
-    if (b.owner || b.z < 1.3 || b.z > 2.7 || b.vz > 2) return;
+    if (b.owner || b.z < 1.3 || b.z > 2.5 || b.vz > 2) return;
     let best = null, bd = 1e9;
     const bsp = hyp(b.vx, b.vy) || 1;
     for (const pl of this.players) {
