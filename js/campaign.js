@@ -1,6 +1,7 @@
 // Academy ladder: one hero you create, rookies who grow. Nine rungs from 3v3 to 11v11 over a fixed run of matches:
 // a win climbs a rung (and drafts a rookie when the next format needs one more body), a loss drops a rung.
 // Everyone earns experience; levels give the hero points to spend, and stats you use in matches grow by themselves.
+import { hasSSS, sssFor, SSS_CHANCE } from './ego.js';
 import { BUILDS, buildOf, defaultBuild, pointCost, USE_CAP, shapeHero, fixLoadout, isCore } from './builds.js';
 import { RNG, makePlayer, makeTeam, autoLineup, formationsFor, overall, OUTFIELD_STATS, GK_STATS, ROLE_BOOST, CITY_NAMES, KIT_COLOURS, PATTERNS } from './data.js';
 
@@ -127,6 +128,12 @@ export function makeOpponent(W, stage) {
   // the academy's ace: one player a notch above the rest
   const ace = t.lineup.map(id => t.players.find(p => p.id === id)).filter(p => p.role !== 'GK').sort((a, b) => overall(b) - overall(a))[0];
   if (ace) for (const k of Object.keys(ace.stats)) ace.stats[k] = Math.min(99, ace.stats[k] + 4 + Math.round(stage * 0.8));
+  // a rare elite academy: its ace has awakened an SSS skill (only near the top of the ladder, late in the run)
+  if (ace && stage >= 6 && run.played >= 8 && r.chance(0.1)) {
+    for (const k of Object.keys(ace.stats)) ace.stats[k] = Math.max(ace.stats[k], 84);
+    ace.sss = sssFor(ace); const key = { field_shot: 'shoot', flash_step: 'speed', zero_pass: 'pass', metavision: 'pass', phantom: 'dribble', domain: 'defense' }[ace.sss];
+    if (key) ace.stats[key] = Math.max(ace.stats[key], 94);
+  }
   t.lineup = t.lineup.slice(0, n);
   return t;
 }
@@ -139,6 +146,17 @@ function levelRewards(p, ups, log, r) {
     if (p.hero) p.points = (p.points || 0) + pts; else grow(p, pts - 1, r);
     log.push({ p, lv, breakthrough: brk });
   }
+}
+// SSS awakening: only S-rank players (overall 90+), only at big milestones, at most one per squad
+export function awaken(squad, res, side, win, levels, r) {
+  if (squad.some(hasSSS)) return null;
+  const ratings = res.ratings || {}, ego = new Set((res.events || []).filter(e => e.type === 'ego' && e.team === side).map(e => e.player));
+  for (const p of squad.slice().sort((a, b) => overall(b) - overall(a))) {
+    if (overall(p) < 90) break;
+    const rolls = (ego.has(p.id) ? 1 : 0) + (levels.some(l => l.p === p && l.breakthrough) ? 1 : 0) + (win && (ratings[p.id] ?? 0) >= 8 ? 1 : 0);
+    for (let i = 0; i < rolls; i++) if (r() < SSS_CHANCE) { p.sss = sssFor(p); return { p, kind: p.sss }; }
+  }
+  return null;
 }
 // rookies spend their own level-up points, mostly on what their position needs
 function grow(p, amount, r) {
@@ -172,6 +190,7 @@ export function afterMatch(W, res, ourSide) {
     if (p.hero) fixLoadout(p, overall(p));
     if (overall(p) > before) out.grew.push({ p, d: overall(p) - before });
   }
+  out.sss = awaken(run.squad, res, us, win, out.levels, r);
   run.record.push({ stage: rung, n: STAGES[rung], opp: run.opp.name, gf, ga, win, pens: out.pens });
   run.played++;
   run.stage = win ? Math.min(STAGES.length - 1, rung + 1) : Math.max(0, rung - 1);
@@ -236,6 +255,8 @@ export function clubAfterMatch(t, res, side = 0) {
     usageGrowth(p, res.events); levelRewards(p, ups, lv, r); if (p.hero) fixLoadout(p, overall(p));
   }
   res.levelUps = (res.levelUps || []).concat(lv);
+  const aw = awaken(t.players.filter(p => played.has(p.id)), res, side, gf > ga, lv, r);
+  if (aw) res.awakenings = (res.awakenings || []).concat(aw);
   for (const p of t.players) {
     if (played.has(p.id)) p.fitness = Math.max(40, (p.fitness ?? 100) - 16);
     else p.fitness = Math.min(100, (p.fitness ?? 100) + 25);

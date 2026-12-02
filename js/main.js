@@ -8,6 +8,7 @@ import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, HAIR_SHAPES } from '
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
 import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions, ABILITY_BY_ID } from './abilities.js';
+import { EGO, SSS, egoKind, sssFor, hasSSS, egoStatFor } from './ego.js';
 import { BUILDS, buildsFor, buildOf, pointCost, isCore, TRAITS, activeOptions, passiveOptions, fixLoadout, slotCount, slotLabel, slotDesc, lockedTraits } from './builds.js';
 import * as CAMP from './campaign.js';
 import { value, money, market, buy, sellOffer, sell, newCup, playCupRound, myCupTie, CUP_WEEKS, CUP_ROUNDS, CUP_NAME, seasonPrizes, seasonRollover, aiTransfers, newBoard, boardReact, boardSeasonEnd, jobOffers } from './career.js';
@@ -30,6 +31,7 @@ const team = id => W.teams.find(t => t.id === id) || (W.clubs || []).find(t => t
 const me = () => team(W.myTeam);
 const abChip = (a, full = false) => el('span', { class: `abchip t-${a.tier}`, title: `${a.tier} · ${TYPES[a.type].name} · ${a.desc}` },
   el('b', {}, a.tier), ` ${TYPES[a.type].icon} `, full ? a.name : a.name.split(' ')[0]);
+const sssChip = (p, full = false) => p && p.sss && SSS[p.sss] ? el('span', { class: 'abchip t-SSS', title: SSS[p.sss].desc }, el('b', {}, 'SSS'), ' ', full ? SSS[p.sss].name.replace('SSS: ', '') : SSS[p.sss].short.split(' ')[0]) : '';
 const gradeEl = v => el('span', { class: 'grade g-' + grade(v) }, grade(v));
 const save = () => localStorage.setItem(SAVE, JSON.stringify(W));
 
@@ -287,9 +289,16 @@ function screenGuide(s) {
         el('li', {}, el('b', {}, 'Active (1)'), ': your signature A or S ability, the one with the cut-in. Unlocked by reaching 80 (A) or 90 (S) in its stat.'),
         el('li', {}, el('b', {}, 'Passive (2, 3 at overall S)'), ': always on. Either a trait from your build (unlocked by level) or a B ability (unlocked at 70 in its stat).'),
         el('li', {}, el('b', {}, 'Counter wheel'), ': ⚡Speed beats 🧠Read beats 🎩Technique beats 💪Power beats ⚡Speed when abilities clash.'))),
+    el('div', { class: 'panel' }, el('h2', {}, 'Ego moments'),
+      el('p', {}, 'Once a player reaches 85 in his build\'s key stat, he has an Ego: once a match, in a big moment (behind, level late on, a knockout), he takes over in his own style.'),
+      ...Object.values(EGO).map(e => el('div', { class: 'guiderow' }, el('b', {}, e.name.replace('Ego: ', '')), ' ', el('span', { class: 'dim' }, `(${OUTFIELD_LABELS[e.stat] || GK_LABELS[e.stat]}) `), e.sub))),
+    el('div', { class: 'panel' }, el('h2', {}, 'SSS skills'),
+      el('p', {}, `Beyond S. Only S-rank players (overall 90+) can awaken one, with a ${Math.round(SSS_CHANCE_UI * 100)}% chance at big milestones (an Ego moment, a breakthrough level, a man-of-the-match win). At most one per team. Each can be used once a half, and they chain: a Flash Step runner and a Zero-Error passer on the same team combine.`),
+      ...Object.values(SSS).map(e => el('div', { class: 'guiderow' }, el('b', {}, e.name.replace('SSS: ', '')), ' ', e.desc))),
     el('div', { class: 'panel' }, el('h2', {}, 'Traits'),
       ...Object.values(TRAITS).map(t => el('div', { class: 'guiderow' }, el('b', {}, t.name), ' ', el('span', { class: 'dim' }, `Lv ${t.lv} · `), t.desc))));
 }
+const SSS_CHANCE_UI = 0.03;
 const GRADES_INFO = [['S', 90, 100], ['A', 80, 89], ['B', 70, 79], ['C', 60, 69], ['D', 50, 59], ['E', 40, 49], ['F', 30, 39], ['G', 0, 29]];
 
 
@@ -299,6 +308,8 @@ function heroPanel(p, redraw) {
   const need = CAMP.XP_NEED(p.level || 1), box = el('div', { class: 'heropanel' });
   box.append(el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, el('b', {}, `★ ${p.name}`), b ? el('span', { class: 'buildtag' }, b.name) : '',
     el('span', {}, gradeEl(overall(p)), ` ${overall(p)}`)),
+    (() => { const ek = egoKind(p); return el('div', { class: 'dim', style: 'font-size:11px;margin-top:2px' }, ek ? ['Ego: ', el('b', {}, EGO[ek].name.replace('Ego: ', ''))] : `Ego: unlocks at 85 ${OUTFIELD_LABELS[egoStatFor(p)] || GK_LABELS[egoStatFor(p)]}${p.role === 'GK' ? ' or Reaction' : ''}`,
+      ' · ', p.sss ? ['SSS: ', sssChip(p, true)] : overall(p) >= 90 ? 'SSS: can awaken (big moments)' : 'SSS: needs overall S (90)'); })(),
     el('div', { class: 'xprow' }, el('b', {}, (p.level || 1) >= CAMP.MAX_LEVEL ? 'Lv MAX' : `Lv ${p.level || 1}`), el('div', { class: 'xpbar' }, el('i', { style: `width:${Math.round(100 * (p.xp || 0) / need)}%` })), el('span', { class: 'dim' }, `${p.xp || 0}/${need} XP`)));
   if ((p.points || 0) > 0) {
     const spend = (k, n) => { for (let i = 0; i < n; i++) if (!CAMP.spendPoint(p, k)) break; save(); redraw(); };
@@ -336,7 +347,7 @@ const pcard = (p, t, extra = []) => {
   const c = el('div', { class: 'pcard' + (p.hero ? ' hero' : '') });
   portrait(p, t, 1.6).then(cv => c.prepend(cv));
   c.append(el('div', { class: 'pcname' }, p.hero ? '★ ' : '', p.name), el('div', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), ' ', gradeEl(overall(p)), ` ${overall(p)}`),
-    el('div', { class: 'pcabs' }, ...abilitiesOf(p).slice(0, 2).map(a => abChip(a))), ...extra);
+    el('div', { class: 'pcabs' }, sssChip(p), ...abilitiesOf(p).slice(0, p.sss ? 1 : 2).map(a => abChip(a))), ...extra);
   return c;
 };
 const renameBox = (p, after) => el('input', { class: 'rename', value: p.name, maxlength: 22, onchange: e => { const v = e.target.value.trim(); if (v) { p.name = v; save(); after && after(); } } });
@@ -805,7 +816,7 @@ async function screenMatch(s, { watch, fixture = null }) {
     if (nf.campaign) { res.camp = CAMP.afterMatch(W, res, 0); res.evos = checkEvolutions(W.run ? W.run.squad : nf.home.players); CAMP.restClubs(W); save(); return; }
     if (nf.exhibition) {
       res.evos = [];
-      for (const [side, t] of [[0, nf.home], [1, nf.away]]) { const real = (W.clubs || []).find(c => c.id === t.id); if (real) { CAMP.clubAfterMatch(real, { ...res, lineups: [res.lineups ? res.lineups[side] : t.lineup] }, side); CAMP.restClubs(W, real); res.evos.push(...checkEvolutions(real.players)); } }
+      for (const [side, t] of [[0, nf.home], [1, nf.away]]) { const real = (W.clubs || []).find(c => c.id === t.id); if (real) { const rr = { ...res, lineups: [res.lineups ? res.lineups[side] : t.lineup] }; CAMP.clubAfterMatch(real, rr, side); res.awakenings = (res.awakenings || []).concat(rr.awakenings || []); CAMP.restClubs(W, real); res.evos.push(...checkEvolutions(real.players)); } }
       save(); return;
     }
     if (nf.cup) playCup(res); else playWeek(res);
@@ -851,7 +862,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   const ticker = el('div', { class: 'ticker' });
   mgrid.prepend(el('button', { class: 'small drawerclose', onclick: () => setDrawer(false) }, '✕ Close'));
   s.append(cv, bar, mgrid, ticker, pauseBadge);
-  const SHOW = new Set(['vision', 'link', 'solo', 'gauntlet', 'beaten', 'zone', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
+  const SHOW = new Set(['vision', 'link', 'solo', 'gauntlet', 'beaten', 'zone', 'ego', 'sss', 'sss_chain', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
     weatherSeed: fixtureSeed,
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
@@ -1123,6 +1134,7 @@ function showResult(s, nf, res) {
       el('div', { class: 'score' }, `${res.hg} - ${res.ag}`), el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
     el('div', { style: 'text-align:center;margin-top:8px' }, ...goals.map(g => el('div', {}, `⚽ ${g.min}' ${name(g.player)} (${(g.team ? nf.away : nf.home).short})`))),
     ...(res.evos || []).map(ev => el('div', { class: 'evo' }, el('b', {}, 'EVOLUTION! '), `${ev.p.name}: `, abChip(ev.a))),
+    ...[res.camp && res.camp.sss, ...(res.awakenings || [])].filter(Boolean).map(aw => el('div', { class: 'evo sssawake' }, el('b', {}, 'AWAKENING! '), `${aw.p.name} has awakened an SSS skill: `, sssChip(aw.p, true), el('div', { class: 'dim' }, SSS[aw.kind].desc))),
     res.camp ? el('div', { class: 'campres ' + (res.camp.win ? 'win' : 'loss') },
       el('div', { class: 'campverdict' }, res.camp.win ? (res.camp.pens ? 'WON ON PENALTIES!' : 'VICTORY!') : (res.camp.pens ? 'LOST ON PENALTIES…' : 'DEFEATED…')),
       el('div', {}, res.camp.moved > 0 ? `Up to ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}!` : res.camp.moved < 0 ? `Down to ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}.` : res.camp.win ? 'Holding the top rung: 11v11.' : 'Still on the bottom rung.'),
@@ -1182,6 +1194,12 @@ async function boot(fresh = false) {
   const raw = !fresh && localStorage.getItem(SAVE);
   W = raw ? JSON.parse(raw) : newWorld((Math.random() * 1e9) >>> 0);
   syncPID(W); migrate11(W);
+  // a league with a legend or two: at most two S-rank players across the league hold an SSS skill
+  if (!W.sssSeeded) {
+    W.sssSeeded = true;
+    const elite = W.teams.flatMap(t => t.lineup.map(id => t.players.find(p => p.id === id))).filter(p => p && overall(p) >= 86).sort((a, b) => overall(b) - overall(a));
+    for (const p of elite.slice(0, 2)) if (Math.random() < 0.6) p.sss = sssFor(p);
+  }
   if (!W.cup) newCup(W);
   if (!W.board && W.myTeam != null) newBoard(W);
   syncPID(W);

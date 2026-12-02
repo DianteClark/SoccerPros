@@ -4,6 +4,7 @@ import { RNG, FORMATIONS, formationRoles, unlockedMoves, prettyMove, ROLE_GROUP,
 import { abilitiesOf, TIERS, TYPES, clashPower, typeEdge } from './abilities.js';
 import { nesMoveFor } from './nes3.js';
 import { TRAITS } from './builds.js';
+import { EGO, SSS, egoKind } from './ego.js';
 
 export const GOAL_W = 7.32, GOAL_H = 2.44;
 // pitch size follows the format: 3v3 is a cage, 8v8 is the full small-sided pitch (live bindings: importers see the change)
@@ -69,7 +70,7 @@ export class Engine {
     this.appeared = new Set(this.players.map(p => p.p.id));
     // each side's ace: the best outfielder on the pitch
     for (const side of [0, 1]) { const a = this.players.filter(p => p.side === side && !p.gk).sort((x, y) => overall(y.p) - overall(x.p))[0]; if (a) a.ace = true; }
-    this.zoneCount = [0, 0]; this.rival = !!opts.rival;
+    this.zoneCount = [0, 0]; this.egoCount = [0, 0]; this.rival = !!opts.rival;
     this.subQueue = []; this.subsUsed = [0, 0]; this.human = opts.human ?? -1; this.knockout = !!opts.knockout;
     this.deferCuts = !!opts.deferCuts;
     this.ball = { x: LEN / 2, y: WID / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, shot: null, pass: null, lastSide: 0 };
@@ -94,7 +95,7 @@ export class Engine {
       for (const [k, v] of Object.entries(T.boost || {})) st[k] = Math.min(110, (st[k] ?? 60) + v);
       if (T.flag) flags[T.flag] = true;
     }
-    return { flags,
+    return { flags, ego: egoKind(p), sss: p.sss && SSS[p.sss] ? p.sss : null,
       p, s: st, team: t, side, role, fx, fy, gk,
       x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0,
       vmax: gk ? 6.6 + (st.reaction || 60) / 60 : 6.4 + (st.speed / 100) * 3.2,
@@ -544,7 +545,7 @@ export class Engine {
     const ty = WID / 2 + side * (GOAL_W / 2 - 0.45 - this.r() * 1.4);
     const tz = 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = (19 + s * 13 + this.r() * 3) * (fx.pace || 1);
-    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.18 + 0.032) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
+    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.18 + 0.032) * this.r.norm(0, 1) + (d > 18 ? 0.035 * (fx.acc ? Math.min(1, fx.acc * 1.5) : 1) * this.r.norm(0, 1) : 0);
     // sidespin: curl from outside the target line back in (finesse), stronger for curl specialists
     const curl = setPiece === 'penalty' ? 0 : (fx.curve ? 1 : this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * this.dirOf(pl.side) * (1.5 + s * 3) * (fx.curve || 1);
     let ang = Math.atan2(ty - b.y, gx - b.x) + err;
@@ -555,6 +556,7 @@ export class Engine {
     b.last = pl; b.shot = { by: pl, assist: b.pass && b.pass.by !== pl && this.clock - b.pass.t < 9 ? b.pass.by : null, t: this.clock, saved: false, ab: abx ? abx.ab : null };
     b.pass = null;
     if (setPiece === 'penalty') b.shot.pen = true;
+    if (abx && abx.ab.sss) b.shot.sss = true;
     if (abx) { b.shot.abKeeper = fx.keeper || 1; b.shot.result = abx.result || null; b.shot.clashBy = abx.by || null; }
     pl.cd = 0.6;
     if (!pl.preAnim) this.anim(pl, b.z > 0.45 ? 'volley' : (fx.acc && fx.acc < 0.7) || fx.curve || d < 12 ? 'shot_placed' : 'shot_power');
@@ -575,6 +577,158 @@ export class Engine {
     return a;
   }
   spend(pl, a) { if (!pl.zone) pl.spirit -= TIERS[a.tier].cost; pl.abT = this.clock; }
+
+  // ---------------------------------------------------------------- Ego moments and SSS skills
+  egoMoment(pl) {
+    const me = this.score[pl.side], them = this.score[1 - pl.side];
+    return me < them || (me === them && this.clock > 3600) || this.knockout || this.rival || !!pl.zone || (pl.ace && this.clock > 2700);
+  }
+  egoReady(pl) { return !!pl.ego && !pl.egoDone && this.egoCount[pl.side] < 2 && this.clock > 600 && pl.stun <= 0; }
+  sssReady(pl) { return !!pl.sss && pl.sssHalf !== this.half && this.clock > 300 && pl.stun <= 0; }
+  startEgo(pl, kind, sss = false) {
+    if (sss) pl.sssHalf = this.half; else { pl.egoDone = true; this.egoCount[pl.side]++; }
+    pl.spirit = 100; pl.egoT = this.clock; pl.egoSSS = !!sss;
+    const D = sss ? SSS[pl.sss] : EGO[kind];
+    this.log(sss ? 'sss' : 'ego', pl.side, pl, sss ? `${pl.p.name} — ${D.short}!` : kind === 'metavision' ? `${pl.p.name} sees everything. METAVISION!` : this.say(`${pl.p.name}'s EGO awakens!`, `Something snaps inside ${pl.p.name}... EGO!`, `${pl.p.name} decides this is HIS moment!`), { kind, sss: sss ? pl.sss : null, name: D.name });
+  }
+  // a cut-in for an Ego/SSS moment; the action (shot, pass, run) plays once the cut-in is over
+  egoCut(pl, sss, action) {
+    const h = { kind: sss ? 'sss' : 'ego', player: pl, ego: pl.ego, sss: sss ? pl.sss : null };
+    if (this.deferCuts && !this.highlight && (sss || this.hlCooldown <= 240)) { this.highlight = { ...h, pending: action }; this.hlCooldown = Math.max(this.hlCooldown, 260); pl.cd = 9; return; }
+    action();
+  }
+  flagCut(pl, sss) { if (!this.highlight && (sss || this.hlCooldown <= 240)) { this.highlight = { kind: sss ? 'sss' : 'ego', player: pl, ego: pl.ego, sss: sss ? pl.sss : null }; this.hlCooldown = Math.max(this.hlCooldown, 260); } }
+  egoAb(kind, sss) {
+    const T = {
+      long: { type: 'power', fx: { pace: 1.35, acc: 0.4, keeper: 0.5 } }, gauntlet: { type: 'tech', fx: { pace: 1.15, acc: 0.4, keeper: 0.6 } },
+      meta_shot: { type: 'read', fx: { acc: 0.35, keeper: 0.6, curve: 1.4 } }, switch: { type: 'read', fx: { acc: 0.3, pace: 1.3, untouchable: 1 } },
+      field_shot: { type: 'power', fx: { pace: 1.8, acc: 0.2, keeper: 0.3 } }, phantom: { type: 'tech', fx: { acc: 0.25, keeper: 0.45, pace: 1.2 } },
+      zero_pass: { type: 'read', fx: { acc: 0.05, pace: 1.35, untouchable: 1 } }, metavision: { type: 'read', fx: { acc: 0.2, keeper: 0.45, curve: 1.6, untouchable: 1 } },
+    }[kind] || { type: 'power', fx: {} };
+    return { id: (sss ? 'sss_' : 'ego_') + kind, name: (sss ? SSS[kind] : EGO[kind] || {}).name || kind, tier: 'S', cat: 'ego', sss: !!sss, ...T };
+  }
+  egoShoot(pl, ab) {
+    if (this.ball.owner !== pl) return;
+    pl.kickAim = [this.goalX(pl.side), WID / 2];
+    this.shotWindup(pl, () => this.launchShot(pl, null, null, { ab }));
+  }
+  egoPass(pl, to, ab, lead = 3) {
+    if (this.ball.owner !== pl || !to) return;
+    const d = this.dirOf(pl.side), gx = this.goalX(pl.side);
+    // the receiver is sent running onto it, into the space in behind
+    if (!to.egoRun) {
+      const rx = clamp(to.x + d * lead * 2, 3, LEN - 3), x = d > 0 ? Math.min(rx, gx - 8) : Math.max(rx, gx + 8);
+      to.egoRun = { x, y: clamp(to.y + (WID / 2 - to.y) * 0.25, 5, WID - 5), until: this.clock + 30 }; to.boost = { k: 1.2, t: 2.5 };
+    }
+    const tx = to.egoRun.x, ty = to.egoRun.y;
+    const far = hyp(tx - pl.x, ty - pl.y);
+    this.kickTo(pl, tx, ty, far > 24 ? 'long' : 'through', to, { ab });
+  }
+  egoCarrier(pl, gd, gx, d) {
+    if (this.restart || this.ball.owner !== pl) return false;
+    // a pass someone's Flash Step / Burst asked for
+    const fp = pl.forcePass;
+    if (fp) {
+      pl.forcePass = null;
+      if (this.clock < fp.until && fp.to.side === pl.side) {
+        const chain = this.sssReady(pl) && pl.sss === 'zero_pass';
+        const ab = chain ? this.egoAb('zero_pass', true) : fp.ab || { id: 'ego_feed', name: 'Feed', tier: 'A', cat: 'ego', type: 'read', fx: { acc: 0.5, pace: 1.15 } };
+        if (chain) { this.startEgo(pl, 'zero_pass', true); this.log('sss_chain', pl.side, pl, `CHAIN! ${pl.p.name} finds ${fp.to.p.name} with a Zero-Error Pass!`, { to: fp.to.p.id }); return this.egoCut(pl, true, () => this.egoPass(pl, fp.to, ab)), true; }
+        this.egoPass(pl, fp.to, ab); return true;
+      }
+    }
+    // a gauntlet run in progress: keep driving at goal, then finish it
+    const run = pl.egoRun;
+    if (run && run.carry) {
+      if (this.clock > run.until) pl.egoRun = null;
+      else if (gd < (run.sss ? 24 : 20)) { pl.egoRun = null; this.egoShoot(pl, run.ab); return true; }
+      else { pl.dribble = [d, clamp((WID / 2 - pl.y) / 14, -0.6, 0.6)]; pl.cd = 0.22; return true; }
+    }
+    const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d)), inHalf = gd < LEN / 2 + 4;
+    const ahead = this.opps(pl).filter(o => !o.gk && (o.x - pl.x) * d > 0 && hyp(o.x - pl.x, o.y - pl.y) < 16).length;
+    const mates = this.mates(pl).filter(m => !m.gk && m !== pl);
+    // ---- SSS (once a half)
+    if (this.sssReady(pl) && this.r() < 0.22) {
+      const k = pl.sss;
+      if (k === 'field_shot' && inHalf && gd > 22 && ang < 0.8) { this.startEgo(pl, k, true); this.egoCut(pl, true, () => this.egoShoot(pl, this.egoAb(k, true))); return true; }
+      if (k === 'phantom' && gd < 62 && ahead >= 2) {
+        this.startEgo(pl, k, true);
+        pl.gauntlet = { left: 11, until: this.clock + 120, beaten: 0, ego: true, sss: true }; pl.gauntT = this.clock + 360;
+        pl.egoRun = { carry: true, until: this.clock + 120, sss: true, ab: this.egoAb(k, true) }; pl.boost = { k: 1.3, t: 6 };
+        this.flagCut(pl, true); pl.dribble = [d, 0]; pl.cd = 0.2; return true;
+      }
+      if (k === 'zero_pass' || k === 'metavision') {
+        const best = mates.filter(m => (m.x - pl.x) * d > 4).sort((a, c) => hyp(gx - a.x, WID / 2 - a.y) - hyp(gx - c.x, WID / 2 - c.y))[0];
+        if (k === 'metavision') {
+          this.startEgo(pl, k, true); this.metaRuns(pl, true);
+          if (gd < 28 && ang < 0.9 && this.r() < 0.45) { this.egoCut(pl, true, () => this.egoShoot(pl, this.egoAb('metavision', true))); return true; }
+          const to = mates.filter(m => m.egoRun).sort((a, c) => hyp(gx - a.egoRun.x, WID / 2 - a.egoRun.y) - hyp(gx - c.egoRun.x, WID / 2 - c.egoRun.y))[0] || best;
+          if (to) { this.egoCut(pl, true, () => this.egoPass(pl, to, this.egoAb('metavision', true))); return true; }
+        } else if (best && hyp(best.x - pl.x, best.y - pl.y) > 14) { this.startEgo(pl, k, true); this.egoCut(pl, true, () => this.egoPass(pl, best, this.egoAb('zero_pass', true), 4)); return true; }
+      }
+    }
+    // ---- Ego (once a match, big moments)
+    if (!this.egoReady(pl) || !this.egoMoment(pl) || this.r() > 0.12) return false;
+    const k = pl.ego;
+    if (k === 'gauntlet' && ahead >= 2 && gd < 60) {
+      this.startEgo(pl, k);
+      pl.gauntlet = { left: 5, until: this.clock + 90, beaten: 0, ego: true }; pl.gauntT = this.clock + 360;
+      pl.egoRun = { carry: true, until: this.clock + 90, ab: this.egoAb('gauntlet') }; pl.boost = { k: 1.22, t: 4 };
+      this.flagCut(pl, false); pl.dribble = [d, 0]; pl.cd = 0.2; return true;
+    }
+    if (k === 'long' && gd > 21 && gd < 36 + this.bigK * 2 && ang < 0.75) { this.startEgo(pl, k); this.egoCut(pl, false, () => this.egoShoot(pl, this.egoAb('long'))); return true; }
+    if (k === 'switch') {
+      const to = mates.filter(m => Math.abs(m.y - pl.y) > WID * 0.35 && (m.x - pl.x) * d > -2 && this.nearestOpp(m)[1] > 4.5)[0];
+      if (to) { this.startEgo(pl, k); this.egoCut(pl, false, () => this.egoPass(pl, to, this.egoAb('switch'), 5)); return true; }
+    }
+    if (k === 'metavision') {
+      this.startEgo(pl, k); this.metaRuns(pl, false);
+      const to = mates.filter(m => m.egoRun)[0];
+      if (gd < 26 && ang < 0.8 && this.r() < 0.4) { this.egoCut(pl, false, () => this.egoShoot(pl, this.egoAb('meta_shot'))); return true; }
+      if (to) { this.egoCut(pl, false, () => this.egoPass(pl, to, { ...this.egoAb('switch'), name: EGO.metavision.name })); return true; }
+    }
+    return false;
+  }
+  // Metavision: the forwards and midfielders sprint into the spaces he sees
+  metaRuns(pl, sss) {
+    const d = this.dirOf(pl.side), gx = this.goalX(pl.side);
+    const runners = this.mates(pl).filter(m => !m.gk && m !== pl && ROLE_GROUP[m.role] !== 'DF').slice(0, sss ? 4 : 2);
+    runners.forEach((m, i) => {
+      const x = clamp(Math.max(m.x * 1, pl.x) + d * (sss ? 16 : 11), 4, LEN - 4), lane = WID / 2 + (i % 2 ? 1 : -1) * (4 + 6 * Math.floor(i / 2));
+      m.egoRun = { x: d > 0 ? Math.min(x, gx - 9) : Math.max(x, gx + 9), y: clamp(lane, 6, WID - 6), until: this.clock + (sss ? 60 : 40) };
+      m.boost = { k: sss ? 1.3 : 1.15, t: 3 };
+    });
+  }
+  // off the ball: Flash Step (SSS) and Burst (Ego) runs in behind
+  egoOffBall() {
+    const b = this.ball, c = b.owner; if (!c || c.gk) return;
+    for (const pl of this.players) {
+      if (pl.side !== c.side || pl === c || pl.gk || pl.stun > 0 || pl.egoRun) continue;
+      const d = this.dirOf(pl.side), gx = this.goalX(pl.side);
+      if (pl.sss === 'flash_step' && this.sssReady(pl) && (gx - c.x) * d > LEN * 0.4 && this.nearestOpp(c)[1] > 3.5 && this.r() < 0.09) {
+        const y = clamp(pl.y + (WID / 2 - pl.y) * 0.6, 8, WID - 8), x = gx - d * 11;
+        this.startEgo(pl, 'flash_step', true);
+        pl.flashFrom = { x: pl.x, y: pl.y, t: this.clock }; pl.x = x; pl.y = y; pl.vx = pl.vy = 0; pl.stx = x; pl.sty = y;
+        pl.egoRun = { x, y, until: this.clock + 70 };
+        c.forcePass = { to: pl, until: this.clock + 40, ab: { id: 'ego_feed', name: 'Feed', tier: 'S', cat: 'ego', type: 'speed', fx: { acc: 0.4, pace: 1.25, untouchable: 1 } } }; c.cd = Math.min(c.cd, 0.1);
+        this.flagCut(pl, true); return;
+      }
+      if (pl.ego === 'burst' && this.egoReady(pl) && this.egoMoment(pl) && (gx - pl.x) * d < LEN * 0.6 && (gx - pl.x) * d > 14 && this.r() < 0.05) {
+        const x = gx - d * 12, y = clamp(pl.y + (WID / 2 - pl.y) * 0.5, 6, WID - 6);
+        this.startEgo(pl, 'burst');
+        pl.egoRun = { x, y, until: this.clock + 45 }; pl.boost = { k: 1.38, t: 3.5 };
+        if (this.r() < 0.7 && this.nearestOpp(c)[1] > 3) { c.forcePass = { to: pl, until: this.clock + 25 }; c.cd = Math.min(c.cd, 0.15); }
+        this.flagCut(pl, false); return;
+      }
+    }
+  }
+  // Domain (defender Ego / SSS): the next challenge is won outright
+  domainCheck(pl, o) {
+    if (pl.sss === 'domain' && this.sssReady(pl)) { this.startEgo(pl, 'domain', true); this.flagCut(pl, true); return true; }
+    if (pl.ego === 'domain' && this.egoReady(pl) && this.egoMoment(pl) && this.r() < 0.5 && hyp(this.goalX(o.side) - o.x, WID / 2 - o.y) < 35) { this.startEgo(pl, 'domain'); this.flagCut(pl, false); return true; }
+    return false;
+  }
+
   // ---------------------------------------------------------------- the Zone
   // a full-spirit player in a big moment (behind late on, a knockout, a rivalry, or the ace) can awaken for ~10 match minutes
   zoneCheck() {
@@ -674,6 +828,7 @@ export class Engine {
       if (t) this.kickTo(pl, t.x, t.y, this.r() < 0.6 ? 'long' : 'ground', t); else { pl.dribble = [this.dirOf(pl.side), 0]; pl.cd = 0.6; }
       return;
     }
+    if (this.egoCarrier(pl, gd, gx, d)) return;
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
     const lr = pl.flags && pl.flags.long_shot ? 6 : 0;
@@ -738,7 +893,7 @@ export class Engine {
       const [, mo] = this.nearestOpp(m);
       const prog = ((m.x - pl.x) * d) / 18;
       const goalNear = 1 - hyp(gx - m.x, WID / 2 - m.y) / 50;
-      let u = prog * 0.9 + Math.min(mo, 8) / 10 + goalNear * 0.5 - risk * (1.25 - st.pass / 200) - pd / 65 + (risk < 0.25 ? 0.12 : 0);
+      let u = prog * 0.9 + Math.min(mo, 8) / 10 + goalNear * 0.5 - risk * (1.25 - st.pass / 200) - pd / 65 + (risk < 0.25 ? 0.12 : 0) + (m.egoRun && this.clock < m.egoRun.until ? 1.1 : 0);
       // switch play: an unmarked team-mate on the far side is worth a lot when the near side is crowded
       if (Math.abs(m.y - pl.y) > WID * 0.38 && mo > 6.5 && pressure > 0.2) u += 0.22 + (st.pass - 60) / 300;
       let kind = 'ground';
@@ -893,6 +1048,7 @@ export class Engine {
       this.lastMin = Math.floor(this.clock / 60); this.aiSubs(); this.aiTactics(); this.zoneCheck();
       for (const p of this.players) p.spirit = Math.min(100, p.spirit + 1.3 + (this.ment[p.side] > 0 ? 0.3 : 0));
     }
+    if ((this.egoTick = (this.egoTick || 0) + dt) > 0.5) { this.egoTick = 0; if (!this.restart && !this.pendingGoal) this.egoOffBall(); }
     if (!this.lastStand && this.clock >= 4500) {
       this.lastStand = true;
       for (const q of this.players) if (q.flags && q.flags.last_stand) for (const k of ['defense', 'save', 'block', 'position', 'reaction']) if (q.s[k] != null) q.s[k] = Math.min(110, q.s[k] + 6);
@@ -1163,6 +1319,8 @@ export class Engine {
   }
 
   move(pl, dt, urgency) {
+    if (this.restart || this.pendingGoal) { pl.egoRun = null; pl.forcePass = null; }         // a stoppage ends the run (kick-offs must not wait on him)
+    if (pl.egoRun && !pl.egoRun.carry && this.ball.owner !== pl) { if (this.clock < pl.egoRun.until) { pl.tx = pl.egoRun.x; pl.ty = pl.egoRun.y; urgency = 1; } else pl.egoRun = null; }
     const slow = (pl.stun > 0 ? (pl.crossed > this.clock ? 0.12 : 0.35) : 1) * (pl.plant > 0 ? (pl.plantK ?? 0.1) : 1) * (0.84 + 0.16 * pl.stamina);
     // off-ball targets are low-passed (no dithering when the shape shifts every think) and players settle instead of creeping
     const calm = urgency < 0.9 && !(this.ball.owner === pl);
@@ -1309,6 +1467,7 @@ export class Engine {
       if (plan && pl === plan.gk) continue;               // the keeper's fate is decided by resolveSave
       if (pl.stun > 0) continue;
       if (pass && pass.untouchable && pl.side !== pass.by.side) continue;
+      if (b.shot && b.shot.sss && !pl.gk && pl.side !== b.shot.by.side && b.z > 0.3) continue;   // an SSS shot flies over and through bodies
       const d = hyp(pl.x - b.x, pl.y - b.y);
       const reach = pass && pass.lockBy === pl ? 3.2 : pl.gk && Math.abs(b.x - this.ownGoalX(pl.side)) < BOX_D ? 1.6 : 1.0;
       if (d < reach && d < bd) { bd = d; best = pl; }
@@ -1357,7 +1516,9 @@ export class Engine {
       // abilities: the carrier's dribble ability against the tackler's defensive one
       const oAb = this.r() < 0.55 ? this.ready(o, 'dribble') : null, dAb = this.r() < 0.45 ? this.ready(pl, 'defend') : null;
       let p = clamp(0.32 + (pl.s.defense - o.s.dribble) / 110 + (o.s.speed < pl.s.speed ? 0.05 : 0), 0.08, 0.8);
-      if (o.gauntlet && this.clock < o.gauntlet.until) p = Math.max(0.05, p - 0.22);
+      if (o.gauntlet && this.clock < o.gauntlet.until) p = Math.max(o.gauntlet.sss ? 0.01 : 0.04, p - (o.gauntlet.sss ? 0.7 : o.gauntlet.ego ? 0.4 : 0.22));
+      // Domain: an elite defender's Ego (or SSS) wins the ball outright
+      if (!(o.gauntlet && o.gauntlet.sss) && this.domainCheck(pl, o)) p = 0.97;
       if (oAb && dAb) {
         const result = this.clash(o, oAb, pl, dAb);
         this.fireClash(o, oAb, pl, dAb, result, () => this.duel(pl, o, d, result === 'lock', oAb, dAb));
@@ -1622,6 +1783,9 @@ export class Engine {
       const kAb = this.ready(gk, 'keeper');
       if (kAb && this.r() < 0.55) { this.spend(gk, kAb); p = clamp(p * kAb.fx.save, 0, 0.95); kAbx = kAb; }
     }
+    // the keeper's Ego (The Wall) or SSS (Absolute Wall)
+    if (gk.sss === 'absolute' && this.sssReady(gk) && !s.pen) { p = s.sss ? 0.5 : 0.98; this.startEgo(gk, 'absolute', true); this.flagCut(gk, true); }
+    else if (gk.ego === 'wall' && this.egoReady(gk) && this.egoMoment(gk) && p < 0.8 && !s.sss && this.r() < 0.5) { p = Math.min(0.94, p + 0.4); this.startEgo(gk, 'wall'); this.flagCut(gk, false); }
     const save = this.r() < p;
     const hold = save && this.r() < (st.catch || 60) / 130 && zAt < 2;
     // the keeper moves across his line toward where the ball will cross it (dives if it is far)

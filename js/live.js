@@ -4,6 +4,7 @@
 // throw-in, celebrations) and anime cut-ins for special moves.
 import { dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
+import { EGO, SSS } from './ego.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
 import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, nesPrefetch, NES_BASE, NES_LIVE } from './nes3.js';
@@ -1151,6 +1152,15 @@ export class LiveMatch {
       this.cut = { shout: true, pl, text: `1 VS ${h.n}!`, sub: `${pl.p.name} · ${h.ability.name}`, t: 0, dur: 1.35, col: TYPES[h.ability.type].col };
       return;
     }
+    if (h.kind === 'ego' || h.kind === 'sss') {
+      if (this.speed > 2) { E.clearHighlight(); return; }
+      const pl = h.player, sss = h.kind === 'sss', D = sss ? SSS[h.sss] : EGO[h.ego];
+      // the opponent he is about to destroy, in the panel beside him (keepers face the shooter)
+      const other = E.players.filter(o => o.side !== pl.side && (pl.gk ? true : !o.gk)).sort((p, q) => Math.hypot(p.x - pl.x, p.y - pl.y) - Math.hypot(q.x - pl.x, q.y - pl.y))[0];
+      const col = sss ? [255, 240, 160] : this.typeCol(pl);
+      this.cut = { shout: true, pl, other: h.ego === 'gauntlet' || h.ego === 'domain' || sss ? other : null, text: sss ? 'SSS' : D.text, sub: sss ? `${pl.p.name} · ${D.short}` : `${pl.p.name} ${D.sub}`, t: 0, dur: sss ? 2.2 : 1.7, col, zone: true, sss };
+      this.audio.roar && this.audio.roar(); return;
+    }
     if (h.kind === 'zone') {
       if (this.speed > 2) { E.clearHighlight(); return; }
       const pl = h.player, col = this.typeCol(pl);
@@ -1207,7 +1217,7 @@ export class LiveMatch {
   // the anime "shout": dark freeze, manga panels with close-ups, the move's name slammed across the screen
   drawShout(g, S, t, dur) {
     const VW = this.VW, VH = this.VH, fin = Math.min(1, t / 0.12), fout = Math.max(0, (t - dur + 0.22) / 0.22), vis = fin * (1 - fout);
-    const col = S.col || [255, 220, 80];
+    const col = S.sss ? this.prism(t) : S.col || [255, 220, 80];
     g.save(); g.globalAlpha = vis;
     g.fillStyle = 'rgba(4,5,10,0.86)'; g.fillRect(0, 0, VW, VH);
     const split = S.other ? 0.6 : 1;
@@ -1569,7 +1579,25 @@ export class LiveMatch {
     if (s && pl.spirit >= TIERS.S.cost && !this.replay) return { tier: 'B', type: s.type, t: this.t, alpha: 0.55 };
     return null;
   }
+  prism(t) { const h = (t * 1.3) % 1, f = k => Math.round(200 + 55 * Math.sin((h + k) * Math.PI * 2)); return [f(0), f(1 / 3), f(2 / 3)]; }
   drawAura(g, pl, layer, ox, oy) {
+    const E = this.E, egoAge = pl.egoT != null ? E.clock - pl.egoT : 1e9;
+    // Flash Step: a fading streak of afterimages from where he was to where he is
+    if (pl.flashFrom && E.clock - pl.flashFrom.t < 14 && layer === 'back') {
+      const a = 1 - (E.clock - pl.flashFrom.t) / 14, col = this.prism(this.t);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 8; i++) { const k = i / 8, X = Math.round(sx(pl.flashFrom.x + (pl.x - pl.flashFrom.x) * k) - ox), Y = Math.round(sy(pl.flashFrom.y + (pl.y - pl.flashFrom.y) * k) - oy);
+        g.fillStyle = rgba(col, a * (0.15 + k * 0.35)); g.fillRect(X - 5, Y - 26, 10, 26); }
+      g.restore();
+    }
+    // Ego / SSS aura: a hard burst, then a shimmer while the moment lasts
+    if (egoAge < 70 && layer === 'back') {
+      const X = Math.round(sx(pl.x) - ox), Y = Math.round(sy(pl.y) - oy), col = pl.egoSSS ? this.prism(this.t) : this.typeCol(pl), k = (Math.sin(this.t * 10) + 1) / 2, fresh = Math.max(0, 1 - egoAge / 70);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      g.fillStyle = rgba(col, fresh * (0.18 + k * 0.12)); g.beginPath(); g.ellipse(X, Y - 13, 10 + k * 3, 18 + k * 4, 0, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 8; i++) { const ph = (this.t * 2.2 + i / 8) % 1; g.fillStyle = rgba(col, fresh * (1 - ph)); g.fillRect(X - 9 + ((i * 5) % 18), Y - 2 - ph * 34, 1, 3); }
+      g.restore();
+    }
     if (pl.zone && layer === 'back') {
       const X = Math.round(sx(pl.x) - ox), Y = Math.round(sy(pl.y) - oy), col = this.typeCol(pl), k = (Math.sin(this.t * 8) + 1) / 2;
       const fresh = Math.max(0, 1 - (this.E.clock - (pl.zoneStart ?? this.E.clock)) / 48);      // ~4 s burst, then a faint shimmer

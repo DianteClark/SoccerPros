@@ -412,3 +412,8 @@ select { max-width: 100%; }
 .slotdesc { flex-basis: 100%; font-size: 11px; padding-left: 78px; }
 .startstats { margin-top: 6px; font-size: 11px; display: grid; gap: 2px; }
 .startstats .core { color: var(--nes-gold, #f8b800); }
+/* SSS chip and awakening */
+.abchip.t-SSS { background: linear-gradient(90deg, #ff6b6b, #ffd93d, #6bff95, #6bc5ff, #c56bff); color: #000; animation: sssflow 2s linear infinite; background-size: 200% 100%; }
+.abchip.t-SSS b { color: #000; }
+@keyframes sssflow { from { background-position: 0 0; } to { background-position: 200% 0; } }
+.sssawake { border: 2px solid #ffd93d; padding: 6px; margin-top: 6px; }
