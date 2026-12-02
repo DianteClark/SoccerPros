@@ -130,10 +130,14 @@ export const NES_LIVE = { driven_pass: 'driven_pass', through_pass: 'through_bal
   clearance_kick: 'clearance', rainbow: 'rainbow_flick', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', backheel: 'backheel_pass', bicycle: 'bicycle_kick', diving_header: 'diving_header', diving_clear: 'diving_header', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff_lunge', dash_burst: 'dash_burst', punt: 'gk_punt', star_block: 'gk_star_block', stepover_live: 'stepover', body_feint: 'crossover', drag_back: 'drag_back', cruyff_turn: 'cruyff', skill_burst: 'burst_cut', catch_low: 'gk_catch_low', catch_chest: 'gk_catch_chest',
   catch_high: 'gk_catch_high', parry_side: 'gk_dive_low_R_parry', punch_clear: 'gk_punch', goal_kick: 'gk_goal_kick', roll_out: 'gk_roll_out', throw_overarm: 'gk_throw', smother: 'gk_smother', shield: 'shield', set_shuffle: 'gk_shuffle_R',
   crossed: 'crossed_stumble', nutmeg: 'nutmeg', elastico: 'elastico',
+  crossover: 'crossover', stepover: 'stepover', burst_cut: 'burst_cut', rainbow_flick: 'rainbow_flick', cruyff: 'cruyff', whiff_lunge: 'whiff_lunge',
   parry_side_L: 'gk_dive_low_L_parry', parry_high_R: 'gk_dive_high_R_parry', parry_high_L: 'gk_dive_high_L_parry', set_shuffle_L: 'gk_shuffle_L' };
 
 // special move (data.js MOVE_UNLOCKS name + category) -> the NES3 move that plays it
+// ability moves whose names don't say what they look like
+const ABILITY_MOVE = { mirage_step: 'elastico', starlight_through: 'backheel_pass', twin_comet: 'placed_shot', cyclone_rise: 'volley', titan_palm: 'gk_dive_high_R_parry', spin_steal: 'poke_steal' };
 export function nesMoveFor(m, cat) {
+  if (ABILITY_MOVE[m]) return ABILITY_MOVE[m];
   if (cat === 'shots' || m === 'set_piece_kick') return /bicycle|scorpion/.test(m) ? 'bicycle_kick' : /fake/.test(m) ? 'fake_shot' : /volley|scissor/.test(m) ? 'volley' : /chip|panenka|lob/.test(m) ? 'chip' : /header/.test(m) ? 'header' : /finesse|curl|toe|placed|knuckle/.test(m) ? 'placed_shot' : 'powershot';
   if (cat === 'dribbles') return /nutmeg/.test(m) ? 'nutmeg' : /elastico/.test(m) ? 'elastico' : /step|scissor/.test(m) ? 'stepover' : /rainbow|sombrero|around/.test(m) ? 'rainbow_flick' : /roulette|samba|spin/.test(m) ? 'roulette' : /fake/.test(m) ? 'fake_shot' : /cruyff/.test(m) ? 'cruyff' : /drag/.test(m) ? 'drag_back' : /burst|zigzag|cut|lightning|chop|hook/.test(m) ? 'burst_cut' : /shield/.test(m) ? 'shield' : 'crossover';
   if (cat === 'passes') return /heel/.test(m) ? 'backheel_pass' : /cross/.test(m) ? 'cross' : /lob|lofted|long|switch/.test(m) ? 'lofted_pass' : /through|threaded|killer/.test(m) ? 'through_ball' : 'short_pass';

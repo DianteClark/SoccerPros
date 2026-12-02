@@ -2,6 +2,7 @@
 // Units: metres, seconds. 8v8 pitch 72 x 46, no offside. Home (side 0) attacks +x, away attacks -x.
 import { RNG, FORMATIONS, formationRoles, unlockedMoves, prettyMove, ROLE_GROUP, overall } from './data.js';
 import { abilitiesOf, TIERS, TYPES, clashPower, typeEdge } from './abilities.js';
+import { nesMoveFor } from './nes3.js';
 
 export const GOAL_W = 7.32, GOAL_H = 2.44;
 // pitch size follows the format: 3v3 is a cage, 8v8 is the full small-sided pitch (live bindings: importers see the change)
@@ -26,9 +27,13 @@ function xiOf(t) {
   return t.lineup.map((id, i) => ({ p: t.players.find(p => p.id === id), slot: i, role: roles[i] }));
 }
 
-// seconds a player stays planted (crawls at ~20% pace) while the action animation plays
-const PLANT = { poke: 0.4, block: 0.45, star_block: 0.5, whiff: 0.55, header_attack: 0.4, header_defend: 0.4, chest: 0.45, trap: 0.25, intercept: 0.3, shoulder: 0.35,
-  catch_low: 0.5, catch_chest: 0.5, catch_high: 0.6, punch: 0.5, smother: 0.6, throw: 0.6, roll_out: 0.6, throw_overarm: 0.7, stepover: 0.3, cruyff: 0.35, dragback: 0.35, feint: 0.25, diving_header: 0.7, diving_clear: 0.7, flying_intercept: 0.6, scan: 0.75, fake_shot: 0.4, zone_awaken: 0.9 };
+// seconds a player stays planted, and the fraction of pace he keeps, while the action animation plays
+// (numbers: [secs, 0.1]; down states keep nothing so bodies on the turf never slide)
+const PLANT = { poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.15], intercept: 0.4, shoulder: 0.4,
+  catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
+  diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
+  fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
+const SKILL_NAME = { crossover: 'crossover', stepover: 'step-over', elastico: 'elastico', nutmeg: 'nutmeg', drag_back: 'drag-back', cruyff: 'Cruyff turn', burst_cut: 'burst of pace', roulette: 'roulette', rainbow_flick: 'rainbow flick', fake_shot: 'dummy shot' };
 
 export class Engine {
   constructor(home, away, seed, opts = {}) {
@@ -199,7 +204,12 @@ export class Engine {
     return [best, bd];
   }
   unlocked(pl, cat) { return unlockedMoves(pl.p, cat); }
-  anim(pl, name) { pl.act = name; pl.actN++; const p = PLANT[name]; if (p) pl.plant = Math.max(pl.plant || 0, p); }
+  anim(pl, name) {
+    pl.act = name; pl.actN++;
+    const p = PLANT[name] ?? (this.actT && this.actT[name] ? [this.actT[name], 0.12] : null); if (p == null) return;
+    const [t, k] = Array.isArray(p) ? p : [p, 0.1];
+    if (t > (pl.plant || 0) || k < (pl.plantK ?? 1)) { pl.plant = Math.max(pl.plant || 0, t); pl.plantK = k; }
+  }
 
   kickoffSpot(pl, side) {
     const kicker = this.players.filter(p => p.side === side && !p.gk).sort((a, b) => b.fy - a.fy || a.p.id - b.p.id)[0];
@@ -366,7 +376,8 @@ export class Engine {
     Object.assign(b, { x: R.spot[0], y: R.spot[1], z: 0, vx: 0, vy: 0, vz: 0 });
     tk.vx = tk.vy = 0;
     b.owner = tk; b.last = tk; tk.cd = 0;
-    this.anim(tk, R.kind === 'throw' ? 'throw' : R.kind === 'goalkick' ? 'goal_kick' : R.kind === 'corner' ? 'cross' : 'kick');
+    // the kick itself animates through its wind-up when he plays it; only the throw-in starts here
+    if (R.kind === 'throw') this.anim(tk, 'throw');
     if (R.kind === 'penalty' || (R.kind === 'freekick' && R.direct)) {
       this.shoot(tk, R.kind);
       return;
@@ -397,7 +408,7 @@ export class Engine {
   windup(pl, secs, anim, fn) {
     const b = this.ball;
     if (this.noWindup || b.owner !== pl || b.z > 0.4 || !secs) return fn();
-    pl.pendingKick = { t: secs, t0: secs, fn }; pl.cd = secs + 0.1; pl.plant = Math.max(pl.plant || 0, secs + 0.12);
+    pl.pendingKick = { t: secs, t0: secs, fn }; pl.cd = secs + 0.1; pl.plant = Math.max(pl.plant || 0, (this.actT && this.actT[anim]) || secs + 0.35); pl.plantK = 0.1;
     if (anim) { this.anim(pl, anim); pl.preAnim = true; }
   }
   kickAnimName(pl, kind, tx, ty, abx) {
@@ -435,6 +446,7 @@ export class Engine {
     b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock, offside: null };   // 8v8: no offside
     if (abx) { b.pass.untouchable = !!fx.untouchable || abx.result === 'break'; b.pass.lockBy = abx.result === 'lock' ? abx.by : null; }
     pl.cd = 0.5;
+    if (!pl.preAnim) { pl.plant = Math.max(pl.plant || 0, kind === 'throw' ? 0.6 : 0.45); pl.plantK = Math.min(pl.plantK ?? 1, 0.18); }
     if (kind !== 'throw' && !pl.preAnim) this.anim(pl, kind === 'cross' ? 'cross' : kind === 'long' ? (pl.gk ? 'goal_kick' : 'lofted') : abx && abx.ab.fx.through ? 'through' : d > 22 ? 'lofted' : 'pass');
     pl.preAnim = false;
     this.stats.passes[pl.side]++;
@@ -474,6 +486,7 @@ export class Engine {
     }
   }
   launchShot(pl, setPiece, move, abx = null) {
+    pl.plant = Math.max(pl.plant || 0, 0.5); pl.plantK = Math.min(pl.plantK ?? 1, 0.15);
     const b = this.ball, st = pl.s;
     if (b.owner && b.owner !== pl) return;                      // lost it during the wind-up
     const fx = abx ? abx.ab.fx : {};
@@ -491,7 +504,7 @@ export class Engine {
     const ty = WID / 2 + side * (GOAL_W / 2 - 0.45 - this.r() * 1.4);
     const tz = 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = (19 + s * 13 + this.r() * 3) * (fx.pace || 1);
-    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.17 + 0.03) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
+    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.14 + 0.025) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
     // sidespin: curl from outside the target line back in (finesse), stronger for curl specialists
     const curl = setPiece === 'penalty' ? 0 : (fx.curve ? 1 : this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * this.dirOf(pl.side) * (1.5 + s * 3) * (fx.curve || 1);
     let ang = Math.atan2(ty - b.y, gx - b.x) + err;
@@ -623,7 +636,7 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 3.0 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.7 : 0) : -1;
+    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 4.0 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.7 : 0) : -1;
     if (shootU > 0) {
       // bodies between the ball and the goal mouth
       let blockers = 0;
@@ -746,7 +759,7 @@ export class Engine {
     const space = clamp((od - 2) / 8, 0, 1);
     const dribU = (st.dribble / 100) * 0.8 + space * 0.7 - pressure * 0.3 + (this.r() - 0.5) * 0.3;
     const passU = bestU + 0.25 + (this.r() - 0.5) * 0.35;
-    if (shootU > Math.max(passU, dribU) * 0.75 && shootU > 0.2) return this.shoot(pl);
+    if (shootU > Math.max(passU, dribU) * 0.7 && shootU > 0.16) return this.shoot(pl);
     if (best && passU > dribU) {
       // lead the receiver a little
       const tgt = bestPt ? [bestPt[0], bestPt[1]] : [best.x + d * (bestKind === 'long' ? 3 : 1.5) * (best.fy > 0.5 ? 1 : 0.3), best.y];
@@ -928,6 +941,19 @@ export class Engine {
         else { k.t -= dt; if (k.t <= 0) { pl.pendingKick = null; k.fn(); } }
       }
       pl.cd -= dt; pl.stun -= dt; pl.jockey = false; if (pl.plant > 0) pl.plant -= dt;
+      if (pl.pendingReact) { const q = pl.pendingReact; q.t -= dt; if (q.t <= 0) { pl.pendingReact = null; if (q.name) { this.anim(pl, q.name); pl.crossed = this.clock + 14; } pl.vx *= 0.2; pl.vy *= 0.2; } }
+      if (pl.pendingBurst) {
+        const q = pl.pendingBurst; q.t -= dt;
+        if (b.owner !== pl) pl.pendingBurst = null;                       // someone else nicked it mid-skill
+        else if (q.t <= 0) {
+          pl.pendingBurst = null;
+          if (q.nutmeg && q.victim) {                                     // through his legs: the ball goes on, the carrier runs round
+            const v = q.victim, tx = v.x + this.dirOf(pl.side) * 1.8, ty = v.y;
+            b.owner = null; b.last = pl; b.vx = (tx - b.x) * 2.4; b.vy = (ty - b.y) * 2.4; b.vz = 0; pl.nutmegT = this.clock;
+          }
+          pl.vx = q.vx; pl.vy = q.vy; if (q.boost) pl.boost = q.boost; pl.cd = 0.15;
+        }
+      }
       let tx, ty, urgency = 0.75;
       const R = this.restart;
       if (R && R.kind === 'kickoff') { [tx, ty] = this.kickoffSpot(pl, R.side); urgency = (pl.x - LEN / 2) * this.dirOf(pl.side) > 0 ? 1 : 0.9; }
@@ -1036,7 +1062,7 @@ export class Engine {
   }
 
   move(pl, dt, urgency) {
-    const slow = (pl.stun > 0 ? 0.35 : 1) * (pl.plant > 0 ? 0.22 : 1) * (0.84 + 0.16 * pl.stamina);
+    const slow = (pl.stun > 0 ? (pl.crossed > this.clock ? 0.12 : 0.35) : 1) * (pl.plant > 0 ? (pl.plantK ?? 0.1) : 1) * (0.84 + 0.16 * pl.stamina);
     // off-ball targets are low-passed (no dithering when the shape shifts every think) and players settle instead of creeping
     const calm = urgency < 0.9 && !(this.ball.owner === pl);
     if (calm) { const k = 1 - Math.exp(-dt / 0.3); pl.stx = (pl.stx ?? pl.tx) + (pl.tx - (pl.stx ?? pl.tx)) * k; pl.sty = (pl.sty ?? pl.ty) + (pl.ty - (pl.sty ?? pl.ty)) * k; }
@@ -1048,7 +1074,8 @@ export class Engine {
     const vmax = pl.vmax * urgency * slow * (this.ball.owner === pl ? 0.86 : 1) * (pl.boost ? pl.boost.k : 1);
     const want = d > 0.05 ? Math.min(vmax, Math.max(d * 2.2, d > 0.6 ? 1.6 : 0)) : 0;   // arrive smoothly, but walk with purpose
     const wx = d > 0.05 ? dx / d * want : 0, wy = d > 0.05 ? dy / d * want : 0;
-    const ax = wx - pl.vx, ay = wy - pl.vy, al = hyp(ax, ay), amax = pl.acc * dt;
+    // planted players brake hard (a body in a pose must not slide); down on the turf they stop dead
+    const ax = wx - pl.vx, ay = wy - pl.vy, al = hyp(ax, ay), amax = pl.acc * dt * (pl.plant > 0 ? (pl.plantK === 0 ? 8 : 3.5) : 1);
     if (al > amax) { pl.vx += ax / al * amax; pl.vy += ay / al * amax; } else { pl.vx = wx; pl.vy = wy; }
     pl.x = clamp(pl.x + pl.vx * dt, -2, LEN + 2); pl.y = clamp(pl.y + pl.vy * dt, -2, WID + 2);
     const v = hyp(pl.vx, pl.vy);
@@ -1213,24 +1240,34 @@ export class Engine {
       const skill = !!oAb || (o.gauntlet && this.clock < o.gauntlet.until);
       // a gauntlet's 2nd+ victim or an A/S skill breaks ankles: he ends up on the turf
       const brk = skill && ((o.gauntlet && this.clock < o.gauntlet.until && o.gauntlet.beaten >= 1) || (oAb && oAb.tier !== 'B'));
-      pl.stun = brk ? 1.75 : skill ? 1.15 : 0.7; pl.cd = 0.9; pl.crossed = skill ? this.clock + 14 : 0;
+      // the skill the carrier actually performs (what the commentary will name)
+      const t = oAb ? oAb.type : ['tech', 'read', 'power', 'speed'][Math.floor(this.r() * 4)];
+      const rr = this.r();
+      const sk = oAb && oAb.move ? nesMoveFor(oAb.move, 'dribbles') : { tech: rr < 0.4 ? 'stepover' : rr < 0.7 ? 'nutmeg' : 'drag_back', read: rr < 0.6 ? 'crossover' : 'fake_shot', power: rr < 0.5 ? 'cruyff' : 'drag_back', speed: 'burst_cut' }[t];
+      const ST = (this.skillT && this.skillT[sk]) || { beat: 0.42, total: 0.8 };
+      const dd = this.dirOf(o.side), lat = Math.sign(o.y - pl.y) || 1;
+      const stunAfter = brk ? 1.75 : skill ? 1.15 : 0.7;
+      pl.cd = ST.beat + stunAfter; pl.crossed = 0;
       pl.vx *= 0.2; pl.vy *= 0.2;
-      this.anim(pl, brk ? 'ankle_break' : skill ? 'crossed' : this.r() < 0.3 ? 'slide_tackle' : 'whiff');
-      if (skill) {                                    // the carrier explodes past: away from the beaten man, towards goal
-        const dd = this.dirOf(o.side), lat = Math.sign(o.y - pl.y) || 1;
-        o.vx = dd * 4.2; o.vy = lat * 2.2; o.boost = { k: 1.3, t: 0.9 };
-        // after a close-up the scene showed him already through: put him a stride past the dazed defender
-        if (this.afterCut) { o.x = clamp(pl.x + dd * 1.4, 1, LEN - 1); o.y = clamp(pl.y + lat * 0.7, 1, WID - 1); b.x = o.x + dd * 0.5; b.y = o.y; }
+      const burst = { vx: dd * 4.2, vy: lat * 2.2, boost: skill ? { k: 1.3, t: 0.9 } : oAb && oAb.fx.sprint ? { k: oAb.fx.sprint, t: 1.2 } : null, nutmeg: sk === 'nutmeg', victim: pl };
+      if (this.afterCut) {
+        // the close-up already showed the skill: he comes back on screen through, the defender dazed
+        pl.stun = stunAfter; pl.crossed = skill ? this.clock + 14 : 0; this.anim(pl, brk ? 'ankle_break' : skill ? 'crossed' : 'whiff');
+        o.x = clamp(pl.x + dd * 1.4, 1, LEN - 1); o.y = clamp(pl.y + lat * 0.7, 1, WID - 1); b.x = o.x + dd * 0.5; b.y = o.y;
+        o.vx = burst.vx; o.vy = burst.vy; if (burst.boost) o.boost = burst.boost;
+      } else {
+        // 1) the defender commits (lunge or slide), 2) the carrier does the skill on him, 3) at the skill's beat he goes, 4) the carrier bursts away
+        pl.stun = ST.beat + stunAfter;
+        this.anim(pl, !skill && this.r() < 0.3 ? 'slide_tackle' : 'whiff');
+        pl.pendingReact = { t: Math.max(0.05, ST.beat - 0.12), name: brk ? 'ankle_break' : skill ? 'crossed' : null, crossed: skill };
+        this.anim(o, 'nes:' + sk); o.plant = ST.beat; o.plantK = 0.15; o.cd = ST.beat + 0.1; o.dribble = null;
+        o.pendingBurst = { t: ST.beat, ...burst };
       }
       if (o.gauntlet && this.clock < o.gauntlet.until) { o.gauntlet.beaten++; this.log('beaten', o.side, o, o.gauntlet.beaten >= 2 ? `${o.p.name} beats ${o.gauntlet.beaten} in a row!` : `${pl.p.name} is left for dead!`, { victim: pl.p.id, count: o.gauntlet.beaten }); }
       else if (skill) this.log('beaten', o.side, o, `${pl.p.name}'s ankles are gone!`, { victim: pl.p.id, count: 1 });
-      // the carrier's escape: a skill that suits his style
-      const t = oAb ? oAb.type : ['tech', 'read', 'power', 'speed'][Math.floor(this.r() * 4)];
-      const big = oAb && oAb.tier !== 'B', rr = this.r();
-      this.anim(o, { tech: big && rr < 0.35 ? 'rainbow' : rr < 0.55 ? 'stepover' : 'dragback', read: 'feint', power: big && rr < 0.4 ? 'roulette' : rr < 0.6 ? 'cruyff' : 'dragback', speed: 'burst' }[t]);
       this.gainSpirit(o, 6);
-      if (oAb) { o.dribble = null; o.cd = 0.15; if (oAb.fx.sprint) o.boost = { k: oAb.fx.sprint, t: 1.2 }; }
-      if (oAb || this.r() < 0.35) this.log('dribble', o.side, o, oAb ? `${o.p.name} skips past ${pl.p.name} — ${oAb.name}!` : `${o.p.name} beats ${pl.p.name}.`);
+      const skName = SKILL_NAME[sk] || sk.replace(/_/g, ' ');
+      if (oAb || this.r() < 0.5) this.log('dribble', o.side, o, oAb ? `${o.p.name} skips past ${pl.p.name} — ${oAb.name}!` : sk === 'nutmeg' ? `${o.p.name} nutmegs ${pl.p.name}!` : `${o.p.name} beats ${pl.p.name} with a ${skName}.`, { skill: sk });
     }
   }
 
@@ -1413,7 +1450,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.58 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.38 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
     let kAbx = null;
     if (s.result === 'break') p *= 0.45;

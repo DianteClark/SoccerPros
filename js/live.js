@@ -313,7 +313,7 @@ export class LiveMatch {
     }
     this.kitTeam = [home, awayLook];
     this.look = new Map();
-    for (const pl of this.E.players) { const t = this.kitTeam[pl.side]; this.look.set(pl, { dir: pl.side ? 'W' : 'E', cand: null, candT: 0, phase: Math.random() * 8, act: null, seenAct: 0, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } }); }
+    for (const pl of this.E.players) { const t = this.kitTeam[pl.side]; this.look.set(pl, { pl, dir: pl.side ? 'W' : 'E', cand: null, candT: 0, phase: Math.random() * 8, act: null, seenAct: 0, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } }); }
     // the officials wear a colour that clashes with nobody
     const used = [hk.jersey, this.kitTeam[1].kit.jersey];
     const refKit = [3, 11, 14, 12, 0, 6].find(j => used.every(u => cd(j, u) >= 140)) ?? 12;   // never yellow: keepers wear it
@@ -365,6 +365,14 @@ export class LiveMatch {
     if (A.ref_card_red) A.ref_card_red = { ...A.ref_card_red, base: A.ref_card_red.base + ':red', cardCol: [228, 0, 88] };
     for (const o of this.refs) o.look.runA = o.kind === 'ar' && A.linesman_run ? A.linesman_run : null;
     this.fxShadows = false;
+    // skill beats (the frame the defender is beaten on) and how long every action lasts in the art
+    const dur = a => a ? a.durations.reduce((x, y) => x + y, 0) / 1000 : 0, upTo = (a, f) => a.durations.slice(0, f).reduce((x, y) => x + y, 0) / 1000;
+    const BEAT = { crossover: 'touch_L', stepover: 'touch_L', elastico: 'snap', nutmeg: 'through_legs', drag_back: 'turn', cruyff: 'turn', burst_cut: 'burst', roulette: 'touch_L', rainbow_flick: 'apex', fake_shot: 'burst' };
+    this.E.skillT = {};
+    for (const [m, ev] of Object.entries(BEAT)) { const a = this.L[m]; if (!a) continue; const e = a.events && a.events[ev]; const f = Array.isArray(e) ? e[0] : e; this.E.skillT[m] = { beat: f != null ? upTo(a, f) : dur(a) * 0.55, total: dur(a) }; }
+    this.E.actT = {};
+    for (const [n, k] of Object.entries(LIVE_ACT)) if (this.L[k]) this.E.actT[n] = dur(this.L[k]);
+    this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
     // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
     this.E.contactT = {};
     for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley']) {
@@ -410,7 +418,7 @@ export class LiveMatch {
       for (const d of ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']) {
         for (let f = 0; f < A.run.frames; f++) jobs.push(this.load(A.run, d, f, cast));
         for (let f = 0; f < A.idle.frames; f++) jobs.push(this.load(A.idle, d, f, cast));
-        for (const g of [A.jog, A.walk]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
+        for (const g of [A.jog, A.walk, A.sprint, A.dribble, A.backpedal, A.jockey, A.stunned, A.turn_L, A.turn_R, A.sprint_turn, A.sprint_turn_right, this.L.shield, A.solo_charge, A.slide_tackle, A.tackled, this.L.whiff_lunge, this.L.dash_burst]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
       }
       await Promise.all(jobs);
       progress && progress(++n / all.length);
@@ -464,7 +472,7 @@ export class LiveMatch {
     let L = this.look.get(pl);
     if (!L) {
       const t = this.kitTeam[pl.side];
-      L = { dir: 'N', cand: null, candT: 0, phase: 0, act: null, seenAct: pl.actN, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } };
+      L = { pl, dir: 'N', cand: null, candT: 0, phase: 0, act: null, seenAct: pl.actN, cast: { main: { player: pl.p, team: t }, main_keeper: { player: pl.p, team: t } } };
       this.look.set(pl, L);
     }
     return L;
@@ -769,7 +777,7 @@ export class LiveMatch {
     if (prevSp > 4 && sp < 1.5 && A.run_stop && !pl.gk && b.owner !== pl) { L.act = { a: A.run_stop, f: 0, ft: 0, dir: L.dir }; return; }
     const db = Math.hypot(b.x - pl.x, b.y - pl.y);
     // carrier under pressure: shield
-    if (b.owner === pl && sp < 2.6 && LV.shield) {
+    if (b.owner === pl && sp < 1.1 && LV.shield) {
       const [o, od] = E.nearestOpp(pl);
       if (o && od < 1.7) { L.mode = 'shield'; L.modeA = LV.shield; L.dir = dirFromVec((pl.x - o.x) * PX * -1, (pl.y - o.y) * PY * -1) === L.dir ? L.dir : L.dir; return; }
     }
@@ -920,8 +928,9 @@ export class LiveMatch {
     if (BALL_DIR.has(name) && this.speed <= 2) this.audio.kick(Math.min(1, (name.startsWith('header') ? 0.2 : 0.35) + Math.hypot(b.vx, b.vy) / 30));
     // left-footed players use the mirrored sheets where the art has them
     const leftFoot = (pl.p.id * 7) % 5 === 0;
-    if (L.act && !L.act.hold && !L.act.a.loop && L.act.f < L.act.a.frames - 2 && !BALL_DIR.has(name) && !['fall', 'crossed', 'dive', 'parry', 'punch', 'whiff'].includes(name) && !(L.act.a.contactF > L.act.f)) return;
-    const la = LIVE_ACT[name] && this.L && ((leftFoot && this.L[LIVE_ACT[name] + '_left']) || this.L[LIVE_ACT[name]]);
+    if (L.act && !L.act.hold && !L.act.a.loop && L.act.f < L.act.a.frames - 2 && !BALL_DIR.has(name) && !['fall', 'crossed', 'ankle_break', 'dive', 'parry', 'punch', 'whiff'].includes(name) && !name.startsWith('nes:') && !(L.act.a.contactF > L.act.f)) return;
+    const key = name.startsWith('nes:') ? name.slice(4) : LIVE_ACT[name];
+    const la = key && this.L && ((leftFoot && this.L[key + '_left']) || this.L[key]);
     if (la) {
       a = la;
       if (name === 'parry') {                         // dive to the side the ball is on, high or low
@@ -1399,10 +1408,11 @@ export class LiveMatch {
   }
 
   drawActor(g, L, x, y, ox, oy) {
-    const A = this.A;
+    const A = this.A, AU = window.__audit;
     if (L.act) {
       const a = L.act.a, f0_ = Math.min(L.act.f, a.frames - 1), f = L.act.rev ? a.frames - 1 - f0_ : f0_;
-      if (this.sprite(g, a, L.act.dir, f, L.cast, x, y, ox, oy)) return;
+      if (this.sprite(g, a, L.act.dir, f, L.cast, x, y, ox, oy)) { if (AU && L.pl) AU(L, 'act', a.name, f, false); return; }
+      if (AU && L.pl) AU(L, 'act', a.name, f, true);
     }
     const moving = L.speed > 0.12;
     let a, f = null;
@@ -1413,10 +1423,17 @@ export class LiveMatch {
     }
     else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : L.tired && this.E.ball.dead && A.hands_on_knees ? A.hands_on_knees : A.idle;
     else if (L.runA) a = L.runA;
-    else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : (L.injured && A.limp ? A.limp : L.solo && A.solo_charge ? A.solo_charge : L.tired && !L.boosted && !L.carrier && A.fatigue_jog && L.speed > 1.6 ? A.fatigue_jog : L.boosted && A.sprint ? A.sprint : L.carrier && A.dribble ? A.dribble : A.run);
+    else if (L.injured && A.limp) a = A.limp;
+    else if (L.solo && A.solo_charge) a = A.solo_charge;
+    else if (L.carrier && A.dribble && L.speed > 1.2) a = A.dribble;
+    else if (L.tired && !L.boosted && A.fatigue_jog && L.speed > 1.6) a = A.fatigue_jog;
+    else if (L.boosted && A.sprint && L.speed > 4) a = A.sprint;
+    else a = (L.gait ? L.gait === 'walk' : L.speed < 2.2) && A.walk ? A.walk : (L.gait ? L.gait !== 'run' : L.speed < 5.2) && A.jog ? A.jog : A.run;
     if (!L.mode) L.locoA = a;
     if (f == null) f = moving && L.cyc != null ? Math.floor(L.cyc * a.frames) % a.frames : Math.floor(L.phase) % a.frames;
-    if (!this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy)) this.sprite(g, A.idle, L.dir, 0, L.cast, x, y, ox, oy);
+    const ok = this.sprite(g, a, L.dir, f, L.cast, x, y, ox, oy);
+    if (!ok) this.sprite(g, A.idle, L.dir, 0, L.cast, x, y, ox, oy);
+    if (AU && L.pl) AU(L, L.mode ? 'mode' : 'loco', a.name, f, !ok);
   }
 
   shadow(g, X, Y, w = 9) {
