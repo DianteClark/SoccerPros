@@ -29,10 +29,10 @@ function xiOf(t) {
 
 // seconds a player stays planted, and the fraction of pace he keeps, while the action animation plays
 // (numbers: [secs, 0.1]; down states keep nothing so bodies on the turf never slide)
-const PLANT = { poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.15], intercept: 0.4, shoulder: 0.4,
+const PLANT = { poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.08], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
-  scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.2], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.3], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
+  scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.2], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.05], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], turn_touch: [0.7, 0.1], slide_block: [0.9, 0.3], flick_on: 0.5, sim_dive: [1.6, 0], call: 0.7, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
 const SKILL_NAME = { crossover: 'crossover', stepover: 'step-over', elastico: 'elastico', nutmeg: 'nutmeg', drag_back: 'drag-back', cruyff: 'Cruyff turn', burst_cut: 'burst of pace', roulette: 'roulette', rainbow_flick: 'rainbow flick', fake_shot: 'dummy shot', phantom_step: 'phantom double-touch' };
 
 export class Engine {
@@ -385,6 +385,7 @@ export class Engine {
     }
     if (R.kind === 'penalty' || (R.kind === 'freekick' && R.direct)) {
       if (R.wall) for (const w of R.wall) if (w.p) this.anim(w.p, 'wall_jump');
+      if (R.kind === 'penalty' && !this.so) { this.anim(tk, 'pen_runup'); tk.pendingKick = { t: (this.actT && this.actT.pen_runup) || 0.9, t0: 0.9, fn: () => this.shoot(tk, 'penalty') }; tk.cd = 1.2; return; }   // the stutter, then the strike
       this.shoot(tk, R.kind);
       return;
     }
@@ -420,6 +421,7 @@ export class Engine {
   kickAnimName(pl, kind, tx, ty, abx) {
     const d = hyp(tx - this.ball.x, ty - this.ball.y);
     if (pl.clearNext) { pl.clearNext = false; return 'clear'; }
+    if (kind === 'cross' && pl.s.dribble > 80 && this.r() < 0.25) return 'rabona';
     return kind === 'cross' ? 'cross' : kind === 'long' ? (pl.gk ? (this.restart ? 'goal_kick' : 'punt') : 'lofted') : abx && abx.ab.fx.through ? 'through' : d > 22 ? 'lofted' : 'pass';
   }
   // every shot winds up in the art's own time; the kicker faces the goal through it
@@ -433,7 +435,7 @@ export class Engine {
     pl.kickAim = [tx, ty];
     if (kind === 'throw' || pl.pendingKick) return this.kickNow(pl, tx, ty, kind, target, abx);
     const an = this.kickAnimName(pl, kind, tx, ty, abx);
-    const secs = (this.contactT && this.contactT[an]) || { pass: 0.34, through: 0.25, lofted: 0.47, cross: 0.46, goal_kick: 0.47, punt: 0.45, clear: 0.45 }[an] || 0.3;
+    const secs = (this.contactT && this.contactT[an]) || { rabona: 0.45, pass: 0.34, through: 0.25, lofted: 0.47, cross: 0.46, goal_kick: 0.47, punt: 0.45, clear: 0.45 }[an] || 0.3;
     this.windup(pl, secs, an, () => this.kickNow(pl, tx, ty, kind, target, abx));
   }
   kickNow(pl, tx, ty, kind, target = null, abx = null) {
@@ -463,6 +465,10 @@ export class Engine {
     if (spin) { const T = d / speed; ang -= Math.atan2(0.5 * spin * T * T * 0.8, d); }
     b.owner = null; b.vx = Math.cos(ang) * speed; b.vy = Math.sin(ang) * speed; b.vz = vz; b.z = 0.05; b.spin = spin;
     b.last = pl; b.lastSide = pl.side; b.shot = null; b.pass = { by: pl, to: target, t: this.clock, offside: null };   // 8v8: no offside
+    if (kind === 'ground' && !pl.gk && target && (target.x - pl.x) * this.dirOf(pl.side) > -6 && this.r() < 0.55 + (st.offense || 60) / 400) {
+      const dd = this.dirOf(pl.side), lat = Math.sign(pl.y - target.y) || (pl.y < WID / 2 ? 1 : -1);
+      pl.moveOn = { until: this.clock + 26, tx: clamp(target.x + dd * 9, 3, LEN - 3), ty: clamp(pl.y + lat * 3, 3, WID - 3) };   // go past the receiver for the return
+    }
     if (abx) { b.pass.untouchable = !!fx.untouchable || abx.result === 'break'; b.pass.lockBy = abx.result === 'lock' ? abx.by : null; }
     pl.cd = 0.5;
     if (!pl.preAnim) { pl.plant = Math.max(pl.plant || 0, kind === 'throw' ? 0.6 : 0.45); pl.plantK = Math.min(pl.plantK ?? 1, 0.18); }
@@ -514,7 +520,7 @@ export class Engine {
     if (abx && abx.result === 'lock' && abx.by && !abx.by.gk) {
       const def = abx.by, ang = Math.atan2(pl.y - def.y, pl.x - def.x) + this.r.norm(0, 0.9);
       b.owner = null; b.vx = Math.cos(ang) * 6; b.vy = Math.sin(ang) * 6; b.vz = 1.5; b.last = def; b.shot = null;
-      this.anim(def, def.gk ? 'star_block' : 'block'); this.anim(pl, 'shot_power'); this.stats.shots[pl.side]++;
+      this.anim(def, def.gk ? 'star_block' : hyp(def.x - b.x, def.y - b.y) > 0.8 ? 'slide_block' : 'block'); this.anim(pl, 'shot_power'); this.stats.shots[pl.side]++;
       this.log('block', def.side, def, `Blocked! ${def.p.name} throws himself in the way.`);
       return;
     }
@@ -524,7 +530,7 @@ export class Engine {
     const ty = WID / 2 + side * (GOAL_W / 2 - 0.45 - this.r() * 1.4);
     const tz = 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = (19 + s * 13 + this.r() * 3) * (fx.pace || 1);
-    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.14 + 0.025) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
+    const err = (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.18 + 0.032) * this.r.norm(0, 1) + (d > 18 ? 0.035 * this.r.norm(0, 1) : 0);
     // sidespin: curl from outside the target line back in (finesse), stronger for curl specialists
     const curl = setPiece === 'penalty' ? 0 : (fx.curve ? 1 : this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * this.dirOf(pl.side) * (1.5 + s * 3) * (fx.curve || 1);
     let ang = Math.atan2(ty - b.y, gx - b.x) + err;
@@ -656,7 +662,7 @@ export class Engine {
     }
     // shooting
     const ang = Math.abs(Math.atan2(WID / 2 - pl.y, (gx - pl.x) * d));
-    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 5.0 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.7 : 0) : -1;
+    let shootU = gd < 28 ? (st.shoot / 100) * (1 - gd / 31) * Math.cos(ang) * 4.2 * (1 - this.smallK * 0.12) + (gd < 10 ? 0.7 : 0) : -1;
     if (shootU > 0) {
       // bodies between the ball and the goal mouth
       let blockers = 0;
@@ -928,7 +934,14 @@ export class Engine {
     const pressers = new Set();
     if (b.owner && !b.owner.gk) {
       const ps = this.opps(b.owner).filter(p => !p.gk).sort((a, c) => hyp(a.x - b.x, a.y - b.y) - hyp(c.x - b.x, c.y - b.y));
-      if (ps[0]) pressers.add(ps[0]); if (ps[1] && hyp(ps[1].x - b.x, ps[1].y - b.y) < 10 + this.ment[ps[1].side] * 4) pressers.add(ps[1]);
+      const o = b.owner, dd = this.dirOf(o.side), sp = hyp(o.vx, o.vy);
+      const heavy = hyp(b.x - o.x, b.y - o.y) > 1.1;                               // a loose first touch
+      const backToGoal = sp > 0.8 && (o.vx * dd) / sp < -0.5;                       // running away from our goal... his own
+      const pinned = o.y < 4 || o.y > WID - 4;                                      // trapped on the touchline
+      const trigger = heavy || backToGoal || pinned;
+      o.pressTrig = trigger;
+      if (ps[0]) pressers.add(ps[0]);
+      if (ps[1] && hyp(ps[1].x - b.x, ps[1].y - b.y) < (trigger ? 11 : 7.5) + this.ment[ps[1].side] * 4) pressers.add(ps[1]);
     }
     // no offside in 8v8: each side keeps one defender goal-side of the opponent's deepest attacker
     const cover = [null, null], deep = [null, null];
@@ -1027,12 +1040,33 @@ export class Engine {
       } else if (pressers.has(pl)) {
         const gx = this.ownGoalX(pl.side);
         const first = [...pressers][0] === pl;
-        tx = first ? b.x : b.x + (gx - b.x) * 0.18; ty = first ? b.y : b.y + (WID / 2 - b.y) * 0.18; urgency = first ? 0.95 : 0.8;
+        if (first) { tx = b.x; ty = b.y; urgency = b.owner && b.owner.pressTrig ? 1.1 : 0.95; }
+        else {
+          const c = b.owner, outlet = c ? this.mates(c).filter(m => !m.gk && m !== c).sort((p, q) => hyp(p.x - c.x, p.y - c.y) - hyp(q.x - c.x, q.y - c.y))[0] : null;
+          if (outlet) { tx = c.x + (outlet.x - c.x) * 0.45; ty = c.y + (outlet.y - c.y) * 0.45; } else { tx = b.x + (gx - b.x) * 0.25; ty = b.y + (WID / 2 - b.y) * 0.25; }
+          urgency = c && c.pressTrig ? 1.0 : 0.82;
+        }
         pl.jockey = true;
       } else {
         const att = pl.side === attSide;
         [tx, ty] = this.shape(pl, b.x, b.y, att);
         if (att && b.owner && b.owner !== pl && !pl.gk) [tx, ty] = this.findSpace(pl, tx, ty, b.owner);
+        if (att && b.owner && b.owner !== pl && !pl.gk && hyp(pl.vx, pl.vy) < 1.4 && !(pl.callT > this.clock - 90) && this.r() < dt * 0.25) {
+          const dc = hyp(pl.x - b.owner.x, pl.y - b.owner.y), [, open] = this.nearestOpp(pl);
+          if (dc > 8 && dc < 26 && open > 5) { pl.callT = this.clock; this.anim(pl, 'call'); }
+        }
+        // pass and move: after giving it, run into space past the receiver
+        if (att && pl.moveOn && pl.moveOn.until > this.clock && b.owner && b.owner !== pl) { tx = pl.moveOn.tx; ty = pl.moveOn.ty; urgency = Math.max(urgency, 1.0); }
+        else if (pl.moveOn && pl.moveOn.until <= this.clock) pl.moveOn = null;
+        // overlap: a full-back bombs on outside a team-mate who has it on his flank in the attacking half
+        if (att && b.owner && b.owner !== pl && ROLE_GROUP[pl.role] === 'DF' && !pl.moveOn) {
+          const c = b.owner, dd = this.dirOf(pl.side), sameFlank = Math.abs(c.y - pl.y) < 12 && (c.y < WID * 0.33 || c.y > WID * 0.67);
+          const adv = (c.x - this.ownGoalX(pl.side)) * dd > LEN * 0.5;
+          const isWide = Math.abs(pl.fx - 0.5) > 0.3;
+          if (sameFlank && adv && isWide && this.mates(pl).filter(m => ROLE_GROUP[m.role] === 'DF' && !m.gk).length > 1) {
+            tx = clamp(c.x + dd * 8, 3, LEN - 3); ty = c.y < WID / 2 ? 2.5 : WID - 2.5; urgency = 1.0; pl.overlap = true;
+          } else pl.overlap = false;
+        }
         // the support triangle: the two nearest team-mates offer a safe square ball and a forward diagonal in an open lane
         if (att && b.owner && b.owner !== pl && !pl.gk && b.owner.side === pl.side) {
           const slot = this.supportSlot(pl, b.owner);
@@ -1065,9 +1099,25 @@ export class Engine {
         } else if (pl.dash) pl.dash = null;
         // mark the nearest attacker in my zone when defending
         if (!att) {
-          const mk = this.markOf(pl, tx, ty);
+          let mk = this.markOf(pl, tx, ty);
+          // midfielders screen in front of the back line: they don't drop into it to mark (the defenders have those men)
+          if (ROLE_GROUP[pl.role] !== 'DF') {
+            const og0 = this.ownGoalX(pl.side), dd0 = this.dirOf(pl.side);
+            const line = this.players.filter(q => q.side === pl.side && !q.gk && ROLE_GROUP[q.role] === 'DF').map(q => (q.x - og0) * dd0);
+            if (line.length) {
+              const lineD = line.reduce((x, y) => x + y, 0) / line.length;
+              if (mk && (mk.x - og0) * dd0 < lineD + 5) mk = null;
+              if ((tx - og0) * dd0 < lineD + 6.5) tx = og0 + dd0 * (lineD + 6.5);
+            }
+          }
           if (mk) { const gx = this.ownGoalX(pl.side); tx = tx * 0.4 + (mk.x + (gx - mk.x) * 0.08) * 0.6; ty = ty * 0.4 + mk.y * 0.6; }
           // the back line holds a height set by the ball (it only drops when the ball gets close)
+          if (ROLE_GROUP[pl.role] === 'DF' && !(mk && hyp(mk.x - pl.x, mk.y - pl.y) < 4)) {
+            // hold one line: step up and drop together (each defender's depth leans to the line's median)
+            const og0 = this.ownGoalX(pl.side), dd0 = this.dirOf(pl.side);
+            const line = this.players.filter(q => q.side === pl.side && !q.gk && ROLE_GROUP[q.role] === 'DF').map(q => (q.x - og0) * dd0).sort((p, q) => p - q);
+            if (line.length > 1) { const med = line[line.length >> 1], mine = (tx - og0) * dd0; tx = og0 + dd0 * (mine * 0.45 + med * 0.55); }
+          }
           if (ROLE_GROUP[pl.role] === 'DF') {
             const og = this.ownGoalX(pl.side), dd = this.dirOf(pl.side);
             const ballDepth = (b.x - og) * dd, hold = clamp(ballDepth * 0.5 - 2 + this.ment[pl.side] * 3, 7, 26);
@@ -1159,7 +1209,8 @@ export class Engine {
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
       const a = P[i], c = P[j], dx = c.x - a.x, dy = c.y - a.y;
       const ex = dx * 16, ey = dy * 15, ds = Math.sqrt(ex * ex + ey * ey);
-      const min = a.side === c.side ? 26 : (a.stun > 0 || c.stun > 0 ? 17 : 19);
+      const bl = this.ball, far = hyp(a.x - bl.x, a.y - bl.y) > 9 && hyp(c.x - bl.x, c.y - bl.y) > 9;
+      const min = a.side === c.side ? (far ? 44 : 26) : (a.stun > 0 || c.stun > 0 ? 17 : 19);   // team-mates away from the ball keep their distance
       if (ds < min && ds > 1e-4) {
         const k = (min - ds) / ds / 2;
         a.x -= dx * k; a.y -= dy * k; c.x += dx * k; c.y += dy * k;
@@ -1198,8 +1249,8 @@ export class Engine {
     if (rival && !diving) {                           // they both go up: the winner rises higher, the loser is bumped
       this.anim(best, 'aerial_win'); this.anim(rival, 'aerial_lose'); rival.stun = Math.max(rival.stun, 0.7);
       rival.face = [b.x - rival.x, b.y - rival.y];
-    } else
-    if (scorp) this.anim(best, 'scorpion_clear'); else this.anim(best, diving ? (inBox && b.last && b.last.side === best.side ? 'diving_header' : 'diving_clear') : inBox && b.last && b.last.side === best.side ? 'header_attack' : 'header_defend');
+    } else if (!diving && !scorp && b.last && b.last.side === best.side && !inBox) this.anim(best, 'flick_on');                   // flicked on
+    else if (scorp) this.anim(best, 'scorpion_clear'); else this.anim(best, diving ? (inBox && b.last && b.last.side === best.side ? 'diving_header' : 'diving_clear') : inBox && b.last && b.last.side === best.side ? 'header_attack' : 'header_defend');
     if (inBox && b.last && b.last.side === best.side) {
       // attacking header at goal
       const ty = WID / 2 + (this.r() - 0.5) * (GOAL_W - 1), aim = Math.atan2(ty - b.y, gx - b.x) + ((1 - best.s.shoot / 100) * 0.3 + 0.06) * this.r.norm(0, 1);
@@ -1265,6 +1316,7 @@ export class Engine {
       if (b.z > 0.7) this.anim(best, 'chest');
       else if (intercepting && bd > 1.35) this.anim(best, 'flying_intercept');
       else if (intercepting && bd > 0.75) this.anim(best, 'intercept');
+      else if (hyp(best.vx, best.vy) < 3 && (b.vx * this.dirOf(best.side)) < -2 && this.nearestOpp(best)[1] < 3.5) this.anim(best, 'turn_touch');   // back to goal, man on: turn him
       else if (bs > 7) this.anim(best, 'trap');
     }
     b.owner = best; b.last = best; b.pass = null; b.shot = null; best.cd = 0.45 + this.r() * 0.55 - (best.s.pass + best.s.dribble) / 1000; best.dribble = null;
@@ -1307,6 +1359,10 @@ export class Engine {
       const slide = d > 0.9 || this.r() < 0.25;
       if (dAb && dAb.type === 'power') { this.anim(pl, 'shoulder'); if (this.r() < 0.4) { this.anim(o, 'fall'); o.stun = 1.45; } }
       else if (slide) { this.anim(pl, 'slide_tackle'); pl.stun = 0.75; if (this.r() < 0.5) { this.anim(o, 'fall'); o.stun = 1.45; } }
+      else if (Math.abs(o.x - this.goalX(o.side)) < BOX_D && Math.abs(o.y - WID / 2) < BOX_HW && this.r() < 0.18) {
+        this.anim(pl, 'poke'); this.anim(o, 'sim_dive'); o.stun = 1.6;                 // goes down looking for a penalty
+        this.log('appeal', o.side, o, this.say(`${o.p.name} goes down — nothing given!`, `${o.p.name} appeals for a penalty, the ref waves it away.`));
+      }
       else this.anim(pl, 'poke');
       this.gainSpirit(pl, 8);
       this.log('tackle', pl.side, pl, dAb ? `${pl.p.name} wins it with ${dAb.name}!` : this.say(`${pl.p.name} wins the ball from ${o.p.name}.`, `Superb tackle by ${pl.p.name}!`, `${pl.p.name} dispossesses ${o.p.name}.`, `${o.p.name} is stopped by ${pl.p.name}.`));
@@ -1525,7 +1581,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.32 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.58 + this.smallK * 0.13 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
     let kAbx = null;
     if (s.result === 'break') p *= 0.45;

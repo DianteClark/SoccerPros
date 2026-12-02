@@ -1,0 +1,314 @@
+{
+ "name": "call_for_ball",
+ "durations": [
+  90,
+  80,
+  110,
+  100,
+  110,
+  100,
+  140,
+  160
+ ],
+ "loop": false,
+ "events": {
+  "raise": 1,
+  "wave": 3,
+  "point_feet": 5
+ },
+ "atlas": {
+  "note": "calling for the ball: arm shoots up and waves (f1-4), then points down at the feet (f5-6). For an open team-mate the carrier should look at. Play while standing or drifting; row = facing the carrier."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 10,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    20,
+    40
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": 4,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    150,
+    30,
+    20
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.2
+   ],
+   "lean": 0,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.6
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    175,
+    25,
+    5
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ],
+   "glint": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": 2,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    165,
+    45,
+    20
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.2
+   ],
+   "lean": 0,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    175,
+    15,
+    5
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    40,
+    10,
+    20
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    30,
+    5,
+    10
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    20,
+    40
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  }
+ ]
+}

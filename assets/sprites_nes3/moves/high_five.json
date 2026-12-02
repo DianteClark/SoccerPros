@@ -1,0 +1,348 @@
+{
+ "name": "high_five",
+ "durations": [
+  80,
+  80,
+  90,
+  80,
+  100,
+  90,
+  120,
+  160
+ ],
+ "loop": false,
+ "holds": [
+  7
+ ],
+ "root_m": [
+  0.25,
+  0.25,
+  0.1,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "events": {
+  "jump": 3,
+  "slap": 4,
+  "land": 5
+ },
+ "atlas": {
+  "note": "jumping high five: two team-mates jog in, leap and slap hands (f4, burst between the hands). Both play this move facing each other 0.7 m apart. After a near miss, a big save or a goal.",
+  "partner": {
+   "anim": "high_five",
+   "offset_local_m": [
+    0.7,
+    0.0
+   ],
+   "facing": "opposite",
+   "start_on_frame": 0
+  }
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0.0,
+    0,
+    8.2
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.8,
+     2.0,
+     2.8
+    ],
+    "foot_pitch": 45
+   },
+   "L": {
+    "foot": [
+     2.8,
+     -2.2,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    45,
+    20,
+    85
+   ],
+   "armL": [
+    -45,
+    20,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0.0,
+    0,
+    8.2
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.8,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     -2.8,
+     -2.2,
+     2.8
+    ],
+    "foot_pitch": 45
+   },
+   "armR": [
+    -45,
+    20,
+    85
+   ],
+   "armL": [
+    45,
+    20,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.8
+   ],
+   "lean": 8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.12,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    60,
+    30,
+    60
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    10.6
+   ],
+   "lean": -4,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.0,
+     2.2,
+     3.8
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -2.2,
+     3.8
+    ],
+    "foot_pitch": 40
+   },
+   "armR": [
+    165,
+    20,
+    10
+   ],
+   "armL": [
+    -10,
+    30,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    11.0
+   ],
+   "lean": -6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.2,
+     2.2,
+     4.0
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     -0.2,
+     -2.2,
+     4.0
+    ],
+    "foot_pitch": 40
+   },
+   "armR": [
+    150,
+    10,
+    0
+   ],
+   "armL": [
+    -10,
+    30,
+    40
+   ],
+   "burst": [
+    3.71,
+    5.01,
+    23.09,
+    5
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.8
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.12,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    60,
+    30,
+    40
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  },
+  {
+   "squash": 0.03,
+   "pelvis": [
+    0.0,
+    0.0,
+    7.55
+   ],
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "lean": 9.0,
+   "armL": [
+    0.0,
+    20.0,
+    40.0
+   ],
+   "twist": 0.0,
+   "yaw": 0.0,
+   "roll": 0.0,
+   "armR": [
+    22.5,
+    22.5,
+    40.0
+   ],
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    10,
+    20,
+    40
+   ],
+   "armL": [
+    0,
+    20,
+    40
+   ]
+  }
+ ]
+}

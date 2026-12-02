@@ -19,12 +19,12 @@ const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
 const LIVE_ACT = { crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
-  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', miss_hands: 'miss_hands', wall_jump: 'wall_jump', kneel: 'kneel', cramp: 'cramp', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
+  poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', rabona: 'rabona', turn_touch: 'turn_touch', slide_block: 'slide_block', flick_on: 'flick_on', sim_dive: 'sim_dive', call: 'call', pen_runup: 'pen_runup', miss_hands: 'miss_hands', wall_jump: 'wall_jump', kneel: 'kneel', cramp: 'cramp', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
   parry: 'parry_side', punch: 'punch_clear', goal_kick: 'goal_kick', roll_out: 'roll_out', throw_overarm: 'throw_overarm', smother: 'smother' };
 const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_placed: 3, volley: 2, header_attack: 4, header_defend: 4, poke: 2, clear: 3,
   goal_kick: 3, roll_out: 3, throw_overarm: 3, shoulder: 2, punch: 3, parry: 2, kick: 1 };
-const BALL_DIR = new Set(['aerial_win', 'scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
+const BALL_DIR = new Set(['rabona', 'turn_touch', 'flick_on', 'aerial_win', 'scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
 const FACE_BALL = new Set(['chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
 const FALLBACK_MOVE = { pass: 'driven_pass', shot: 'power_shot', dribble: 'body_feint', defend: 'standing_tackle', keeper: 'keeper_low_dive' };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -364,6 +364,7 @@ export class LiveMatch {
     await Promise.all(Object.entries(NES_BASE).map(async ([k, v]) => { const a = await nesAtlas(v); if (a) A[k] = a; }));
     await Promise.all(Object.entries(NES_LIVE).map(async ([k, v]) => { const a = await nesAtlas(v); if (a) this.L[k] = a; }));
     if (A.ref_card_red) A.ref_card_red = { ...A.ref_card_red, base: A.ref_card_red.base + ':red', cardCol: [228, 0, 88] };
+    if (A.ref_card_sprint) A.ref_card_sprint_red = { ...A.ref_card_sprint, base: A.ref_card_sprint.base + ':red', cardCol: [228, 0, 88] };
     for (const o of this.refs) o.look.runA = o.kind === 'ar' && A.linesman_run ? A.linesman_run : null;
     this.fxShadows = false;
     // skill beats (the frame the defender is beaten on) and how long every action lasts in the art
@@ -376,7 +377,7 @@ export class LiveMatch {
     this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
     // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
     this.E.contactT = {};
-    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw']) {
+    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw', 'rabona']) {
       const a = this.L[LIVE_ACT[n]]; if (!a || !a.contactF) continue;
       this.E.contactT[n] = Math.max(0.18, Math.min(0.7, a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000));
     }
@@ -419,7 +420,7 @@ export class LiveMatch {
       for (const d of ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']) {
         for (let f = 0; f < A.run.frames; f++) jobs.push(this.load(A.run, d, f, cast));
         for (let f = 0; f < A.idle.frames; f++) jobs.push(this.load(A.idle, d, f, cast));
-        for (const g of [A.jog, A.walk, A.sprint, A.dribble, A.backpedal, A.jockey, A.stunned, A.turn_L, A.turn_R, A.sprint_turn, A.sprint_turn_right, this.L.shield, A.solo_charge, A.gk_rush_out, this.L.chase_recover, A.slide_tackle, A.tackled, this.L.whiff_lunge, this.L.dash_burst]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
+        for (const g of [A.jog, A.walk, A.sprint, A.dribble, A.backpedal, A.jockey, A.stunned, A.turn_L, A.turn_R, A.sprint_turn, A.sprint_turn_right, this.L.shield, A.solo_charge, this.L.idle_look_around, A.gk_rush_out, this.L.chase_recover, A.slide_tackle, A.tackled, this.L.whiff_lunge, this.L.dash_burst]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
       }
       await Promise.all(jobs);
       progress && progress(++n / all.length);
@@ -597,13 +598,20 @@ export class LiveMatch {
       if (['foul', 'penalty', 'freekick', 'kickoff'].includes(e.type) && this.speed <= 2) au.whistle();
       else if (e.type === 'halftime') au.whistle('double');
       else if (e.type === 'fulltime') au.whistle('long');
-      if (e.type === 'goal') { au.roar(); if (this.speed <= 2) { this.slowmo = 0.55; this.shake = 0.45; } try { navigator.vibrate && navigator.vibrate([40, 40, 90]); } catch (er) {} }
+      if (e.type === 'save' && this.L.gk_save_roar && Math.random() < 0.5) { const k = this.E.players.find(p => p.gk && p.side === e.team); if (k) { const Lk = this.lookOf(k); setTimeout(() => { if (!Lk.act && this.E.ball.owner === k) Lk.act = { a: this.L.gk_save_roar, f: 0, ft: 0, dir: this.E.dirOf(k.side) > 0 ? 'E' : 'W' }; }, 700); } }
+      if (e.type === 'goal' && this.L.rally_clap) { const cap = this.E.players.filter(p => p.side !== e.team && !p.gk).sort((a, b) => (b.p.ovr || 0) - (a.p.ovr || 0))[0]; if (cap) { const Lc = this.lookOf(cap), rc = this.L.rally_clap; setTimeout(() => { if (!Lc.act) Lc.act = { a: rc, f: 0, ft: 0, dir: Lc.dir, next: rc, then: rc }; }, 2600); } }
+      if (e.type === 'goal') { { const k = this.E.players.find(p => p.gk && p.side !== e.team); if (k && this.L.gk_kick_post && Math.random() < 0.6) { const Lk = this.lookOf(k); setTimeout(() => { if (!Lk.act) Lk.act = { a: this.L.gk_kick_post, f: 0, ft: 0, dir: this.E.dirOf(k.side) > 0 ? 'W' : 'E', hold: true }; }, 1100); } }
+        au.roar(); if (this.speed <= 2) { this.slowmo = 0.55; this.shake = 0.45; } try { navigator.vibrate && navigator.vibrate([40, 40, 90]); } catch (er) {} }
       else if ((e.type === 'post' || e.type === 'bar') && this.speed <= 2) this.shake = Math.max(this.shake || 0, 0.25);
       else if (['save', 'post', 'bar'].includes(e.type) && this.speed <= 2) au.ooh();
       else if (e.type === 'pen') e.scored ? au.cheer(0.45) : au.ooh();
       else if (e.type === 'shot' && e.move && this.speed <= 2) au.cheer(0.18);
       if (e.type === 'foul') this.officialAct(ref, 'ref_whistle');
-      else if (e.type === 'yellow' || e.type === 'red') { if (ref.look.act) ref.look.act.next = this.A['ref_card_' + e.type]; else this.officialAct(ref, 'ref_card_' + e.type); }
+      else if (e.type === 'yellow' || e.type === 'red') {
+        const vp = this.E.players.find(p => p.p.id === e.player), far = vp && Math.hypot(ref.x - vp.x, ref.y - vp.y) > 5 && this.A.ref_card_sprint;
+        const nm = far ? (e.type === 'red' ? 'ref_card_sprint_red' : 'ref_card_sprint') : 'ref_card_' + e.type;
+        if (ref.look.act) ref.look.act.next = this.A[nm] || this.A['ref_card_' + e.type]; else this.officialAct(ref, this.A[nm] ? nm : 'ref_card_' + e.type);
+      }
       else if (e.type === 'pen') { if (!(e.scored ? this.showCard('goal', e.team, { sub: e.text, dur: 1.5 }) : this.showCard('save', 1 - e.team, { sub: e.text, dur: 1.5 }))) this.banner = { text: e.scored ? 'SCORED!' : 'MISSED!', sub: e.text, t: 0, dur: 1.4, big: true }; if (e.scored) this.excite = 2; }
       else if (e.type === 'goal') { this.officialAct(ref, 'ref_point', null, LEN / 2, WID / 2); this.clipPending = 50; this.lastGoalText = `${e.min}'  ${e.text}`; }
       else if (['throw', 'corner', 'goalkick'].includes(e.type)) {
@@ -788,6 +796,13 @@ export class LiveMatch {
     if (L.act) return;
     if (pl.injured && pl.stun > 0.35 && A.injured_down) { L.mode = 'injured'; L.modeA = A.injured_down; L.downed = true; return; }
     if (L.downed && A.get_up) { L.downed = false; L.act = A.side_roll ? { a: A.side_roll, f: 0, ft: 0, dir: L.dir, next: A.get_up, rev: true } : { a: A.get_up, f: 0, ft: 0, dir: L.dir, next: null }; return; }
+    { const R = E.restart;
+      if (R && (R.kind === 'freekick' || R.kind === 'corner') && R.taker === pl && R.placed && (R.kind === 'corner' ? LV.corner_signal : LV.freekick_setup)) { L.fkT = (L.fkT || 0) + dt; const a = R.kind === 'corner' ? LV.corner_signal : LV.freekick_setup; L.mode = 'fk'; L.modeA = a; L.fkF = this.frameAt(a, L.fkT); L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
+      L.fkT = 0;
+      if (pl.gk && R && R.kind === 'freekick' && R.wall && R.side !== pl.side && LV.gk_organise_wall) { L.orgT = (L.orgT || 0) + dt; L.mode = 'fk'; L.modeA = LV.gk_organise_wall; L.fkF = this.frameAt(LV.gk_organise_wall, L.orgT); L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
+      L.orgT = 0;
+      const pg = E.pendingGoal;
+      if (pg && pg.scorer && pg.scorer !== pl && pl.side === pg.side && LV.team_hug && Math.hypot(pl.x - pg.scorer.x, pl.y - pg.scorer.y) < 1.8) { L.mode = 'hug'; L.modeA = pl.p.id % 2 && LV.high_five ? LV.high_five : LV.team_hug; L.dir = dirFromVec((pg.scorer.x - pl.x) * PX, (pg.scorer.y - pl.y) * PY); return; } }
     if (pl.gk && E.restart && E.restart.kind === 'penalty' && E.restart.side !== pl.side && LV.gk_penalty_ready) { L.mode = 'penready'; L.modeA = LV.gk_penalty_ready; L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
     if (pl.stun > 0 && pl.crossed > E.clock && A.stunned) { L.mode = 'stunned'; L.modeA = A.stunned; return; }
     const fxs = (L.svx ?? pl.vx) * PX, fys = (L.svy ?? pl.vy) * PY;
@@ -1495,9 +1510,10 @@ export class LiveMatch {
     if (L.mode && L.modeA) {
       a = L.modeA;
       const n = a.frames, k = Math.floor((L.cyc2 || 0) * n) % n;
-      f = L.mode === 'injured' || L.mode === 'penready' ? Math.floor(this.t * 1000 / 150) % n : L.mode === 'shield' || L.mode === 'stunned' ? Math.floor(this.t * 9) % n : L.rev ? (n - 1 - k) : k;
+      f = L.mode === 'fk' ? L.fkF : L.mode === 'hug' ? 3 + Math.floor(this.t * 9) % Math.max(1, n - 4) : L.mode === 'injured' || L.mode === 'penready' ? Math.floor(this.t * 1000 / 150) % n : L.mode === 'shield' || L.mode === 'stunned' ? Math.floor(this.t * 9) % n : L.rev ? (n - 1 - k) : k;
     }
-    else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : L.tired && this.E.ball.dead && A.hands_on_knees ? A.hands_on_knees : A.idle;
+    else if (!moving) a = L.ready && A.keeper_ready ? A.keeper_ready : L.tired && this.E.ball.dead && A.hands_on_knees ? A.hands_on_knees
+      : L.pl && this.L.idle_look_around && (L.pl.p.id * 7 + Math.floor(this.t / 3.5)) % 3 === 0 ? this.L.idle_look_around : A.idle;      // idle variety: some look around
     else if (L.runA) a = L.runA;
     else if (L.pl && L.pl.gk && A.gk_rush_out && L.speed > 3.6 && !L.carrier) a = A.gk_rush_out;
     else if (L.injured && A.limp) a = A.limp;

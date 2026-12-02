@@ -1,0 +1,400 @@
+{
+ "name": "gk_organise_wall",
+ "durations": [
+  100,
+  90,
+  110,
+  110,
+  110,
+  100,
+  110,
+  140,
+  120,
+  200
+ ],
+ "loop": false,
+ "holds": [
+  9
+ ],
+ "events": {
+  "point": 1,
+  "wave_over": 2,
+  "count": 6,
+  "set": 9
+ },
+ "atlas": {
+  "note": "keeper organising the wall: points at it and waves it across ('one more step!', f1-4), raises a hand to count (f6-7), drops into the set position (f9). Row = facing the wall."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.4
+   ],
+   "lean": 10,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    25,
+    40
+   ],
+   "armL": [
+    0,
+    25,
+    40
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    85,
+    30,
+    5
+   ],
+   "armL": [
+    0,
+    25,
+    40
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    80,
+    70,
+    5
+   ],
+   "armL": [
+    0,
+    25,
+    40
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    85,
+    30,
+    5
+   ],
+   "armL": [
+    0,
+    25,
+    40
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    80,
+    70,
+    5
+   ],
+   "armL": [
+    0,
+    25,
+    40
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.4
+   ],
+   "lean": 10,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    20,
+    25,
+    40
+   ],
+   "armL": [
+    0,
+    25,
+    40
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 4,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    25,
+    40
+   ],
+   "armL": [
+    170,
+    30,
+    10
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 4,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    25,
+    40
+   ],
+   "armL": [
+    160,
+    60,
+    30
+   ],
+   "gloves": true
+  },
+  {
+   "squash": 0.0,
+   "pelvis": [
+    0.0,
+    0.0,
+    7.4
+   ],
+   "R": {
+    "foot": [
+     0.4,
+     2.3,
+     1.0
+    ]
+   },
+   "lean": 9.0,
+   "armL": [
+    102.5,
+    45.0,
+    50.0
+   ],
+   "twist": 0.0,
+   "yaw": 0.0,
+   "roll": 0.0,
+   "armR": [
+    22.5,
+    27.5,
+    55.0
+   ],
+   "L": {
+    "foot": [
+     0.4,
+     -2.3,
+     1.0
+    ]
+   },
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    45,
+    30,
+    70
+   ],
+   "armL": [
+    45,
+    30,
+    70
+   ],
+   "gloves": true
+  }
+ ]
+}

@@ -1,0 +1,349 @@
+{
+ "name": "ref_card_sprint",
+ "durations": [
+  80,
+  80,
+  80,
+  90,
+  70,
+  120,
+  200,
+  400
+ ],
+ "loop": false,
+ "holds": [
+  6,
+  7
+ ],
+ "root_m": [
+  0.0,
+  0.4,
+  0.4,
+  0.3,
+  0.05,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "events": {
+  "arrive": 3,
+  "reach": 4,
+  "show": 5
+ },
+ "atlas": {
+  "note": "referee races in (1.15 m), pulls the card from the pocket (f4) and thrusts it high (f5, hold f7). Card colour = slot `card` (yellow/red), as ref_card. Row = facing the player."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0.0,
+    0,
+    8.2
+   ],
+   "lean": 16,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.8,
+     2.0,
+     2.8
+    ],
+    "foot_pitch": 45
+   },
+   "L": {
+    "foot": [
+     2.8,
+     -2.2,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    45,
+    20,
+    85
+   ],
+   "armL": [
+    -45,
+    20,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0.0,
+    0,
+    8.4
+   ],
+   "lean": 16,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.8,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     -2.8,
+     -2.2,
+     2.8
+    ],
+    "foot_pitch": 45
+   },
+   "armR": [
+    -45,
+    20,
+    85
+   ],
+   "armL": [
+    45,
+    20,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0.0,
+    0,
+    8.2
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.8,
+     2.0,
+     2.8
+    ],
+    "foot_pitch": 45
+   },
+   "L": {
+    "foot": [
+     2.8,
+     -2.2,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    45,
+    20,
+    85
+   ],
+   "armL": [
+    -45,
+    20,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.6,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     -0.8,
+     -2.2,
+     2.0
+    ],
+    "foot_pitch": 30
+   },
+   "armR": [
+    30,
+    20,
+    110
+   ],
+   "armL": [
+    0,
+    25,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 2,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.6,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    10,
+    10,
+    150
+   ],
+   "armL": [
+    0,
+    25,
+    40
+   ],
+   "prop": {
+    "kind": "card",
+    "hand": "R"
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": -6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.6,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    175,
+    6,
+    0
+   ],
+   "armL": [
+    -10,
+    30,
+    40
+   ],
+   "prop": {
+    "kind": "card",
+    "hand": "R"
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": -8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.6,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    178,
+    4,
+    0
+   ],
+   "armL": [
+    -14,
+    30,
+    40
+   ],
+   "prop": {
+    "kind": "card",
+    "hand": "R"
+   }
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": -7,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.6,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    176,
+    5,
+    0
+   ],
+   "armL": [
+    -12,
+    30,
+    40
+   ],
+   "prop": {
+    "kind": "card",
+    "hand": "R"
+   }
+  }
+ ]
+}

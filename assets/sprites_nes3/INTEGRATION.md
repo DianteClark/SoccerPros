@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 127 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 145 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -265,8 +265,36 @@ Every number below comes from that move's `atlas.json`, which is the source of t
 | cel_badge_kiss | 10 | 28x36 (14,30) | one-shot | grab 2, kiss 5, point 8 | - | `fx_over.png` (glint, burst); hold f9 |
 | ref_advantage | 8 | 26x37 (13,30) | one-shot | signal 3 | - | row = direction of play; referee look |
 
+### Batch N: art agent's pick (life details, showpieces, officials)
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| sim_dive | 12 | 36x43 (18,30) | one-shot, `root_local_m` (0.53 m) | clip 1, launch 2, land 5, roll 6, appeal 9 | - | `fx.png`, `fx_over.png`; turned rows S/N; hold f11 |
+| gk_kick_post | 10 | 26x36 (13,30) | one-shot | despair 1, kick 4, hands_on_hips 7 | - | gloves; burst at the boot f4; row = facing the post |
+| ref_card_sprint | 8 | 22x38 (11,31) | one-shot, `root_m` (1.15 m) | arrive 3, reach 4, show 5 | - | card prop (slot `card`); hold f7 |
+| call_for_ball | 8 | 24x36 (12,30) | one-shot | raise 1, wave 3, point_feet 5 | - | `fx_over.png` glint |
+| idle_look_around | 12 | 22x35 (11,29) | loop | - | - | idle variation: hands on hips, looks over each shoulder |
+| high_five | 8 | 28x41 (14,34) | one-shot, `root_m` (0.6 m) | jump 3, slap 4, land 5 | - | burst at the hands; `partner` high_five at [0.7, 0] m, opposite |
+| gk_organise_wall | 10 | 26x35 (13,29) | one-shot | point 1, wave_over 2, count 6, set 9 | - | gloves; row = facing the wall |
+| sliding_block | 10 | 40x41 (20,29) | one-shot, `root_local_m` (0.41 m) | drop 1, slide 2, block_contact 4, release 5, recover 7 | anim until release; launch 11 m/s @ 40° (deflection) | `fx.png`, burst f4; turned rows S/N |
+| chest_volley | 11 | 32x37 (16,29) | one-shot | chest_contact 3, windup_peak 6, contact 7, release 7 | anim until release; launch 27 m/s @ 4° | bursts f3/f7; turned rows S/N |
+| goal_line_clear | 10 | 34x40 (17,30) | one-shot, `root_local_m` (0.26 m) | lunge 3, contact 4, release 4, fall 5, relief 9 | anim until release; launch 15 m/s @ 30° | mirrored rows N/NE (ball from the right there); turned rows S/N |
+| header_flick_on | 8 | 28x39 (14,33) | one-shot | crouch 1, takeoff 2, head_contact 4, release 4, land 6 | anim until release; launch 13 m/s @ 20° BACKWARDS | turned rows S/N |
+
+### Batch O: art agent's pick, part 2
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| rabona_cross | 10 | 28x38 (14,30) | one-shot | plant 2, wrap 3, contact 5, release 5 | anim until release; launch 21 m/s @ 20° (outswinging) | mirrored rows N/NE; turned rows S/N; small burst at contact |
+| cel_backflip | 10 | 40x39 (20,31) | one-shot, `root_local_m` (-0.24 m) | crouch 1, takeoff 2, inverted 4, land 7, salute 8 | - | afterimages f3-5, inverted head f4, burst f8, glint f9; turned rows S/N; real 'backflip' |
+| cel_shush | 8 | 22x36 (11,29) | one-shot, `root_m` (0.55 m) | stop 2, shush 3, turn_to_crowd 5 | - | turned rows S/N; real 'shush' |
+| gk_save_roar | 8 | 26x37 (13,30) | one-shot | coil 1, roar 2, clap_back 6 | - | gloves; glint + dust |
+| rally_clap | 6 | 24x34 (12,28) | loop | clap 1 | - | captain claps above the head turning left/right; burst on claps |
+| corner_signal | 8 | 24x34 (12,28) | one-shot, `root_local_m` (backs off) | signal 2, step_back 4, ready 7 | anim (on the spot) | mirrored rows NW; turned rows S/N; hold f7, then cross / lofted_pass |
+| first_touch_turn | 10 | 30x37 (15,31) | one-shot, `root_local_m`, `end_turn` 4 | touch_R [3], spin 4, away 6 | anim (ball arrives from ahead, leaves the other way) | speed lines; mirrored rows E/SE/NE (spins the other way there; end_turn is still 4) |
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..l>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..o>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.

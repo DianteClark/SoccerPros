@@ -1,0 +1,254 @@
+{
+ "name": "rally_clap",
+ "durations": [
+  140,
+  110,
+  140,
+  140,
+  110,
+  140
+ ],
+ "loop": true,
+ "events": {
+  "clap": 1
+ },
+ "atlas": {
+  "note": "captain's rally (loop): claps above the head turning left then right to gee up the team (small burst on each clap). After conceding, before kick-off, or in the last minutes."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 2,
+   "twist": -12,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    165,
+    40,
+    10
+   ],
+   "armL": [
+    165,
+    40,
+    10
+   ],
+   "head_yaw": -22.5
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.1
+   ],
+   "lean": -4,
+   "twist": -12,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    165,
+    8,
+    10
+   ],
+   "armL": [
+    165,
+    8,
+    10
+   ],
+   "head_yaw": -22.5,
+   "burst": [
+    1.0,
+    0.0,
+    22.0,
+    3
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 2,
+   "twist": -12,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    165,
+    26,
+    10
+   ],
+   "armL": [
+    165,
+    26,
+    10
+   ],
+   "head_yaw": -22.5
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 2,
+   "twist": 12,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    165,
+    40,
+    10
+   ],
+   "armL": [
+    165,
+    40,
+    10
+   ],
+   "head_yaw": 22.5
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.1
+   ],
+   "lean": -4,
+   "twist": 12,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    165,
+    8,
+    10
+   ],
+   "armL": [
+    165,
+    8,
+    10
+   ],
+   "head_yaw": 22.5,
+   "burst": [
+    1.0,
+    0.0,
+    22.0,
+    3
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 2,
+   "twist": 12,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    165,
+    26,
+    10
+   ],
+   "armL": [
+    165,
+    26,
+    10
+   ],
+   "head_yaw": 22.5
+  }
+ ]
+}
