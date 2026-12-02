@@ -1192,7 +1192,7 @@ export class LiveMatch {
   portrait(pl) {
     const L = this.lookOf(pl), a = this.A.idle; if (!a) return null;
     const img = this.req(a, 'S', 0, L.cast); if (!img) return null;
-    return { img, sx: 2, sy: 0, w: 18, h: 20 };
+    return { img, sx: 0, sy: 0, w: a.frame_w, h: a.frame_h };
   }
   drawPortrait(g, pl, cx, cy, h, flip = false) {
     const P = pl && this.portrait(pl); if (!P) return;
@@ -1213,8 +1213,8 @@ export class LiveMatch {
     g.fillStyle = '#0b0f14'; g.fillRect(0, 0, VW, VH);
     for (let i = 0; i < 26; i++) { const y = (i * 53 + t * 900) % (VH + 40) - 20, x = ((i * 131) % VW); g.fillStyle = i % 3 ? rgba(col, 0.55) : 'rgba(255,255,255,0.35)'; g.fillRect(x - 200, y, 160 + (i * 37) % 200, i % 4 ? 2 : 3); }
     if (S.zone) { for (let r = 0; r < 4; r++) { const rr = ((t * 160 + r * 60) % 240) + 20; g.strokeStyle = rgba(col, Math.max(0, 0.7 - rr / 300)); g.lineWidth = 3; g.beginPath(); g.ellipse(VW * split / 2, VH * 0.48, rr * 1.4, rr, 0, 0, Math.PI * 2); g.stroke(); } }
-    const ph = VH * (0.92 + Math.min(0.12, t * 0.08));
-    this.drawPortrait(g, S.pl, VW * split / 2 - (S.other ? 20 : 0), VH * 0.4, ph);
+    const ph = VH * (0.78 + Math.min(0.06, t * 0.05));
+    this.drawPortrait(g, S.pl, VW * split / 2 - (S.other ? 20 : 0), VH * 0.55, ph);
     // eye glint
     if (t > 0.22 && t < 0.6) { const k = 1 - Math.abs(t - 0.4) / 0.2, ex = VW * split / 2 - (S.other ? 20 : 0) + ph * 0.1, ey = VH * 0.4 - ph * 0.12, r = 4 + k * 18;
       g.fillStyle = '#fff'; g.fillRect(ex - r, ey - 1, r * 2, 3); g.fillRect(ex - 1, ey - r, 3, r * 2); g.fillRect(ex - 3, ey - 3, 7, 7); }
@@ -1224,7 +1224,7 @@ export class LiveMatch {
       g.save(); g.beginPath(); g.moveTo(VW * split + 46, 0); g.lineTo(VW, 0); g.lineTo(VW, VH); g.lineTo(VW * split - 34, VH); g.closePath(); g.clip();
       g.fillStyle = '#141824'; g.fillRect(0, 0, VW, VH);
       for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(VW * split, (i * 37 + t * 300) % VH, VW, 1); }
-      this.drawPortrait(g, S.other, VW * (split + 1) / 2 + 10, VH * 0.45, VH * 0.62, true);
+      this.drawPortrait(g, S.other, VW * (split + 1) / 2 + 10, VH * 0.58, VH * 0.6, true);
       g.restore();
       g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(VW * split + 43, 0); g.lineTo(VW * split - 37, VH); g.stroke();
     }
@@ -1371,7 +1371,7 @@ export class LiveMatch {
     // the collision: white flash, a shock ring in both colours, sparks
     if (c.stage === 'impact') {
       const k = c.ts / 0.55, ix = (x1 + x2) / 2, iy = gy - 18 * S;
-      if (c.ts < 0.1) { g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(-10, 0, VW + 20, VH); }
+      if (c.ts < 0.08) { g.fillStyle = `rgba(255,255,255,${0.32 * (1 - c.ts / 0.08)})`; g.fillRect(-10, 0, VW + 20, VH); }
       for (const [col, r0] of [[c1, 0], [c2, 14]]) { g.strokeStyle = rgba(col, 1 - k); g.lineWidth = 3 * S / 3; g.beginPath(); g.ellipse(ix, iy, 20 + r0 + k * 160, 10 + r0 / 2 + k * 70, 0, 0, Math.PI * 2); g.stroke(); }
       for (let i = 0; i < 16; i++) { const an = i / 16 * Math.PI * 2 + i, r = 10 + k * (60 + (i * 13) % 50); g.fillStyle = i % 2 ? rgb(c1) : rgb(c2); g.fillRect(Math.round(ix + Math.cos(an) * r * 1.6), Math.round(iy + Math.sin(an) * r * 0.7), S, S); }
     }
@@ -1842,8 +1842,9 @@ export class LiveMatch {
         }
         if (it.pl === carrier && !this.cut) {
           const X = Math.round(sx(it.pl.x) - ox), Y = Math.round(sy(it.pl.y) - oy) - 38;
-          g.fillStyle = '#111'; g.fillRect(X - 4, Y - 1, 9, 5);
-          g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[it.pl.side].kit.jersey]); g.fillRect(X - 3, Y, 7, 1); g.fillRect(X - 2, Y + 1, 5, 1); g.fillRect(X - 1, Y + 2, 3, 1);
+          const kc = rgb(KIT_COLOURS[this.kitTeam[it.pl.side].kit.jersey]);
+          g.fillStyle = '#0008'; g.fillRect(X - 2, Y + 1, 5, 1); g.fillRect(X - 1, Y + 2, 3, 1); g.fillRect(X, Y + 3, 1, 1);
+          g.fillStyle = kc; g.fillRect(X - 2, Y, 5, 1); g.fillRect(X - 1, Y + 1, 3, 1); g.fillRect(X, Y + 2, 1, 1);
         }
       } else if (it.o) {
         this.drawActor(g, it.o.look, it.o.x, it.o.y, ox, oy);
@@ -1872,8 +1873,9 @@ export class LiveMatch {
       H.clearRect(0, 0, this.hudW, this.hudH);
       if (!this.replay && !(this.cut && !this.cut.shout && this.cut.stage !== 'load')) {
         if ((this.hudChk = (this.hudChk || 0) + 1) % 30 === 0) this.placeHud();
-        const vw = this.VW, vh = this.VH; this.VW = this.hudW; this.VH = this.hudH;
-        try { this.drawHUD(H); } finally { this.VW = vw; this.VH = vh; }
+        const vw = this.VW, vh = this.VH, sf0 = this.safe, hk = this.hudW / vw; this.VW = this.hudW; this.VH = this.hudH;
+        if (sf0) this.safe = { l: Math.round(sf0.l * hk), r: Math.round(sf0.r * hk), t: Math.round(sf0.t * hk), b: Math.round(sf0.b * hk) };
+        try { this.drawHUD(H); } finally { this.VW = vw; this.VH = vh; this.safe = sf0; }
       }
     } else if (!this.replay) this.drawHUD(g);
     if (this.cut) this.drawCut(g);

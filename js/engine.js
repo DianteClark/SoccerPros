@@ -909,7 +909,7 @@ export class Engine {
         const [tx, ty] = this.takerSpot(R);
         if (R.wait > 0.7 && !R.placed) { R.placed = true; Object.assign(b, { x: R.spot[0], y: R.spot[1], z: 0, vx: 0, vy: 0, vz: 0 }); }
         ready = ready && R.placed && hyp(R.taker.x - tx, R.taker.y - ty) < 0.5;
-        if (ready && ['corner', 'penalty', 'freekick'].includes(R.kind) && R.wait < 2.6)
+        if (ready && ['corner', 'penalty', 'freekick'].includes(R.kind) && R.wait < (R.wall || R.kind === 'penalty' ? 2.6 : 1.5))
           ready = this.players.every(p => { if (p === R.taker) return true; const sp = this.setPieceSpot(p, R); return !sp || p.stun > 0 || p.injured || hyp(sp[0] - p.x, sp[1] - p.y) < 2.8; });
         if (R.wait > 4 && R.placed) { R.taker.x = tx; R.taker.y = ty; ready = true; }
       }
