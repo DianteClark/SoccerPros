@@ -1,0 +1,361 @@
+{
+ "name": "fortress_set",
+ "durations": [
+  80,
+  80,
+  70,
+  90,
+  120,
+  140,
+  160,
+  300
+ ],
+ "loop": false,
+ "holds": [
+  5,
+  6,
+  7
+ ],
+ "events": {
+  "stamp": 3,
+  "set": 5
+ },
+ "atlas": {
+  "note": "GK Iron Wall ego (~0.6 s): lifts a boot and STAMPS into a very wide, low base (f3: dust, burst, cracks of energy) with the gloves spread, a steady stone-like aura outline from f3 (tint it grey / granite for the 'iron wall' look). Hold f7."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.6,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.6,
+     1.0
+    ]
+   },
+   "armR": [
+    45,
+    30,
+    70
+   ],
+   "armL": [
+    45,
+    30,
+    70
+   ],
+   "gloves": true
+  },
+  {
+   "armR": [
+    52.5,
+    45.0,
+    55.0
+   ],
+   "lean": 10.0,
+   "yaw": 0.0,
+   "pelvis": [
+    0.0,
+    0.0,
+    7.4
+   ],
+   "twist": 0.0,
+   "roll": 0.0,
+   "R": {
+    "foot": [
+     0.4,
+     2.8,
+     1.6
+    ],
+    "foot_pitch": 20
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.8,
+     1.0
+    ]
+   },
+   "squash": 0.0,
+   "armL": [
+    52.5,
+    45.0,
+    55.0
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.0,
+     2.2
+    ],
+    "foot_pitch": 20
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -3.0,
+     1.0
+    ]
+   },
+   "armR": [
+    60,
+    60,
+    40
+   ],
+   "armL": [
+    60,
+    60,
+    40
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    5.8
+   ],
+   "lean": 16,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.14,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     4.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -4.4,
+     1.0
+    ]
+   },
+   "armR": [
+    40,
+    80,
+    30
+   ],
+   "armL": [
+    40,
+    80,
+    30
+   ],
+   "gloves": true,
+   "dust": [
+    [
+     0,
+     4.6,
+     2.4
+    ],
+    [
+     0,
+     -4.6,
+     2.4
+    ],
+    [
+     2,
+     0,
+     1.6
+    ]
+   ],
+   "burst": [
+    0,
+    4.4,
+    2,
+    4
+   ],
+   "aura_flare": 1,
+   "eyes": 1,
+   "crackle": 6
+  },
+  {
+   "armR": [
+    47.5,
+    76.25,
+    30.0
+   ],
+   "lean": 14.5,
+   "yaw": 0.0,
+   "pelvis": [
+    0.0,
+    0.0,
+    5.95
+   ],
+   "twist": 0.0,
+   "roll": 0.0,
+   "R": {
+    "foot": [
+     0.4,
+     4.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -4.4,
+     1.0
+    ]
+   },
+   "squash": 0.035,
+   "armL": [
+    47.5,
+    76.25,
+    30.0
+   ],
+   "gloves": true,
+   "aura_flare": 1,
+   "eyes": 1,
+   "crackle": 3
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.0
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     4.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -4.4,
+     1.0
+    ]
+   },
+   "armR": [
+    50,
+    75,
+    30
+   ],
+   "armL": [
+    50,
+    75,
+    30
+   ],
+   "gloves": true,
+   "aura_flare": 1,
+   "eyes": 1
+  },
+  {
+   "armR": [
+    50.0,
+    75.5,
+    30.0
+   ],
+   "lean": 14.0,
+   "yaw": 0.0,
+   "pelvis": [
+    0.0,
+    0.0,
+    6.0
+   ],
+   "twist": 0.0,
+   "roll": 0.0,
+   "R": {
+    "foot": [
+     0.4,
+     4.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -4.4,
+     1.0
+    ]
+   },
+   "squash": 0.0,
+   "armL": [
+    50.0,
+    75.5,
+    30.0
+   ],
+   "gloves": true,
+   "aura_flare": 1,
+   "eyes": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.0
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     4.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -4.4,
+     1.0
+    ]
+   },
+   "armR": [
+    50,
+    76,
+    30
+   ],
+   "armL": [
+    50,
+    76,
+    30
+   ],
+   "gloves": true,
+   "aura_flare": 1,
+   "eyes": 1
+  }
+ ]
+}

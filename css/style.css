@@ -417,3 +417,5 @@ select { max-width: 100%; }
 .abchip.t-SSS b { color: #000; }
 @keyframes sssflow { from { background-position: 0 0; } to { background-position: 200% 0; } }
 .sssawake { border: 2px solid #ffd93d; padding: 6px; margin-top: 6px; }
+.buildicon { width: 32px; height: 32px; image-rendering: pixelated; }
+.buildicon.sm { width: 16px; height: 16px; vertical-align: -3px; }

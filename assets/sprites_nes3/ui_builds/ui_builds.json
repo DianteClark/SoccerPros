@@ -1,0 +1,66 @@
+{
+ "note": "16x16 build emblems; badge = slot 'jersey'/'jersey_s', symbol = 'jersey2', outline + white are final. Recolour with assets/sprites_nes3/slots.json like the players (or the team kit). builds_16.png = all 15 in a row (sheet_index).",
+ "size": 16,
+ "builds": {
+  "gk_iron": {
+   "file": "gk_iron.png",
+   "sheet_index": 0
+  },
+  "gk_endure": {
+   "file": "gk_endure.png",
+   "sheet_index": 1
+  },
+  "gk_sweeper": {
+   "file": "gk_sweeper.png",
+   "sheet_index": 2
+  },
+  "gk_commander": {
+   "file": "gk_commander.png",
+   "sheet_index": 3
+  },
+  "df_iron": {
+   "file": "df_iron.png",
+   "sheet_index": 4
+  },
+  "df_ballplayer": {
+   "file": "df_ballplayer.png",
+   "sheet_index": 5
+  },
+  "df_wingback": {
+   "file": "df_wingback.png",
+   "sheet_index": 6
+  },
+  "mf_playmaker": {
+   "file": "mf_playmaker.png",
+   "sheet_index": 7
+  },
+  "mf_visionary": {
+   "file": "mf_visionary.png",
+   "sheet_index": 8
+  },
+  "mf_box": {
+   "file": "mf_box.png",
+   "sheet_index": 9
+  },
+  "mf_destroyer": {
+   "file": "mf_destroyer.png",
+   "sheet_index": 10
+  },
+  "fw_poacher": {
+   "file": "fw_poacher.png",
+   "sheet_index": 11
+  },
+  "fw_dribbler": {
+   "file": "fw_dribbler.png",
+   "sheet_index": 12
+  },
+  "fw_sniper": {
+   "file": "fw_sniper.png",
+   "sheet_index": 13
+  },
+  "fw_speedster": {
+   "file": "fw_speedster.png",
+   "sheet_index": 14
+  }
+ }
+}

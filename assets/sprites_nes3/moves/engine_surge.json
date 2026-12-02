@@ -1,0 +1,472 @@
+{
+ "name": "engine_surge",
+ "durations": [
+  60,
+  60,
+  60,
+  60,
+  60,
+  60,
+  60,
+  60,
+  60,
+  60
+ ],
+ "loop": true,
+ "cycle": "distance",
+ "body_travel_px_per_frame": 5.4,
+ "events": {
+  "push": [
+   0,
+   5
+  ]
+ },
+ "atlas": {
+  "note": "Box-to-Box ego (loop): head-down steam-train sprint, big pumping arms, exhaust puffs of dust behind each push-off (fx.png), eyes and sparks on the tint layers. stride_m like sprint."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.0
+   ],
+   "lean": 32,
+   "twist": 13.31,
+   "roll": 0,
+   "squash": 0.1,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.7,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "L": {
+    "foot": [
+     -0.448,
+     -2.0,
+     6.318
+    ],
+    "foot_pitch": 21.4
+   },
+   "armR": [
+    72.1,
+    14,
+    95
+   ],
+   "armL": [
+    -80.1,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1,
+   "dust": [
+    [
+     -6.0,
+     1.2,
+     1.6
+    ],
+    [
+     -8.0,
+     -0.4,
+     1.2
+    ]
+   ],
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.415
+   ],
+   "lean": 32,
+   "twist": 8.23,
+   "roll": 0,
+   "squash": 0.031,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.7,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 45
+   },
+   "L": {
+    "foot": [
+     0.448,
+     -2.0,
+     6.318
+    ],
+    "foot_pitch": 15.6
+   },
+   "armR": [
+    43.0,
+    14,
+    95
+   ],
+   "armL": [
+    -51.0,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1,
+   "dust": [
+    [
+     -9.0,
+     1.0,
+     2.0
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.085
+   ],
+   "lean": 32,
+   "twist": 0.0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.515,
+     2.0,
+     2.847
+    ],
+    "foot_pitch": 39.1
+   },
+   "L": {
+    "foot": [
+     1.3,
+     -2.0,
+     5.677
+    ],
+    "foot_pitch": 9.7
+   },
+   "armR": [
+    -4.0,
+    14,
+    95
+   ],
+   "armL": [
+    -4.0,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1,
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.085
+   ],
+   "lean": 32,
+   "twist": -8.23,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.019,
+     2.0,
+     4.471
+    ],
+    "foot_pitch": 33.2
+   },
+   "L": {
+    "foot": [
+     2.019,
+     -2.0,
+     4.471
+    ],
+    "foot_pitch": 3.8
+   },
+   "armR": [
+    -51.0,
+    14,
+    95
+   ],
+   "armL": [
+    43.0,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.415
+   ],
+   "lean": 32,
+   "twist": -13.31,
+   "roll": 0,
+   "squash": 0.031,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.3,
+     2.0,
+     5.677
+    ],
+    "foot_pitch": 27.3
+   },
+   "L": {
+    "foot": [
+     2.515,
+     -2.0,
+     2.847
+    ],
+    "foot_pitch": -2.1
+   },
+   "armR": [
+    -80.1,
+    14,
+    95
+   ],
+   "armL": [
+    72.1,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1,
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.0
+   ],
+   "lean": 32,
+   "twist": -13.31,
+   "roll": 0,
+   "squash": 0.1,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.448,
+     2.0,
+     6.318
+    ],
+    "foot_pitch": 21.4
+   },
+   "L": {
+    "foot": [
+     2.7,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "armR": [
+    -80.1,
+    14,
+    95
+   ],
+   "armL": [
+    72.1,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1,
+   "dust": [
+    [
+     -6.0,
+     1.2,
+     1.6
+    ],
+    [
+     -8.0,
+     -0.4,
+     1.2
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.415
+   ],
+   "lean": 32,
+   "twist": -8.23,
+   "roll": 0,
+   "squash": 0.031,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.448,
+     2.0,
+     6.318
+    ],
+    "foot_pitch": 15.6
+   },
+   "L": {
+    "foot": [
+     -2.7,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 45
+   },
+   "armR": [
+    -51.0,
+    14,
+    95
+   ],
+   "armL": [
+    43.0,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1,
+   "dust": [
+    [
+     -9.0,
+     1.0,
+     2.0
+    ]
+   ],
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.085
+   ],
+   "lean": 32,
+   "twist": -0.0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.3,
+     2.0,
+     5.677
+    ],
+    "foot_pitch": 9.7
+   },
+   "L": {
+    "foot": [
+     -2.515,
+     -2.0,
+     2.847
+    ],
+    "foot_pitch": 39.1
+   },
+   "armR": [
+    -4.0,
+    14,
+    95
+   ],
+   "armL": [
+    -4.0,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.085
+   ],
+   "lean": 32,
+   "twist": 8.23,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.019,
+     2.0,
+     4.471
+    ],
+    "foot_pitch": 3.8
+   },
+   "L": {
+    "foot": [
+     -2.019,
+     -2.0,
+     4.471
+    ],
+    "foot_pitch": 33.2
+   },
+   "armR": [
+    43.0,
+    14,
+    95
+   ],
+   "armL": [
+    -51.0,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1,
+   "crackle": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.415
+   ],
+   "lean": 32,
+   "twist": 13.31,
+   "roll": 0,
+   "squash": 0.031,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.515,
+     2.0,
+     2.847
+    ],
+    "foot_pitch": -2.1
+   },
+   "L": {
+    "foot": [
+     -1.3,
+     -2.0,
+     5.677
+    ],
+    "foot_pitch": 27.3
+   },
+   "armR": [
+    72.1,
+    14,
+    95
+   ],
+   "armL": [
+    -80.1,
+    14,
+    95
+   ],
+   "speed": 2,
+   "eyes": 1
+  }
+ ]
+}

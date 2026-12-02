@@ -150,6 +150,46 @@
     6
    ],
    "draw": "cold-weather breath puff from the mouth: anchor at the head (head point from hitboxes.json) offset 2 px towards the facing; flip for W-facing rows; every ~1.2 s per player in snow"
+  },
+  "mud_splash": {
+   "file": "mud_splash.png",
+   "frame_w": 18,
+   "frame_h": 14,
+   "frames": 6,
+   "durations": [
+    45,
+    45,
+    45,
+    45,
+    45,
+    45
+   ],
+   "loop": false,
+   "anchor": [
+    9,
+    12
+   ],
+   "draw": "brown mud flicked up behind a planted/pushing foot on worn or wet pitches; anchor = ground point at the heel"
+  },
+  "grass_divot": {
+   "file": "grass_divot.png",
+   "frame_w": 18,
+   "frame_h": 14,
+   "frames": 6,
+   "durations": [
+    45,
+    45,
+    45,
+    45,
+    45,
+    45
+   ],
+   "loop": false,
+   "anchor": [
+    9,
+    12
+   ],
+   "draw": "grass + soil divot kicked up by a hard plant, slide or shot; anchor = ground point at the foot"
   }
  }
 }

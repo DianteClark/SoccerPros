@@ -644,7 +644,7 @@ export class Engine {
     const tg = hyp(gk.x - tx, gk.y - ty) / ((gk.vmax || 6) * 1.05);
     const ta = target ? hyp(target.x - tx, target.y - ty) / (target.vmax || 7) : 9;
     const brave = gk.p.build === 'gk_sweeper' ? 1.6 : 1.2 + ((gk.s.position || 60) - 60) / 100;
-    if (gk.ego === 'sweep' && this.egoReady(gk) && this.egoMoment(gk) && tg < ta * 3) { this.startEgo(gk, 'sweep'); this.anim(gk, 'sweeper_charge'); gk.boost = { k: 1.45, t: 3 }; gk.commit = { x: tx, y: ty, until: this.clock + 30 }; this.flagCut(gk, false); return; }
+    if (gk.ego === 'sweep' && this.egoReady(gk) && this.egoMoment(gk) && tg < ta * 3) { this.startEgo(gk, 'sweep'); gk.boost = { k: 1.45, t: 3 }; gk.commit = { x: tx, y: ty, until: this.clock + 30 }; this.flagCut(gk, false); return; }
     if (tg < ta * brave) gk.commit = { x: tx, y: ty, until: this.clock + 30 };
   }
 
@@ -782,7 +782,7 @@ export class Engine {
     }
     if (k === 'engine' && gd < 60) {
       this.startEgo(pl, k); pl.stamina = 1; pl.boost = { k: 1.32, t: 6 }; pl.soloUntil = this.clock + 60; pl.engineUntil = this.clock + 70;
-      this.anim(pl, 'engine_surge'); this.flagCut(pl, false); pl.dribble = [d, 0]; pl.cd = 0.25; return true;
+      this.flagCut(pl, false); pl.dribble = [d, 0]; pl.cd = 0.25; return true;
     }
     if (k === 'gauntlet' && ahead >= 2 && gd < 60) {
       this.startEgo(pl, k);

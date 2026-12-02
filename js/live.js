@@ -1682,6 +1682,9 @@ export class LiveMatch {
     else if (L.pl && L.pl.gk && A.gk_rush_out && L.speed > 3.6 && !L.carrier) a = A.gk_rush_out;
     else if (L.injured && A.limp) a = A.limp;
     else if (L.keepy && this.L.keepy_uppy) a = this.L.keepy_uppy;
+    else if (pl.engineUntil > E.clock && L.speed > 3 && this.L.engine_surge) a = this.L.engine_surge;                      // Engine Surge: steam-train running
+    else if (pl.gk && pl.commit && pl.ego === 'sweep' && pl.egoT != null && E.clock - pl.egoT < 40 && L.speed > 2.5 && this.L.sweeper_charge) a = this.L.sweeper_charge;
+    else if (pl.gk && pl.endureUntil > E.clock && L.speed < 0.6 && this.L.endurance_breath) a = this.L.endurance_breath;   // Unbreakable: calm breathing
     else if (L.battle && this.L.shoulder_battle && !L.egoCarry) a = this.L.shoulder_battle;
     else if (L.egoCarry && this.L.ego_dribble && L.speed > 1.2) a = this.L.ego_dribble;
     else if (L.ego && this.L.ego_aura_run && L.speed > 3) a = this.L.ego_aura_run;

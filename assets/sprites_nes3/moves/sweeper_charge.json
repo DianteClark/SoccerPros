@@ -1,0 +1,458 @@
+{
+ "name": "sweeper_charge",
+ "durations": [
+  60,
+  60,
+  60,
+  60,
+  60,
+  60,
+  60,
+  60,
+  60,
+  60
+ ],
+ "loop": true,
+ "cycle": "distance",
+ "body_travel_px_per_frame": 4.6,
+ "events": {},
+ "atlas": {
+  "note": "GK Sweeper ego (loop): the explosive rush off the line - gk_rush_out stride, lower lean, gloves spread, aura afterimages, eyes, speed lines and dust."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.1
+   ],
+   "lean": 26,
+   "twist": 5.71,
+   "roll": 0,
+   "squash": 0.06,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     4.6,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "L": {
+    "foot": [
+     -1.689,
+     -2.0,
+     5.065
+    ],
+    "foot_pitch": 22.0
+   },
+   "armR": [
+    24.5,
+    60,
+    60
+   ],
+   "armL": [
+    -32.5,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2,
+   "dust": [
+    [
+     -5.0,
+     1.0,
+     1.8
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.411
+   ],
+   "lean": 26,
+   "twist": 3.53,
+   "roll": 0,
+   "squash": 0.019,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.0,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -2.0,
+     5.4
+    ],
+    "foot_pitch": 16.0
+   },
+   "armR": [
+    13.6,
+    60,
+    60
+   ],
+   "armL": [
+    -21.6,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.914
+   ],
+   "lean": 26,
+   "twist": 0.0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -4.6,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     1.689,
+     -2.0,
+     5.065
+    ],
+    "foot_pitch": 10.0
+   },
+   "armR": [
+    -4.0,
+    60,
+    60
+   ],
+   "armL": [
+    -4.0,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.914
+   ],
+   "lean": 26,
+   "twist": -3.53,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -4.205,
+     2.0,
+     2.684
+    ],
+    "foot_pitch": 34.0
+   },
+   "L": {
+    "foot": [
+     3.162,
+     -2.0,
+     4.111
+    ],
+    "foot_pitch": 4.0
+   },
+   "armR": [
+    -21.6,
+    60,
+    60
+   ],
+   "armL": [
+    13.6,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.411
+   ],
+   "lean": 26,
+   "twist": -5.71,
+   "roll": 0,
+   "squash": 0.019,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -3.162,
+     2.0,
+     4.111
+    ],
+    "foot_pitch": 28.0
+   },
+   "L": {
+    "foot": [
+     4.205,
+     -2.0,
+     2.684
+    ],
+    "foot_pitch": -2.0
+   },
+   "armR": [
+    -32.5,
+    60,
+    60
+   ],
+   "armL": [
+    24.5,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.1
+   ],
+   "lean": 26,
+   "twist": -5.71,
+   "roll": 0,
+   "squash": 0.06,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.689,
+     2.0,
+     5.065
+    ],
+    "foot_pitch": 22.0
+   },
+   "L": {
+    "foot": [
+     4.6,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "armR": [
+    -32.5,
+    60,
+    60
+   ],
+   "armL": [
+    24.5,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2,
+   "dust": [
+    [
+     -5.0,
+     1.0,
+     1.8
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.411
+   ],
+   "lean": 26,
+   "twist": -3.53,
+   "roll": 0,
+   "squash": 0.019,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.0,
+     2.0,
+     5.4
+    ],
+    "foot_pitch": 16.0
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    -21.6,
+    60,
+    60
+   ],
+   "armL": [
+    13.6,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.914
+   ],
+   "lean": 26,
+   "twist": -0.0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.689,
+     2.0,
+     5.065
+    ],
+    "foot_pitch": 10.0
+   },
+   "L": {
+    "foot": [
+     -4.6,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 40
+   },
+   "armR": [
+    -4.0,
+    60,
+    60
+   ],
+   "armL": [
+    -4.0,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.914
+   ],
+   "lean": 26,
+   "twist": 3.53,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     3.162,
+     2.0,
+     4.111
+    ],
+    "foot_pitch": 4.0
+   },
+   "L": {
+    "foot": [
+     -4.205,
+     -2.0,
+     2.684
+    ],
+    "foot_pitch": 34.0
+   },
+   "armR": [
+    13.6,
+    60,
+    60
+   ],
+   "armL": [
+    -21.6,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.411
+   ],
+   "lean": 26,
+   "twist": 5.71,
+   "roll": 0,
+   "squash": 0.019,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     4.205,
+     2.0,
+     2.684
+    ],
+    "foot_pitch": -2.0
+   },
+   "L": {
+    "foot": [
+     -3.162,
+     -2.0,
+     4.111
+    ],
+    "foot_pitch": 28.0
+   },
+   "armR": [
+    24.5,
+    60,
+    60
+   ],
+   "armL": [
+    -32.5,
+    60,
+    60
+   ],
+   "gloves": true,
+   "speed": 2,
+   "eyes": 2,
+   "aura_trail": 2
+  }
+ ]
+}

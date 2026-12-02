@@ -312,7 +312,7 @@ const GRADES_INFO = [['S', 90, 100], ['A', 80, 89], ['B', 70, 79], ['C', 60, 69]
 function heroPanel(p, redraw) {
   const b = buildOf(p), keys = p.role === 'GK' ? GK_STATS : OUTFIELD_STATS, labels = p.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
   const need = CAMP.XP_NEED(p.level || 1), box = el('div', { class: 'heropanel' });
-  box.append(el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, el('b', {}, `★ ${p.name}`), b ? el('span', { class: 'buildtag' }, b.name) : '',
+  box.append(el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, el('b', {}, `★ ${p.name}`), b ? el('span', { class: 'buildtag' }, el('img', { class: 'buildicon sm', src: `assets/sprites_nes3/ui_builds/${p.build}.png`, alt: '' }), ' ', b.name) : '',
     el('span', {}, gradeEl(overall(p)), ` ${overall(p)}`)),
     (() => { const ek = egoKind(p); return el('div', { class: 'dim', style: 'font-size:11px;margin-top:2px' }, ek ? ['Ego: ', el('b', {}, EGO[ek].name.replace('Ego: ', ''))] : `Ego: unlocks at 85 ${OUTFIELD_LABELS[egoStatFor(p)] || GK_LABELS[egoStatFor(p)]}${p.role === 'GK' ? ' or Reaction' : ''}`,
       ' · ', p.sss ? ['SSS: ', sssChip(p, true)] : overall(p) >= 90 ? 'SSS: can awaken (big moments)' : 'SSS: needs overall S (90)'); })(),
@@ -375,7 +375,7 @@ function campaignCreate(s) {
       ...CAMP.ROLES.map(ro => el('button', { class: 'small' + (heroDraft.role === ro ? ' on' : ''), onclick: () => { const nm = heroDraft.name, lk = heroDraft.look; heroDraft = CAMP.newHero(ro); heroDraft.name = nm; heroDraft.look = lk; draw(); } }, ro)));
     const labels = heroDraft.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
     const buildRow = el('div', { class: 'buildgrid' }, ...buildsFor(heroDraft.role).map(b => el('div', { class: 'buildcard' + (heroDraft.build === b.id ? ' on' : ''), onclick: () => { CAMP.setBuild(heroDraft, b.id); draw(); } },
-      el('b', {}, b.name), el('div', { class: 'dim', style: 'font-size:11px' }, 'Core: ', b.core.map(k => labels[k]).join(' + '), ` · grows ${labels[b.support]}`),
+      el('div', { class: 'row', style: 'gap:6px' }, el('img', { class: 'buildicon', src: `assets/sprites_nes3/ui_builds/${b.id}.png`, alt: '' }), el('b', {}, b.name)), el('div', { class: 'dim', style: 'font-size:11px' }, 'Core: ', b.core.map(k => labels[k]).join(' + '), ` · grows ${labels[b.support]}`),
       el('div', { style: 'font-size:12px' }, b.desc), el('div', { class: 'dim', style: 'font-size:11px' }, 'Traits: ', b.traits.map(t => `${TRAITS[t].name} (Lv ${TRAITS[t].lv})`).join(', ')))));
     const card = el('div', { class: 'panel herobuild' }, el('h2', {}, 'Your player'), roleRow, el('div', { class: 'dim', style: 'margin-top:8px' }, 'Build'), buildRow,
       el('div', { class: 'row', style: 'gap:14px;margin-top:10px;align-items:flex-start' }, el('div', {}, pcard(heroDraft, kit),

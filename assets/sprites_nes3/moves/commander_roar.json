@@ -1,0 +1,293 @@
+{
+ "name": "commander_roar",
+ "durations": [
+  100,
+  120,
+  90,
+  120,
+  120,
+  120
+ ],
+ "loop": false,
+ "events": {
+  "coil": 1,
+  "roar": 2,
+  "loop_from": 3
+ },
+ "atlas": {
+  "note": "GK Commander ego: coils, then both arms up roaring with a burst and expanding shockwave rings (fx_tint_over), eyes blazing. Loop f3-5 (atlas.loop_from).",
+  "loop_from": 3
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.6,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.6,
+     1.0
+    ]
+   },
+   "armR": [
+    45,
+    30,
+    70
+   ],
+   "armL": [
+    45,
+    30,
+    70
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.6
+   ],
+   "lean": 22,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.08,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -3.2,
+     1.0
+    ]
+   },
+   "armR": [
+    10,
+    40,
+    120
+   ],
+   "armL": [
+    10,
+    40,
+    120
+   ],
+   "gloves": true,
+   "eyes": 2,
+   "crackle": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": -14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -3.4,
+     1.0
+    ]
+   },
+   "armR": [
+    165,
+    35,
+    10
+   ],
+   "armL": [
+    165,
+    35,
+    10
+   ],
+   "gloves": true,
+   "ring": [
+    0,
+    0,
+    10
+   ],
+   "eyes": 2,
+   "crackle": 3,
+   "burst": [
+    0,
+    0,
+    26,
+    6
+   ],
+   "dust": [
+    [
+     0,
+     4.0,
+     1.8
+    ],
+    [
+     0,
+     -4.0,
+     1.8
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.9
+   ],
+   "lean": -16,
+   "twist": 0,
+   "roll": 2,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -3.4,
+     1.0
+    ]
+   },
+   "armR": [
+    168,
+    38,
+    8
+   ],
+   "armL": [
+    162,
+    32,
+    12
+   ],
+   "gloves": true,
+   "ring": [
+    0,
+    0,
+    15
+   ],
+   "eyes": 2,
+   "crackle": 3
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": -15,
+   "twist": 0,
+   "roll": -2,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -3.4,
+     1.0
+    ]
+   },
+   "armR": [
+    162,
+    32,
+    12
+   ],
+   "armL": [
+    168,
+    38,
+    8
+   ],
+   "gloves": true,
+   "ring": [
+    0,
+    0,
+    8
+   ],
+   "eyes": 2,
+   "crackle": 3
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.9
+   ],
+   "lean": -16,
+   "twist": 0,
+   "roll": 2,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -3.4,
+     1.0
+    ]
+   },
+   "armR": [
+    168,
+    38,
+    8
+   ],
+   "armL": [
+    162,
+    32,
+    12
+   ],
+   "gloves": true,
+   "ring": [
+    0,
+    0,
+    13
+   ],
+   "eyes": 2,
+   "crackle": 3
+  }
+ ]
+}

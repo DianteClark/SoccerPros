@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 209 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 218 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -399,8 +399,25 @@ Weather FX in `fx_weather/` (`fx_weather.json`; `tools/fx_weather.py`).
 `assets/stadium` (same stadium.json slots / file entries; `tools/stands.py`). Pairs with the pitch arenas are listed
 in `assets/stadium/arenas/arenas.json`.
 
+### Batch T: per-build Ego signatures (glow on fx_tint / fx_tint_over)
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| predator_snap | 8 | 34x41 (17,32) | one-shot, distance `stride_m` 3.255 | crouch 1, flash 2, finish_pose 4 | - |  |
+| tiki_one_two | 8 | 30x38 (15,31) | one-shot, `root_local_m` [0.55, 0.0] m | call 1, contact 2, release 2, go 3 | launch 13 m/s @ 0° | mirrored rows N/NE |
+| engine_surge | 10 | 30x40 (15,31) | loop, distance `stride_m` 3.375 | push [0, 5] | - |  |
+| hunter_lunge | 10 | 38x41 (19,28) | one-shot, `root_local_m` [0.44, 0.0] m | stalk 1, lunge 2, contact 4, steal_window [2, 5], control 8 | - | mirrored rows N |
+| overlap_whip | 10 | 30x38 (15,29) | one-shot | contact 5, release 5, plant 2, windup_peak 4 | launch 25 m/s @ 16° | mirrored rows NE |
+| commander_roar | 6 | 34x42 (17,32) | one-shot | coil 1, roar 2, loop_from 3 | - | ; loop_from 3 |
+| fortress_set | 8 | 32x38 (16,29) | one-shot | stamp 3, set 5 | - |  |
+| sweeper_charge | 10 | 30x39 (15,31) | loop, distance `stride_m` 2.875 | - | - |  |
+| endurance_breath | 8 | 28x38 (14,30) | loop | inhale 0, exhale 4 | - |  |
+
+UI build emblems: `ui_builds/<build_id>.png` (16x16) + `builds_16.png` strip + `ui_builds.json` (badge = jersey/jersey_s
+slots, symbol = jersey2, outline/white final). Footstep FX `fx_weather/mud_splash.png`, `grass_divot.png`.
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..q|r1|s>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..q|r1|s|t>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch P adds tint keys `aura_trail`, `aura_flare`, `eyes`, `crackle`, `ring` and `vanish` (fx_tint layers; `tools/fx_sss.py` builds `fx_sss/`). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.

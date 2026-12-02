@@ -184,9 +184,38 @@ def breath():
               "towards the facing; flip for W-facing rows; every ~1.2 s per player in snow")
 
 
+# ---------------------------------------------------------------- batch T: footstep kick-ups
+def _kickup(name, cols, clod, seed, note):
+    N = 6
+    r = np.random.default_rng(seed)
+    parts = [(r.uniform(-0.9, 0.9), r.uniform(1.2, 2.6), int(r.integers(len(cols))), r.random() < clod) for _ in range(9)]
+    frames = []
+    for f in range(N):
+        im = np.zeros((14, 18, 4), np.uint8)
+        t = f + 1
+        for (vx, vy, c, big) in parts:
+            x = int(round(9 + vx * t * 1.6))
+            y = int(round(12 - vy * t + 0.35 * t * t))
+            if 0 <= x < 18 and 0 <= y < 14 and f < 5:
+                im[y, x] = cols[c] + (255,)
+                if big and x + 1 < 18:
+                    im[y, x + 1] = cols[min(len(cols) - 1, c + 1)] + (255,)
+        frames.append(im)
+    save(name, frames, durations=[45] * N, loop=False, anchor=[9, 12], draw=note)
+
+
+def kickups():
+    _kickup("mud_splash", [(120, 88, 56), (96, 68, 42), (70, 50, 32)], 0.5, 71,
+            "brown mud flicked up behind a planted/pushing foot on worn or wet pitches; anchor = ground point at the heel")
+    _kickup("grass_divot", [(80, 150, 56), (60, 120, 44), (110, 84, 52)], 0.35, 72,
+            "grass + soil divot kicked up by a hard plant, slide or shot; anchor = ground point at the foot")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for fn in (rain, splash, snowfall, heat_shimmer, fog, puddles, slush, breath):
+    for fn in (rain, splash, snowfall, heat_shimmer, fog, puddles, slush, breath, kickups):
         fn()
     json.dump({"note": "NES3 weather FX (final colours). Sizes in 1x sprite px; draw at 2x.", "fx": META},
               open(os.path.join(OUT, "fx_weather.json"), "w"), indent=1)
+
+
