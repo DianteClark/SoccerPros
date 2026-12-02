@@ -31,7 +31,10 @@ const LIVE_ACT = { predator_snap: 'predator_snap', tiki_one_two: 'tiki_one_two',
 const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_placed: 3, volley: 2, header_attack: 4, header_defend: 4, poke: 2, clear: 3,
   goal_kick: 3, roll_out: 3, throw_overarm: 3, shoulder: 2, punch: 3, parry: 2, kick: 1 };
 const BALL_DIR = new Set(['knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'flying_volley', 'header_down', 'rabona', 'turn_touch', 'flick_on', 'aerial_win', 'scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
-const FACE_BALL = new Set(['chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
+// acts drawn while running (gait-like sheets): never cut short for moving
+const MOVING_ACT = /^(run|sprint|jog|walk|dribble|solo_charge|fatigue_jog|limp|ego_|engine_surge|sweeper_charge|shoulder_battle|run_start|chase_recover|dash|burst|slide|tackle|diving|flying|gk_|keeper_dive|sss_flash|cel_|backpedal|jockey|set_shuffle|ar_|ref_|sprint_turn|keepy|interception_dive|hunter|tiki|predator|overlap|awaken|aura)/;
+const HEAD_ACT = new Set(['header', 'header_attack', 'header_defend', 'header_down', 'flick_on', 'aerial_win', 'aerial_lose', 'diving_header', 'diving_clear']);
+const FACE_BALL = new Set(['slide_tackle', 'whiff', 'chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const STEP = 1 / 60;
 const DIR_I = { E: 0, SE: 1, S: 2, SW: 3, W: 4, NW: 5, N: 6, NE: 7 };
@@ -408,6 +411,7 @@ export class LiveMatch {
       const a = this.L[LIVE_ACT[n]]; if (!a || !a.contactF) continue;
       this.E.contactT[n] = Math.max(0.18, Math.min(n.startsWith('ego') || n.startsWith('sss') ? 1.2 : 0.7, a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000));
     }
+    if (A.throw_in && A.throw_in.contactF) this.E.contactT.throw = Math.max(0.25, Math.min(0.9, A.throw_in.durations.slice(0, A.throw_in.contactF).reduce((x, y) => x + y, 0) / 1000));
     if (this.E.weather.night) { try { this.glow = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = (this.stadium && this.stadium.dir || 'assets/stadium/') + 'light_glow.png'; }); } catch (e) { this.glow = null; } }
     // NES3 ball (5 px, 2 roll frames) + its shadow
     try {
@@ -787,12 +791,18 @@ export class LiveMatch {
           if (L.act.f >= L.act.a.frames && L.act.holdEnd && E.pendingGoal) { L.act.f = L.act.a.frames - 1; L.act.ft = 0; break; }   // a pose held while the celebration lasts
           if (L.act.f >= L.act.a.frames) {
             if (L.act.endTurn) { const i = DIRS8.indexOf(L.act.dir); L.dir = DIRS8[(i + L.act.endTurn + 8) % 8]; L.cand = null; }
-            L.act = L.act.next ? { a: L.act.next, f: 0, ft: 0, dir: L.act.dir } : null;
+            this.chainAct(L);
           }
         }
+        // a planted follow-through never slides across the grass: once the touch is done and he is
+        // running again, hand straight back to the run cycle
+        if (L.act && !L.act.hold && !L.act.holdEnd && !pl.rootAct && !pl.lunge && !pl.diveFly && !MOVING_ACT.test(L.act.a.name || '')) {
+          const cf = L.act.a.contactF, past = cf != null ? L.act.f > cf : L.act.f >= 2, rsp = Math.hypot(pl.vx, pl.vy);
+          if (past && rsp > 1.5 && !(pl.plant > 0)) L.act = null;
+        } else if (L.act && /^cel_/.test(L.act.a.name || '') && !/slide|cartwheel|airplane|knee/.test(L.act.a.name) && Math.hypot(pl.vx, pl.vy) > 2) L.act = null;   // a standing celebration ends when he jogs off
       }
       // smoothed velocity: the AI re-targets every few frames, raw velocity jitters
-      const kv = 1 - Math.exp(-dt / 0.1);
+      const kv = 1 - Math.exp(-dt / 0.07);
       L.svx = (L.svx ?? pl.vx) + (pl.vx - (L.svx ?? pl.vx)) * kv; L.svy = (L.svy ?? pl.vy) + (pl.vy - (L.svy ?? pl.vy)) * kv;
       const sp = Math.hypot(L.svx, L.svy);
       // facing: where he runs; the ball when standing, jockeying or drifting slowly into position
@@ -832,12 +842,16 @@ export class LiveMatch {
       L.phase += Math.max(sp, 3.2) * dt * (8 / 3.9) * (sp > 0.35 ? 1 : 0) + (sp <= 0.35 ? dt * 4 : 0);
     }
     // goal celebration
-    if (E.pendingGoal && E.pendingGoal.scorer && !this.celebrated) {
-      this.celebrated = E.pendingGoal;
+    if (E.pendingGoal && E.pendingGoal.scorer && this.celebrated !== E.pendingGoal) {
       const pl = E.pendingGoal.scorer, L = this.lookOf(pl);
       const egoGoal = pl.egoT != null && E.clock - pl.egoT < 90 && this.L.cel_ego_pose;
-      const a = egoGoal ? this.L.cel_ego_pose : this.A[CELEB[Math.floor(Math.random() * CELEB.length)]];
-      if (a && pl.side === E.pendingGoal.side) L.act = { a, f: 0, ft: 0, dir: pl.side ? 'SW' : 'SE', hold: true, holdEnd: egoGoal || a.name === 'cel_slide_pose', loopFrom: egoGoal ? (a.loop_from ?? 8) : null };
+      if (this.celPick && this.celPick.g !== E.pendingGoal) this.celPick = null;
+      const a = (this.celPick || (this.celPick = { g: E.pendingGoal, a: egoGoal ? this.L.cel_ego_pose : this.A[CELEB[Math.floor(Math.random() * CELEB.length)]] })).a;
+      // a standing pose waits until he has pulled up (a slide or a run plays straight away)
+      if (this.celPick.w == null) this.celPick.w = this.t;
+      const ready = !a || /slide|cartwheel|airplane|knee/.test(a.name || '') || Math.hypot(pl.vx, pl.vy) < 1.4 || this.t - this.celPick.w > 1.2;
+      if (ready) this.celebrated = E.pendingGoal;
+      if (a && ready && pl.side === E.pendingGoal.side) L.act = { a, f: 0, ft: 0, dir: pl.side ? 'SW' : 'SE', hold: true, holdEnd: egoGoal || a.name === 'cel_slide_pose', loopFrom: egoGoal ? (a.loop_from ?? 8) : null };
     }
     if (!E.pendingGoal) this.celebrated = null;
   }
@@ -1008,8 +1022,14 @@ export class LiveMatch {
     L.act.ft += dt * 1000 * (L.act.rate || 1);
     while (L.act && L.act.ft >= L.act.a.durations[L.act.f]) {
       L.act.ft -= L.act.a.durations[L.act.f]; L.act.f++;
-      if (L.act.f >= L.act.a.frames) L.act = L.act.next ? { a: L.act.next, f: 0, ft: 0, dir: L.act.dir, next: L.act.then || null } : null;
+      if (L.act.f >= L.act.a.frames) this.chainAct(L);
     }
+  }
+  chainAct(L) {
+    let dir = L.act.dir; const nx = L.act.next, pl = L.pl;
+    // a recovery run heads where he is running (or for the ball), not where he fell
+    if (nx && pl && /chase_recover/.test(nx.name || '')) { const b = this.E.ball, sp = Math.hypot(pl.vx, pl.vy); dir = sp > 1 ? dirFromVec(pl.vx * PX, pl.vy * PY) : dirFromVec((b.x - pl.x) * PX, (b.y - pl.y) * PY); L.dir = dir; L.cand = null; }
+    L.act = nx ? { a: nx, f: 0, ft: 0, dir, next: L.act.then || null } : null;
   }
   officialAct(o, name, then = null, tx = null, ty = null) {
     const a = this.A[name]; if (!a) return;
@@ -1044,7 +1064,9 @@ export class LiveMatch {
       else if (FACE_BALL.has(name)) dir = dirFromVec((b.x - pl.x) * PX, (b.y - pl.y) * PY);
       else if (name === 'flip_throw') dir = pl.y < WID / 2 ? 'S' : 'N';
       else if (name.startsWith('catch') || name === 'parry' || name === 'punch' || name === 'smother') dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
-      if (name.startsWith('header') && pl.face && !(bs > 1)) dir = dirFromVec(pl.face[0] * PX, pl.face[1] * PY);
+      // headers are struck facing the incoming ball (pl.face), not where it travels before the touch
+      if (HEAD_ACT.has(name) && pl.face) dir = dirFromVec(pl.face[0] * PX, pl.face[1] * PY);
+      if (name.startsWith('nes:') && pl.skillFace) { dir = dirFromVec(pl.skillFace[0] * PX, pl.skillFace[1] * PY); pl.skillFace = null; }
       const pk = pl.pendingKick || (pl.actLead ? { t: pl.actLead } : null), cf = a.contactF ?? (CONTACT[name] ? CONTACT[name] : 0); pl.actLead = 0;
       // instant contacts (headers, traps, steals) start two frames before the touch so the reach still reads
       const f0 = pk ? 0 : Math.max(0, Math.min(a.frames - 1, cf ? cf - 2 : 0));
