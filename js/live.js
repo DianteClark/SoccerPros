@@ -393,6 +393,13 @@ export class LiveMatch {
     this.E.skillT = {};
     for (const [m, ev] of Object.entries(BEAT)) { const a = this.L[m]; if (!a) continue; const e = a.events && a.events[ev]; const f = Array.isArray(e) ? e[0] : e; this.E.skillT[m] = { beat: f != null ? upTo(a, f) : dur(a) * 0.55, total: dur(a) }; }
     this.E.actT = {};
+    // root motion: acts whose art carries per-frame body travel (root_local_m: [forward, right] metres) move the player
+    // exactly as drawn (the engine applies it), so in-place moves stop gliding and lunges/cuts cover their real distance
+    this.E.rootM = {};
+    for (const [n, k] of Object.entries(LIVE_ACT)) {
+      const a = this.L[k]; if (!a || !a.root_local_m || !a.durations || /run|sprint|chase|dash|burst|cel_|aura|engine|sweeper|dribble|charge|knee_slide|airplane|flash|gauntlet|steal|lunge|dive|flight|scramble|slide/.test(k)) continue;
+      this.E.rootM[n] = { d: a.durations, r: a.root_local_m, cf: a.contactF ?? null };
+    }
     for (const [n, k] of Object.entries(LIVE_ACT)) if (this.L[k]) this.E.actT[n] = dur(this.L[k]);
     this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
     // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
@@ -1329,8 +1336,12 @@ export class LiveMatch {
         const L = this.look.get(p), D = L && L.drawn, A = L && L.act;
         if (!D || !A || A.a !== D.a || D.a.contactF == null || !D.a.ball || !D.a.ball[D.dir] || this.t - L.drawnT > 0.1) continue;
         const df = Math.abs(D.f - D.a.contactF); if (df > 1) continue;
+        // only someone who really plays it: just touched it, rising for an anticipated header, or a keeper whose save is on
+        const E = this.E, sh = b.shot && b.shot.plan;
+        const real = (b.last === p && (E.rt - (b.touchT || -9)) < 0.35) || (p.headAnt && E.rt - p.headAnt < 0.8) || (sh && sh.gk === p && sh.save);
+        if (!real) continue;
         const q = D.a.ball[D.dir][D.f]; if (!q) continue;
-        const w = (df === 0 ? 1 : 0.5) * Math.min(1, (2.6 - dd) / 1.2);
+        const w = df === 0 ? 1 : 0.6;                                   // a real touch: drawn exactly at the head / boot / glove
         if (w > bw) { bw = w; const tr = D.tr || [0, 0]; best = { x: sx(D.x) - tr[0] + q[0], y: sy(D.y) - tr[1] + q[1], z: q[2] || 0 }; }
       }
       if (best) { gx = best.x; gy = best.y; gz = best.z; k = bw; }

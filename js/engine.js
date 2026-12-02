@@ -42,7 +42,7 @@ function xiOf(t) {
 
 // seconds a player stays planted, and the fraction of pace he keeps, while the action animation plays
 // (numbers: [secs, 0.1]; down states keep nothing so bodies on the turf never slide)
-const PLANT = { long_throw: [0.9, 0], gk_roll_sprint: [0.35, 1], nutmegged: [1.3, 0], sombreroed: [1.3, 0], elastico_fall: [1.8, 0], gk_chipped: [1.6, 0], shirt_tugged: [0.8, 0.2], shirt_tug: [0.8, 0.3], int_dive: [0.9, 0], gk_sweep: [0.9, 0.3], gk_scramble: [1.0, 0], awe: [0.95, 0.15], ego_steal: [0.75, 0.3], sss_brace: [0.6, 0.1], sss_hold: [1.0, 0], blown_back: [2.4, 0], flash_ball: [0.75, 1], awaken_run: [0.45, 1], ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.08], intercept: 0.4, shoulder: 0.4,
+const PLANT = { long_throw: [0.9, 0], gk_roll_sprint: [0.35, 1], nutmegged: [1.3, 0], sombreroed: [1.3, 0], elastico_fall: [1.8, 0], gk_chipped: [1.6, 0], shirt_tugged: [0.8, 0.2], shirt_tug: [0.8, 0.3], int_dive: [0.9, 0], gk_sweep: [0.9, 0.3], gk_scramble: [1.0, 0], awe: [1.25, 0], ego_steal: [0.75, 0.3], sss_brace: [0.6, 0.1], sss_hold: [1.0, 0], blown_back: [2.4, 0], flash_ball: [0.75, 1], awaken_run: [0.45, 1], ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
   scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.2], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.05], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], turn_touch: [0.7, 0.1], slide_block: [0.9, 0.3], flick_on: 0.5, sim_dive: [1.6, 0], call: 0.7, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
@@ -245,9 +245,21 @@ export class Engine {
   }
   unlocked(pl, cat) { return unlockedMoves(pl.p, cat); }
   anim(pl, name) {
+    pl.rootAct = null;
     // a Domain tackle plays the aura lunge instead of the ordinary challenge
     if (pl.egoSteal === this.clock && ['poke', 'shoulder', 'slide_tackle', 'block'].includes(name)) name = pl.hunterT === this.clock ? 'hunter_lunge' : 'ego_steal';
     pl.act = name; pl.actN++;
+    const RM = this.rootM && this.rootM[name];
+    if (RM && !pl.lunge && !pl.diveFly) {
+      // facing: where he is looking (face), else running, else toward the ball -- snapped to the art's 8 rows
+      const v = pl.face && (pl.face[0] || pl.face[1]) ? pl.face : hyp(pl.vx, pl.vy) > 0.4 ? [pl.vx, pl.vy] : [this.ball.x - pl.x, this.ball.y - pl.y];
+      const ang = Math.round(Math.atan2(v[1] * 12 / 16, v[0]) / (Math.PI / 4)) * (Math.PI / 4);
+      const lead = pl.pendingKick ? pl.pendingKick.t : pl.actLead || 0;
+      let f0 = 0, rate = 1;
+      if (lead && RM.cf) { const toC = RM.d.slice(0, RM.cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.8, Math.min(1.35, toC / Math.max(0.05, lead))); }
+      else if (RM.cf) f0 = Math.max(0, RM.cf - 2);
+      pl.rootAct = { RM, f: f0, ft: 0, rate, c: Math.cos(ang), s: Math.sin(ang) };
+    }
     const p = PLANT[name] ?? (this.actT && this.actT[name] ? [this.actT[name], 0.12] : null); if (p == null) return;
     const [t, k] = Array.isArray(p) ? p : [p, 0.1];
     if (t > (pl.plant || 0) || k < (pl.plantK ?? 1)) { pl.plant = Math.max(pl.plant || 0, t); pl.plantK = k; }
@@ -465,7 +477,7 @@ export class Engine {
   windup(pl, secs, anim, fn) {
     const b = this.ball;
     if (this.noWindup || b.owner !== pl || b.z > 0.4 || !secs) return fn();
-    pl.pendingKick = { t: secs, t0: secs, fn }; pl.cd = secs + 0.1; pl.plant = Math.max(pl.plant || 0, (this.actT && this.actT[anim]) || secs + 0.35); pl.plantK = 0.1;
+    pl.pendingKick = { t: secs, t0: secs, fn }; pl.cd = secs + 0.1; pl.plant = Math.max(pl.plant || 0, (this.actT && this.actT[anim]) || secs + 0.35); pl.plantK = 0.04;
     if (anim) { this.anim(pl, anim); pl.preAnim = true; }
   }
   kickAnimName(pl, kind, tx, ty, abx) {
@@ -1172,6 +1184,7 @@ export class Engine {
   // ---------------------------------------------------------------- per-step AI + movement
   step(dt) {
     this.rt = (this.rt || 0) + dt;                       // real (physics) seconds: for anything timed against animations
+    { const b = this.ball; if (b.last !== this._toucher) { this._toucher = b.last; b.touchT = this.rt; } }   // when the ball last changed feet/heads/hands
     if (this.highlight) return;                         // the viewer is playing a cut-in
     // the clock stops for goal celebrations and the walk back to kick-off (it used to eat 2-3 match minutes per goal)
     if (!(this.pendingGoal || (this.restart && this.restart.kind === 'kickoff' && this.clock > 0))) this.clock += dt * TIME_SCALE;
@@ -1305,6 +1318,7 @@ export class Engine {
         pl.crampT = this.clock; this.anim(pl, 'cramp'); pl.stun = Math.max(pl.stun, 3.2); pl.vx = pl.vy = 0;
         this.log('cramp', pl.side, pl, `${pl.p.name} is down with cramp.`);
       }
+      if (pl.pendingTouch) { const q = pl.pendingTouch; q.t -= dt; if (q.t <= 0) { pl.pendingTouch = null; q.fn(); } }
       if (pl.pendingReact) { const q = pl.pendingReact; q.t -= dt; if (q.t <= 0) { pl.pendingReact = null; if (q.name) { this.anim(pl, q.name); pl.crossed = this.clock + 14; } pl.vx *= 0.2; pl.vy *= 0.2; } }
       if (pl.pendingBurst) {
         const q = pl.pendingBurst; q.t -= dt;
@@ -1318,7 +1332,7 @@ export class Engine {
             const v = q.victim, tx = v.x + this.dirOf(pl.side) * 2.2, ty = v.y, T = 0.75;
             b.owner = null; b.last = pl; b.vx = (tx - b.x) / T; b.vy = (ty - b.y) / T; b.z = 0.3; b.vz = 0.5 * G * T; pl.nutmegT = this.clock;
           }
-          pl.vx = q.vx; pl.vy = q.vy; if (q.boost) pl.boost = q.boost; pl.cd = 0.15;
+          pl.rootAct = null; pl.vx = q.vx; pl.vy = q.vy; if (q.boost) pl.boost = q.boost; pl.cd = 0.15;
         }
       }
       let tx, ty, urgency = 0.75;
@@ -1327,7 +1341,7 @@ export class Engine {
       else if (this.pendingGoal) {
         const pg = this.pendingGoal;
         const sc = pg.scorer, mobbing = sc && pl.side === pg.side && sc.side === pg.side && !pl.gk && pg.t > 1.8 && hyp(pl.x - sc.x, pl.y - sc.y) < 22;
-        if (pl === sc) { tx = pl.x + pl.vx * 0.4; ty = pl.y + pl.vy * 0.4; urgency = 0.5; }   // the viewer plays a celebration
+        if (pl === sc) { const run = pg.t0 - pg.t < 0.5; tx = pl.x + pl.vx * (run ? 0.4 : 0); ty = pl.y + pl.vy * (run ? 0.4 : 0); urgency = run ? 0.5 : 0.2; }   // he pulls up into his celebration pose
         else if (mobbing) {                                   // team-mates sprint over to mob the scorer
           const k = (pl.p.id % 6) / 6 * Math.PI * 2;
           tx = sc.x + Math.cos(k) * 1.3; ty = sc.y + Math.sin(k) * 1.0; urgency = 1;
@@ -1481,6 +1495,33 @@ export class Engine {
         pl.actLead = left; this.anim(pl, 'dive');
         pl.diveFly = { t0: this.rt, dur: left, fx: pl.x, fy: pl.y, tx: PD.tx, ty: PD.ty, land: this.rt + left + 0.5 };
       }
+    }
+    // root motion from the art: the body travels exactly as the animation draws it, nothing else moves him meanwhile
+    const RA = pl.rootAct;
+    if (RA && !pl.lunge && !pl.diveFly) {
+      if (this.restart && !this.restart.taker) { pl.rootAct = null; }
+      else {
+        let rem = dt * 1000 * RA.rate, mx = 0, my = 0;
+        while (rem > 0 && RA.f < RA.RM.d.length) {
+          const fd = RA.RM.d[RA.f], take = Math.min(rem, fd - RA.ft), k = take / fd, r = RA.RM.r[RA.f] || [0, 0];
+          // forward along the facing, right = 90 degrees clockwise on screen (y down)
+          mx += (r[0] * RA.c - r[1] * RA.s) * k; my += (r[0] * RA.s + r[1] * RA.c) * k;
+          RA.ft += take; rem -= take; if (RA.ft >= fd - 1e-6) { RA.f++; RA.ft = 0; }
+        }
+        pl.x = clamp(pl.x + mx, -2, LEN + 2); pl.y = clamp(pl.y + my, -2, WID + 2);
+        pl.vx = mx / Math.max(dt, 1e-4); pl.vy = my / Math.max(dt, 1e-4);
+        if (RA.f >= RA.RM.d.length) { pl.rootAct = null; pl.vx *= 0.3; pl.vy *= 0.3; }
+        return;
+      }
+    }
+    // a challenge's step-in: carried to where his boot meets the ball on the contact frame
+    const LU = pl.lunge;
+    if (LU) {
+      const u = clamp(((this.rt || 0) - LU.t0) / LU.dur, 0, 1), e = u * u * (3 - 2 * u);
+      const nx = LU.fx + (LU.tx - LU.fx) * e, ny = LU.fy + (LU.ty - LU.fy) * e;
+      pl.vx = (nx - pl.x) / Math.max(dt, 1e-4); pl.vy = (ny - pl.y) / Math.max(dt, 1e-4); pl.x = nx; pl.y = ny;
+      if (u >= 1) { pl.lunge = null; pl.vx *= 0.2; pl.vy *= 0.2; }
+      return;
     }
     // keeper in flight: follow the dive arc, nothing else moves him until he lands
     const F = pl.diveFly;
@@ -1749,19 +1790,27 @@ export class Engine {
     const b = this.ball;
     if (b.owner !== o) return;                                  // play moved on during a cut-in
     if (won) {
-      b.owner = null; b.last = pl;
-      const ang = Math.atan2(o.y - pl.y, o.x - pl.x) + this.r.norm(0, 1.1);
-      const kn = 3.5 + this.r() * 4.5;
-      b.vx = Math.cos(ang) * kn + pl.vx * 0.3; b.vy = Math.sin(ang) * kn + pl.vy * 0.3;
-      o.stun = 0.6; o.cd = 0.6; pl.cd = 0.5;
+      // the challenge is animated first; the ball is only knocked loose when his boot reaches it on the contact frame,
+      // and he steps/lunges in so the boot actually gets there
       const slide = d > 0.9 || this.r() < 0.25;
-      if (dAb && dAb.type === 'power') { this.anim(pl, 'shoulder'); if (this.r() < 0.4) { this.anim(o, 'fall'); o.stun = 1.45; } }
-      else if (slide) { this.anim(pl, 'slide_tackle'); pl.stun = 0.75; if (this.r() < 0.5) { this.anim(o, 'fall'); o.stun = 1.45; } }
-      else if (Math.abs(o.x - this.goalX(o.side)) < BOX_D && Math.abs(o.y - WID / 2) < BOX_HW && this.r() < 0.18) {
-        this.anim(pl, 'poke'); this.anim(o, 'sim_dive'); o.stun = 1.6;                 // goes down looking for a penalty
-        this.log('appeal', o.side, o, this.say(`${o.p.name} goes down — nothing given!`, `${o.p.name} appeals for a penalty, the ref waves it away.`));
-      }
-      else this.anim(pl, 'poke');
+      const power = dAb && dAb.type === 'power';
+      const dive = !power && !slide && Math.abs(o.x - this.goalX(o.side)) < BOX_D && Math.abs(o.y - WID / 2) < BOX_HW && this.r() < 0.18;
+      const an = power ? 'shoulder' : slide ? 'slide_tackle' : 'poke';
+      const lead = power ? 0.22 : slide ? 0.3 : 0.24, reach = slide ? 1.1 : power ? 0.45 : 0.75;
+      const dx = b.x - pl.x, dy = b.y - pl.y, dl = Math.hypot(dx, dy) || 1;
+      if (dl > reach) pl.lunge = { t0: this.rt || 0, dur: lead, fx: pl.x, fy: pl.y, tx: pl.x + dx / dl * (dl - reach), ty: pl.y + dy / dl * (dl - reach) };
+      pl.face = [dx, dy]; pl.actLead = lead; this.anim(pl, an);
+      o.cd = Math.max(o.cd, lead + 0.1); pl.cd = lead + 0.5;
+      pl.pendingTouch = { t: lead, fn: () => {
+        if (b.owner !== o) return;
+        b.owner = null; b.last = pl;
+        const ang = Math.atan2(o.y - pl.y, o.x - pl.x) + this.r.norm(0, 1.1), kn = 3.5 + this.r() * 4.5;
+        b.vx = Math.cos(ang) * kn + pl.vx * 0.3; b.vy = Math.sin(ang) * kn + pl.vy * 0.3;
+        o.stun = 0.6; o.cd = 0.6;
+        if (power) { if (this.r() < 0.4) { this.anim(o, 'fall'); o.stun = 1.45; } }
+        else if (slide) { pl.stun = 0.75; if (this.r() < 0.5) { this.anim(o, 'fall'); o.stun = 1.45; } }
+        else if (dive) { this.anim(o, 'sim_dive'); o.stun = 1.6; this.log('appeal', o.side, o, this.say(`${o.p.name} goes down — nothing given!`, `${o.p.name} appeals for a penalty, the ref waves it away.`)); }
+      } };
       this.gainSpirit(pl, 8);
       this.log('tackle', pl.side, pl, dAb ? `${pl.p.name} wins it with ${dAb.name}!` : this.say(`${pl.p.name} wins the ball from ${o.p.name}.`, `Superb tackle by ${pl.p.name}!`, `${pl.p.name} dispossesses ${o.p.name}.`, `${o.p.name} is stopped by ${pl.p.name}.`));
     } else {
