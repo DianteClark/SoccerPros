@@ -860,6 +860,89 @@
    ]
   ]
  },
+ "ball_hidden": {
+  "E": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "SE": [
+   false,
+   false,
+   true,
+   false,
+   true,
+   false,
+   true,
+   false
+  ],
+  "S": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   true
+  ],
+  "SW": [
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   true,
+   false
+  ],
+  "W": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "NW": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "N": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "NE": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "ball_hidden_note": "true when the ball (drawn behind the body) is fully covered on that frame: draw its dark outline over the body ('x-ray')",
  "ball_note": "ball[dir][f] = [dx, dy, h, front] or null: ball ground point relative to origin (px), h = height px, front = draw after the body. Draw ../ball.png (5x5, roll frame f%2) centred at (dx, dy - h - 2). null = engine owns the ball.",
  "mirrored_rows": [
   "SE",

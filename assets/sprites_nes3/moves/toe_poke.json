@@ -1,0 +1,290 @@
+{
+ "name": "toe_poke",
+ "durations": [
+  60,
+  50,
+  40,
+  80,
+  90,
+  120
+ ],
+ "loop": false,
+ "cheat": true,
+ "ball_solve": true,
+ "events": {
+  "contact": 2,
+  "release": 2,
+  "stab": 2
+ },
+ "ball_hidden_allow": {
+  "N": 3
+ },
+ "launch": {
+  "speed_mps": 22,
+  "elev_deg": 3
+ },
+ "holds": [
+  5
+ ],
+ "atlas": {
+  "note": "Toe-poke: no back-lift at all, a quick stab with the toe (f2) before the keeper/defender can react. For scrambles in the box. Ball path stops at release (engine owns it after).",
+  "ball_owner": "anim until release",
+  "contact_ball_px": "see atlas.ball[dir][contact]"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    -0.4,
+    0,
+    8.0
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.4,
+     2.0,
+     2.6
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     1.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    30,
+    20,
+    80
+   ],
+   "armL": [
+    -30,
+    20,
+    80
+   ],
+   "ball": [
+    6.37,
+    1.4,
+    0.0
+   ]
+  },
+  {
+   "pelvis": [
+    0.4,
+    0,
+    7.6
+   ],
+   "lean": 16,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.0,
+     2.0,
+     2.4
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     1.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    -30,
+    30,
+    60
+   ],
+   "armL": [
+    30,
+    30,
+    60
+   ],
+   "front": [
+    "legR"
+   ],
+   "ball": [
+    6.37,
+    1.4,
+    0.0
+   ]
+  },
+  {
+   "pelvis": [
+    1.0,
+    0,
+    7.4
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     4.0,
+     1.6,
+     1.4
+    ],
+    "foot_pitch": -10
+   },
+   "L": {
+    "foot": [
+     1.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    30,
+    40,
+    50
+   ],
+   "armL": [
+    -30,
+    40,
+    50
+   ],
+   "front": [
+    "legR"
+   ],
+   "ball": [
+    6.37,
+    1.4,
+    0.0
+   ]
+  },
+  {
+   "pelvis": [
+    1.4,
+    0,
+    7.6
+   ],
+   "lean": 16,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     4.8,
+     1.6,
+     2.0
+    ],
+    "foot_pitch": -15
+   },
+   "L": {
+    "foot": [
+     1.8,
+     -2.2,
+     1.6
+    ],
+    "foot_pitch": 30
+   },
+   "armR": [
+    20,
+    35,
+    50
+   ],
+   "armL": [
+    -20,
+    35,
+    50
+   ],
+   "front": [
+    "legR"
+   ]
+  },
+  {
+   "L": {
+    "foot": [
+     2.0,
+     -2.2,
+     1.8
+    ],
+    "foot_pitch": 30.0
+   },
+   "armR": [
+    0.0,
+    30.0,
+    55.0
+   ],
+   "lean": 15.0,
+   "twist": 0.0,
+   "armL": [
+    0.0,
+    30.0,
+    55.0
+   ],
+   "squash": 0.0,
+   "yaw": 0.0,
+   "roll": 0.0,
+   "R": {
+    "foot": [
+     4.3,
+     1.9000000000000001,
+     1.5
+    ],
+    "foot_pitch": -15
+   },
+   "pelvis": [
+    1.8,
+    0.0,
+    7.8
+   ],
+   "front": [
+    "legR"
+   ]
+  },
+  {
+   "pelvis": [
+    2.2,
+    0,
+    8.0
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     3.8,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     2.2,
+     -2.2,
+     2.0
+    ],
+    "foot_pitch": 30
+   },
+   "armR": [
+    -20,
+    25,
+    60
+   ],
+   "armL": [
+    20,
+    25,
+    60
+   ],
+   "front": [
+    "legR"
+   ]
+  }
+ ]
+}

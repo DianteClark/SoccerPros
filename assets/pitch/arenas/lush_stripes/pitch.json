@@ -1,0 +1,80 @@
+{
+ "image": "pitch.png",
+ "base": "pitch_base.png",
+ "base_variants": {},
+ "width": 1820,
+ "height": 956,
+ "margin": 70,
+ "px_per_m_x": 16,
+ "px_per_m_y": 12,
+ "px_per_m_height": 20,
+ "pitch_m": [
+  105.0,
+  68.0
+ ],
+ "field_px": [
+  1680,
+  816
+ ],
+ "to_px": "screen_x = margin + x_m * px_per_m_x ; screen_y = margin + y_m * px_per_m_y - height_m * px_per_m_height",
+ "goals": {
+  "left": {
+   "file": "goal_left.png",
+   "team_file": "goal_left_team.png",
+   "x": 12,
+   "y": 380,
+   "w": 64,
+   "h": 147,
+   "post_y_px": [
+    434.08,
+    521.92
+   ],
+   "line_x_px": 70
+  },
+  "right": {
+   "file": "goal_right.png",
+   "team_file": "goal_right_team.png",
+   "x": 1745,
+   "y": 380,
+   "w": 63,
+   "h": 147,
+   "post_y_px": [
+    434.08,
+    521.92
+   ],
+   "line_x_px": 1750.0
+  }
+ },
+ "goal_m": {
+  "width": 7.32,
+  "height": 2.44,
+  "depth": 2.0
+ },
+ "goal_lean": 0.42,
+ "net_slot": {
+  "hi": [
+   255,
+   96,
+   200
+  ],
+  "mid": [
+   224,
+   64,
+   176
+  ],
+  "shade": [
+   184,
+   40,
+   150
+  ],
+  "deep": [
+   140,
+   20,
+   120
+  ]
+ },
+ "net_note": "goal_<side>_team.png: same position/size; net pixels use net_slot colours (hi/mid/shade/deep, keep their alpha) -> recolour with the tone ramp of a team colour. Frame pixels are final colours.",
+ "note": "pitch.png has the goals baked in. For correct layering draw pitch_base.png, then sort goal_left/right overlays with the players (a goal overlay sits at its line_x; players behind the goal line are drawn first).",
+ "arena": "lush_stripes",
+ "arena_note": "premium stadium turf: deep two-tone mowing stripes plus a faint cross-cut, crisp lines"
+}

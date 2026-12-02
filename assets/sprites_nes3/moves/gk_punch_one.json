@@ -1,0 +1,478 @@
+{
+ "name": "gk_punch_one",
+ "durations": [
+  80,
+  90,
+  60,
+  60,
+  70,
+  50,
+  80,
+  90,
+  100,
+  120
+ ],
+ "loop": false,
+ "cheat": true,
+ "ball_solve": true,
+ "ball_hidden_allow": {
+  "N": 3
+ },
+ "holds": [
+  9
+ ],
+ "events": {
+  "takeoff": 2,
+  "hand_contact": 5,
+  "release": 5,
+  "land": 8
+ },
+ "launch": {
+  "speed_mps": 15,
+  "elev_deg": 35
+ },
+ "atlas": {
+  "note": "one-fisted punch from a crowd: leaps off the right foot with the left knee up to protect himself, the left arm fends, the right fist punches through the ball at the top (f5, burst). For corners with bodies in the six-yard box.",
+  "ball_owner": "anim until release"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.6,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.6,
+     1.0
+    ]
+   },
+   "armR": [
+    45,
+    30,
+    70
+   ],
+   "armL": [
+    45,
+    30,
+    70
+   ],
+   "gloves": true,
+   "ball": [
+    26.42,
+    4.81,
+    17.05
+   ]
+  },
+  {
+   "pelvis": [
+    0.6,
+    0,
+    6.0
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.14,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.8,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     2.0,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    70,
+    20,
+    120
+   ],
+   "armL": [
+    30,
+    40,
+    60
+   ],
+   "gloves": true,
+   "ball": [
+    22.42,
+    4.81,
+    18.05
+   ]
+  },
+  {
+   "L": {
+    "foot": [
+     2.5250000000000004,
+     -2.225,
+     5.375
+    ],
+    "foot_pitch": 10,
+    "knee": [
+     1,
+     0,
+     0.6
+    ]
+   },
+   "armR": [
+    113.75,
+    15.625,
+    111.25
+   ],
+   "lean": -1.25,
+   "twist": 0.0,
+   "armL": [
+    56.25,
+    66.25,
+    42.5
+   ],
+   "squash": 0.0175,
+   "yaw": 0.0,
+   "roll": 0.0,
+   "R": {
+    "foot": [
+     0.625,
+     2.225,
+     3.625
+    ],
+    "foot_pitch": 40
+   },
+   "pelvis": [
+    1.2999999999999998,
+    0.0,
+    10.899999999999999
+   ],
+   "gloves": true,
+   "ball": [
+    18.42,
+    4.81,
+    19.05
+   ]
+  },
+  {
+   "pelvis": [
+    1.4,
+    0,
+    11.6
+   ],
+   "lean": -4,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.6,
+     2.2,
+     4.0
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     2.6,
+     -2.2,
+     6.0
+    ],
+    "foot_pitch": 10,
+    "knee": [
+     1,
+     0,
+     0.6
+    ]
+   },
+   "armR": [
+    120,
+    15,
+    110
+   ],
+   "armL": [
+    60,
+    70,
+    40
+   ],
+   "gloves": true,
+   "ball": [
+    14.42,
+    4.81,
+    20.05
+   ]
+  },
+  {
+   "L": {
+    "foot": [
+     2.775,
+     -2.2,
+     6.3500000000000005
+    ],
+    "foot_pitch": 10.0,
+    "knee": [
+     1.0,
+     0.0,
+     0.6
+    ]
+   },
+   "armR": [
+    146.25,
+    8.875,
+    13.75
+   ],
+   "lean": 3.0,
+   "twist": 0.0,
+   "armL": [
+    51.25,
+    78.75,
+    40.0
+   ],
+   "squash": 0.0,
+   "yaw": 0.0,
+   "roll": 0.0,
+   "R": {
+    "foot": [
+     0.42500000000000004,
+     2.2,
+     4.3500000000000005
+    ],
+    "foot_pitch": 40.0
+   },
+   "pelvis": [
+    1.75,
+    0.0,
+    12.3
+   ],
+   "gloves": true,
+   "ball": [
+    10.42,
+    4.81,
+    21.05
+   ]
+  },
+  {
+   "pelvis": [
+    1.8,
+    0,
+    12.4
+   ],
+   "lean": 4,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     4.4
+    ],
+    "foot_pitch": 40
+   },
+   "L": {
+    "foot": [
+     2.8,
+     -2.2,
+     6.4
+    ],
+    "foot_pitch": 10,
+    "knee": [
+     1,
+     0,
+     0.6
+    ]
+   },
+   "armR": [
+    150,
+    8,
+    0
+   ],
+   "armL": [
+    50,
+    80,
+    40
+   ],
+   "gloves": true,
+   "ball": [
+    6.42,
+    4.81,
+    22.05
+   ],
+   "burst": [
+    6.42,
+    4.81,
+    24.05,
+    5
+   ]
+  },
+  {
+   "pelvis": [
+    2.0,
+    0,
+    11.0
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.6,
+     2.2,
+     3.4
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     2.6,
+     -2.2,
+     4.6
+    ],
+    "foot_pitch": 20
+   },
+   "armR": [
+    160,
+    10,
+    0
+   ],
+   "armL": [
+    40,
+    70,
+    40
+   ],
+   "gloves": true
+  },
+  {
+   "L": {
+    "foot": [
+     2.65,
+     -2.3000000000000003,
+     3.6999999999999997
+    ],
+    "foot_pitch": 20
+   },
+   "armR": [
+    130.0,
+    15.0,
+    15.0
+   ],
+   "lean": 8.0,
+   "twist": 0.0,
+   "armL": [
+    40.0,
+    60.0,
+    45.0
+   ],
+   "squash": 0.035,
+   "yaw": 0.0,
+   "roll": 0.0,
+   "R": {
+    "foot": [
+     0.95,
+     2.3000000000000003,
+     2.8
+    ],
+    "foot_pitch": 30
+   },
+   "pelvis": [
+    2.05,
+    0.0,
+    9.85
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    2.2,
+    0,
+    6.4
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.14,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.0,
+     2.6,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     2.8,
+     -2.6,
+     1.0
+    ]
+   },
+   "armR": [
+    40,
+    30,
+    60
+   ],
+   "armL": [
+    40,
+    30,
+    60
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    2.2,
+    0,
+    7.2
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.0,
+     2.6,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     2.4,
+     -2.6,
+     1.0
+    ]
+   },
+   "armR": [
+    45,
+    30,
+    70
+   ],
+   "armL": [
+    45,
+    30,
+    70
+   ],
+   "gloves": true
+  }
+ ]
+}

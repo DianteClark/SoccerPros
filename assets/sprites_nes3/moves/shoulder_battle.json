@@ -1,0 +1,352 @@
+{
+ "name": "shoulder_battle",
+ "durations": [
+  70,
+  70,
+  70,
+  70,
+  70,
+  70,
+  70,
+  70
+ ],
+ "loop": true,
+ "cycle": "distance",
+ "body_travel_px_per_frame": 4.4,
+ "events": {
+  "lean_in": 2
+ },
+ "atlas": {
+  "note": "shoulder-to-shoulder battle (loop): running while leaning the right shoulder into an opponent on the right, right arm bent and fending. Both players play it, same facing, the other 0.75 m to the right with its mirror (or this move on the mirrored row set).",
+  "partner": {
+   "anim": "shoulder_battle",
+   "offset_local_m": [
+    0.0,
+    0.75
+   ],
+   "facing": "same",
+   "start_on_frame": 4,
+   "mirror": true
+  }
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 14,
+   "twist": 7.39,
+   "roll": 12.0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     4.4,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "L": {
+    "foot": [
+     -2.119,
+     -2.0,
+     4.464
+    ],
+    "foot_pitch": 17.3
+   },
+   "armR": [
+    -20.0,
+    40,
+    110
+   ],
+   "armL": [
+    -31.7,
+    25,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 14,
+   "twist": 3.06,
+   "roll": 14.82842712474619,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.0,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -2.0,
+     5.0
+    ],
+    "foot_pitch": 11.0
+   },
+   "armR": [
+    -12.928932188134524,
+    40,
+    110
+   ],
+   "armL": [
+    -15.5,
+    25,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": 14,
+   "twist": -3.06,
+   "roll": 16.0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -4.4,
+     2.0,
+     1.0
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     2.119,
+     -2.0,
+     4.464
+    ],
+    "foot_pitch": 4.7
+   },
+   "armR": [
+    -10.0,
+    40,
+    110
+   ],
+   "armL": [
+    7.5,
+    25,
+    85
+   ],
+   "dust": [
+    [
+     0.0,
+     3.0,
+     1.2
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 14,
+   "twist": -7.39,
+   "roll": 14.82842712474619,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -3.748,
+     2.0,
+     3.0
+    ],
+    "foot_pitch": 23.7
+   },
+   "L": {
+    "foot": [
+     3.748,
+     -2.0,
+     3.0
+    ],
+    "foot_pitch": -1.7
+   },
+   "armR": [
+    -12.928932188134524,
+    40,
+    110
+   ],
+   "armL": [
+    23.7,
+    25,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 14,
+   "twist": -7.39,
+   "roll": 12.0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.119,
+     2.0,
+     4.464
+    ],
+    "foot_pitch": 17.3
+   },
+   "L": {
+    "foot": [
+     4.4,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": -8
+   },
+   "armR": [
+    -20.0,
+    40,
+    110
+   ],
+   "armL": [
+    23.7,
+    25,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 14,
+   "twist": -3.06,
+   "roll": 9.17157287525381,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.0,
+     2.0,
+     5.0
+    ],
+    "foot_pitch": 11.0
+   },
+   "L": {
+    "foot": [
+     0.0,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "armR": [
+    -27.071067811865476,
+    40,
+    110
+   ],
+   "armL": [
+    7.5,
+    25,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": 14,
+   "twist": 3.06,
+   "roll": 8.0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.119,
+     2.0,
+     4.464
+    ],
+    "foot_pitch": 4.7
+   },
+   "L": {
+    "foot": [
+     -4.4,
+     -2.0,
+     1.0
+    ],
+    "foot_pitch": 30
+   },
+   "armR": [
+    -30.0,
+    40,
+    110
+   ],
+   "armL": [
+    -15.5,
+    25,
+    85
+   ],
+   "dust": [
+    [
+     0.0,
+     3.0,
+     1.2
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.6
+   ],
+   "lean": 14,
+   "twist": 7.39,
+   "roll": 9.171572875253808,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     3.748,
+     2.0,
+     3.0
+    ],
+    "foot_pitch": -1.7
+   },
+   "L": {
+    "foot": [
+     -3.748,
+     -2.0,
+     3.0
+    ],
+    "foot_pitch": 23.7
+   },
+   "armR": [
+    -27.071067811865476,
+    40,
+    110
+   ],
+   "armL": [
+    -31.7,
+    25,
+    85
+   ]
+  }
+ ]
+}

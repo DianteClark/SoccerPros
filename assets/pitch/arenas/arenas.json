@@ -1,0 +1,29 @@
+{
+ "note": "Arena pitch bases; each folder mirrors assets/pitch (same pitch.json keys and geometry).",
+ "arenas": {
+  "artificial_turf": {
+   "dir": "artificial_turf",
+   "json": "artificial_turf/pitch.json"
+  },
+  "desert_heat": {
+   "dir": "desert_heat",
+   "json": "desert_heat/pitch.json"
+  },
+  "dome": {
+   "dir": "dome",
+   "json": "dome/pitch.json"
+  },
+  "lush_stripes": {
+   "dir": "lush_stripes",
+   "json": "lush_stripes/pitch.json"
+  },
+  "snow": {
+   "dir": "snow",
+   "json": "snow/pitch.json"
+  },
+  "worn_park": {
+   "dir": "worn_park",
+   "json": "worn_park/pitch.json"
+  }
+ }
+}

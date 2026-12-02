@@ -19,14 +19,14 @@ const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // cut-in art for abilities without their own move (B tier) in clashes
 // engine action -> live one-actor animation (assets/sprites/live), and the frame to start on so the foot meets the ball
 const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
-const LIVE_ACT = { sss_brace: 'gk_sss_brace', blown_back: 'gk_blown_back', sss_hold: 'gk_sss_hold', awe: 'awe_look', ego_steal: 'ego_steal', flash_ball: 'sss_flash_step_ball', awaken_run: 'ego_awaken_run', ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
-  volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_control', intercept: 'intercept_stretch',
+const LIVE_ACT = { knuckle: 'knuckleball_shot', trivela: 'trivela_shot', trivela_pass: 'trivela_pass', curler: 'finesse_curler', panenka: 'panenka', no_look: 'no_look_pass', toe_poke: 'toe_poke', flying_volley: 'flying_volley', backheel: 'backheel_flick', header_down: 'header_down', chest_trap: 'chest_trap', gk_top_R: 'gk_fingertip_topcorner_R', gk_top_L: 'gk_fingertip_topcorner_L', gk_low_R: 'gk_flight_low_R', gk_low_L: 'gk_flight_low_L', gk_pen_R: 'gk_pen_dive_R', gk_pen_L: 'gk_pen_dive_L', gk_scramble: 'gk_scramble_line', gk_sweep: 'gk_sweeper_slide', gk_punch1: 'gk_punch_one', int_dive: 'interception_dive', shoulder_battle: 'shoulder_battle', shirt_tug: 'shirt_tug', shirt_tugged: 'shirt_tugged', nutmegged: 'nutmegged', sombreroed: 'sombreroed', elastico_fall: 'elastico_fall', gk_chipped: 'gk_chipped', sss_brace: 'gk_sss_brace', blown_back: 'gk_blown_back', sss_hold: 'gk_sss_hold', awe: 'awe_look', ego_steal: 'ego_steal', flash_ball: 'sss_flash_step_ball', awaken_run: 'ego_awaken_run', ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
+  volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_trap', intercept: 'intercept_stretch',
   poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', rabona: 'rabona', turn_touch: 'turn_touch', slide_block: 'slide_block', flick_on: 'flick_on', sim_dive: 'sim_dive', call: 'call', pen_runup: 'pen_runup', miss_hands: 'miss_hands', wall_jump: 'wall_jump', kneel: 'kneel', cramp: 'cramp', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
   parry: 'parry_side', punch: 'punch_clear', goal_kick: 'goal_kick', roll_out: 'roll_out', throw_overarm: 'throw_overarm', smother: 'smother' };
 const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_placed: 3, volley: 2, header_attack: 4, header_defend: 4, poke: 2, clear: 3,
   goal_kick: 3, roll_out: 3, throw_overarm: 3, shoulder: 2, punch: 3, parry: 2, kick: 1 };
-const BALL_DIR = new Set(['rabona', 'turn_touch', 'flick_on', 'aerial_win', 'scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
+const BALL_DIR = new Set(['knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'flying_volley', 'header_down', 'rabona', 'turn_touch', 'flick_on', 'aerial_win', 'scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
 const FACE_BALL = new Set(['chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
 const FALLBACK_MOVE = { pass: 'driven_pass', shot: 'power_shot', dribble: 'body_feint', defend: 'standing_tackle', keeper: 'keeper_low_dive' };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -164,7 +164,7 @@ async function loadArtPitch(home, away, deco = true, weather = {}, week = null) 
     const pick = weather.snow && V.snow ? V.snow : weather.rain && V.wet ? V.wet : week != null && week >= 24 && V.worn ? V.worn : [null, V.checker, V.diagonal, V.rings][home.id % 4] || null;
     let base;
     // arena turf drawn by the art team (assets/pitch/arenas/<name>/), when it exists for this surface
-    const AR = { worn: 'worn_park', turf: 'artificial_turf', dry: 'desert_heat' }[weather.surface] || (weather.snow ? 'snow' : weather.dome ? 'dome' : null);
+    const AR = weather.snow ? 'snow' : weather.dome ? 'dome' : { worn: 'worn_park', turf: 'artificial_turf', dry: 'desert_heat' }[weather.surface] || (weather.arena === 'stadium' ? 'lush_stripes' : null);
     if (AR && LEN > 72) { try { base = await img(`arenas/${AR}/pitch_base.png`); } catch (e) { base = null; } }
     if (!base) try { base = await img(pick || meta.base || meta.image); } catch (e) { base = await img(meta.base || meta.image); }
     // smaller formats: centred crop of the grass plus the real edges (surround, goal-mouth shadows) from the art
@@ -383,7 +383,7 @@ export class LiveMatch {
     this.fxShadows = false;
     // skill beats (the frame the defender is beaten on) and how long every action lasts in the art
     const dur = a => a ? a.durations.reduce((x, y) => x + y, 0) / 1000 : 0, upTo = (a, f) => a.durations.slice(0, f).reduce((x, y) => x + y, 0) / 1000;
-    const BEAT = { phantom_step: 'burst', crossover: 'touch_L', stepover: 'touch_L', elastico: 'snap', nutmeg: 'through_legs', drag_back: 'turn', cruyff: 'turn', burst_cut: 'burst', roulette: 'touch_L', rainbow_flick: 'apex', fake_shot: 'burst', ego_gauntlet_cut: 'cut' };
+    const BEAT = { phantom_step: 'burst', crossover: 'touch_L', stepover: 'touch_L', elastico: 'snap', nutmeg: 'through_legs', drag_back: 'turn', cruyff: 'turn', burst_cut: 'burst', roulette: 'touch_L', rainbow_flick: 'apex', fake_shot: 'burst', ego_gauntlet_cut: 'cut', la_croqueta: 'touch_L', heel_chop: 'touch_R', ball_roll: 'touch_R', scoop_turn: 'touch_R', sombrero_flick: 'touch_R', burst_cut_R: 'touch_R' };
     this.E.skillT = {};
     for (const [m, ev] of Object.entries(BEAT)) { const a = this.L[m]; if (!a) continue; const e = a.events && a.events[ev]; const f = Array.isArray(e) ? e[0] : e; this.E.skillT[m] = { beat: f != null ? upTo(a, f) : dur(a) * 0.55, total: dur(a) }; }
     this.E.actT = {};
@@ -391,7 +391,7 @@ export class LiveMatch {
     this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
     // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
     this.E.contactT = {};
-    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw', 'rabona', 'ego_long', 'ego_switch', 'sss_shot']) {
+    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw', 'rabona', 'ego_long', 'ego_switch', 'sss_shot', 'knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'backheel']) {
       const a = this.L[LIVE_ACT[n]]; if (!a || !a.contactF) continue;
       this.E.contactT[n] = Math.max(0.18, Math.min(n.startsWith('ego') || n.startsWith('sss') ? 1.2 : 0.7, a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000));
     }
@@ -1064,12 +1064,17 @@ export class LiveMatch {
       // dives are relative to the keeper's facing (E for home, W for away): facing E, 'right' is screen-down
       dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
       const right = this.E.dirOf(pl.side) * pl.diveDir > 0;
-      a = (pl.flying && A[right ? 'gk_air_denial_R' : 'gk_air_denial_L']) || A[`keeper_dive_${right ? 'right' : 'left'}_${pl.diveHigh ? 'high' : 'low'}`];
+      const LR = right ? 'R' : 'L', Lk = this.L;
+      // full-flight saves from the new art first: penalty dives, top-corner fingertips, low full-stretch
+      a = (pl.penDive && Lk['gk_pen_dive_' + LR]) || (pl.diveHigh && Lk['gk_fingertip_topcorner_' + LR]) || (!pl.diveHigh && Lk['gk_flight_low_' + LR])
+        || (pl.flying && A[right ? 'gk_air_denial_R' : 'gk_air_denial_L']) || A[`keeper_dive_${right ? 'right' : 'left'}_${pl.diveHigh ? 'high' : 'low'}`];
+      if (a && a.contactF != null && pl.actLead) { const toC = a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000; L.diveRate = Math.max(0.6, Math.min(1.6, toC / Math.max(0.08, pl.actLead))); }
+      pl.actLead = 0;
       if (!a) { a = A.fall; next = A.get_up; dir = pl.diveDir > 0 ? 'S' : 'N'; } else next = A[right ? 'gk_get_up_R' : 'gk_get_up_L'] || A.get_up;
     }
     if (!a) return;
     L.dir = dir;
-    L.act = { a, f: 0, ft: 0, dir, next };
+    L.act = { a, f: 0, ft: 0, dir, next, rate: name === 'dive' && L.diveRate ? L.diveRate : 1 }; L.diveRate = 0;
     for (let f = 0; f < a.frames; f++) this.req(a, dir, f, L.cast);
     if (next) for (let f = 0; f < next.frames; f++) this.req(next, dir, f, L.cast);
   }
@@ -1856,8 +1861,30 @@ export class LiveMatch {
   }
 
   // ---------------------------------------------------------------- weather + floodlights
+  // the art team's weather sheets (assets/sprites_nes3/fx_weather): tiled overlays, drawn at 2x like the players
+  wxImg(name) {
+    const C = this.wxCache || (this.wxCache = {});
+    if (!(name in C)) { C[name] = null; const i = new Image(); i.onload = () => { C[name] = i; }; i.src = `assets/sprites_nes3/fx_weather/${name}.png`; }
+    return C[name];
+  }
+  wxTile(g, name, fw, fh, frames, ms, alpha = 1, off = [0, 0], scroll = [0, 0]) {
+    const im = this.wxImg(name); if (!im) return false;
+    const f = Math.floor(this.t * 1000 / ms) % frames, w = fw * 2, h = fh * 2;
+    const x0 = -(((off[0] + this.t * scroll[0]) % w) + w) % w, y0 = -(((off[1] + this.t * scroll[1]) % h) + h) % h;
+    g.save(); g.globalAlpha = alpha; g.imageSmoothingEnabled = false;
+    for (let y = y0; y < this.VH; y += h) for (let x = x0; x < this.VW; x += w) g.drawImage(im, f * fw, 0, fw, fh, x, y, w, h);
+    g.restore(); return true;
+  }
   drawAtmosphere(g, ox, oy) {
     const W = this.E.weather, VWp = this.VW, VHp = this.VH;
+    // sprite weather first; the procedural layers below are the fallback while the sheets load
+    if (W.rain && this.wxTile(g, 'rain', 128, 128, 8, 40, 0.9) && this.wxTile(g, 'rain', 128, 128, 8, 40, 0.55, [37, 61])) { g.fillStyle = 'rgba(30,45,80,0.10)'; g.fillRect(0, 0, VWp, VHp); W._rainArt = true; }
+    if (W.snow && this.wxTile(g, 'snowfall', 128, 128, 16, 110, 0.9, [0, 0], [6, 0]) && this.wxTile(g, 'snowfall', 128, 128, 16, 110, 0.6, [64, 40], [-4, 0])) W._snowArt = true;
+    if (W.heat) this.wxTile(g, 'heat_shimmer', 128, 64, 6, 100, 0.6);
+    if (W.fog) { const im = this.wxImg('fog_band'); if (im) { g.save(); g.imageSmoothingEnabled = false; const f = Math.floor(this.t * 5) % 4;
+      for (let i = 0; i < 3; i++) { const y = Math.round(VHp * (0.12 + i * 0.32)), sxo = -(((i * 90 + this.t * (4 + i * 2)) % 512) + 512) % 512; g.globalAlpha = 0.5;
+        for (let x = sxo; x < VWp; x += 512) g.drawImage(im, f * 256, 0, 256, 64, x, y, 512, 128); }
+      g.restore(); } }
     if (W.night) {
       g.fillStyle = 'rgba(10,16,48,0.3)'; g.fillRect(0, 0, VWp, VHp);
       if (this.stadium && this.stadium.night && oy < M) { g.save(); g.beginPath(); g.rect(0, 0, VWp, M - oy - 2); g.clip(); this.drawStands(g, ox, oy); g.restore(); }
@@ -1905,7 +1932,7 @@ export class LiveMatch {
         g.fillStyle = `rgba(255,255,255,${0.45 * (1 - q.t / 0.7)})`; const X = Math.round(sx(q.x) - ox + q.d * (6 + q.t * 10)), Y = Math.round(sy(q.y) - oy - 30 - q.t * 6); g.fillRect(X, Y, 3 + (q.t * 4 | 0), 2); }
     }
     if (W.dome) { g.fillStyle = 'rgba(255,250,235,0.04)'; g.fillRect(0, 0, VWp, VHp); }
-    if (W.snow) {
+    if (W.snow && !W._snowArt) {
       const D = this.flakes || (this.flakes = Array.from({ length: 160 }, () => ({ x: Math.random() * VWp, y: Math.random() * VHp, v: 30 + Math.random() * 40, ph: Math.random() * 6, s: Math.random() < 0.3 ? 2 : 1 })));
       const dt = Math.min(0.05, this.t - (this.snowT ?? this.t)); this.snowT = this.t;
       g.fillStyle = 'rgba(255,255,255,0.85)';
@@ -1915,7 +1942,7 @@ export class LiveMatch {
         g.fillRect(d.x | 0, d.y | 0, d.s, d.s);
       }
     }
-    if (W.rain) {
+    if (W.rain && !W._rainArt) {
       g.fillStyle = 'rgba(30,45,80,0.10)'; g.fillRect(0, 0, VWp, VHp);
       const D = this.drops || (this.drops = Array.from({ length: 200 }, () => ({ x: Math.random() * VWp, y: Math.random() * VHp, v: 520 + Math.random() * 260, l: 3 + (Math.random() * 4 | 0) })));
       const dt = Math.min(0.05, this.t - (this.rainT ?? this.t)); this.rainT = this.t;

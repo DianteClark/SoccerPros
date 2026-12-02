@@ -1,0 +1,155 @@
+{
+ "note": "NES3 weather FX (final colours). Sizes in 1x sprite px; draw at 2x.",
+ "fx": {
+  "rain": {
+   "file": "rain.png",
+   "frame_w": 128,
+   "frame_h": 128,
+   "frames": 8,
+   "durations": [
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "loop": true,
+   "tile": true,
+   "draw": "screen-space overlay over everything; tile it, frames already contain the fall (no scrolling needed); use two copies offset by (37, 61) px for heavy rain"
+  },
+  "splash": {
+   "file": "splash.png",
+   "frame_w": 16,
+   "frame_h": 10,
+   "frames": 6,
+   "durations": [
+    50,
+    50,
+    50,
+    50,
+    50,
+    50
+   ],
+   "loop": false,
+   "anchor": [
+    8,
+    8
+   ],
+   "draw": "one-shot at random ground points in rain (a few per frame), and at a player's feet each footstep on wet / puddles; anchor = ground point"
+  },
+  "snowfall": {
+   "file": "snowfall.png",
+   "frame_w": 128,
+   "frame_h": 128,
+   "frames": 16,
+   "durations": [
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110,
+    110
+   ],
+   "loop": true,
+   "tile": true,
+   "draw": "screen-space overlay; tile; two layers at different scroll offsets give depth"
+  },
+  "heat_shimmer": {
+   "file": "heat_shimmer.png",
+   "frame_w": 128,
+   "frame_h": 64,
+   "frames": 6,
+   "durations": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "loop": true,
+   "tile": true,
+   "draw": "screen-space overlay, very faint warm ripples; for a real shimmer the engine can also offset rows of the pitch by sin(y) 1 px using frame index; pairs with arenas/desert_heat"
+  },
+  "fog_band": {
+   "file": "fog_band.png",
+   "frame_w": 256,
+   "frame_h": 64,
+   "frames": 4,
+   "durations": [
+    200,
+    200,
+    200,
+    200
+   ],
+   "loop": true,
+   "tile_x": true,
+   "draw": "horizontal band, tiles in x; lay 2-3 bands across the pitch at different heights and scroll them slowly sideways (~4 px/s) for mist"
+  },
+  "puddles": {
+   "file": "puddles.png",
+   "frame_w": 32,
+   "frame_h": 14,
+   "frames": 4,
+   "variants": true,
+   "anchor": [
+    16,
+    7
+   ],
+   "draw": "static ground decals, 4 variants (frame = variant); draw on the pitch layer under players on wet pitches"
+  },
+  "slush_spray": {
+   "file": "slush_spray.png",
+   "frame_w": 16,
+   "frame_h": 12,
+   "frames": 6,
+   "durations": [
+    45,
+    45,
+    45,
+    45,
+    45,
+    45
+   ],
+   "loop": false,
+   "anchor": [
+    8,
+    10
+   ],
+   "draw": "one-shot kicked up behind a foot on snow (white) - tint brown for mud / blue-grey for water spray"
+  },
+  "breath": {
+   "file": "breath.png",
+   "frame_w": 12,
+   "frame_h": 10,
+   "frames": 6,
+   "durations": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "loop": false,
+   "anchor": [
+    2,
+    6
+   ],
+   "draw": "cold-weather breath puff from the mouth: anchor at the head (head point from hitboxes.json) offset 2 px towards the facing; flip for W-facing rows; every ~1.2 s per player in snow"
+  }
+ }
+}

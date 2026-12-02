@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 164 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 199 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -328,8 +328,60 @@ in `fx_sss/` (see `fx_sss/fx_sss.json`; same formats as assets/fx auras and asse
 | cel_ego_pose | 12 | 30x41 (15,32) | one-shot, in place | turn 2, point_self 6, loop_from 8 | - | `fx.png`, `fx_over.png`, `fx_tint.png`, `fx_tint_over.png`; loop_from 8 |
 | ego_awaken_run | 8 | 28x43 (14,33) | one-shot, distance `stride_m` 3.255 | snap 1, flare 2, drive 4 | - | `fx_over.png`, `fx_tint.png`, `fx_tint_over.png` |
 
+### Batch R1: named skills, finishes, keeper flights, defending, reactions
+
+Contact frames are exact (QA: ball centre within 3.6 px of the toe, 7 px of the head, 5 px of a glove on every contact
+/ touch / head_contact / hand_contact frame). Ball offset at contact = `atlas.ball[dir][contact]`. Keeper flights carry
+`atlas.flight` and the lateral travel in `root_local_m[f][1]`. Hitboxes for every move: `hitboxes.json` (see below).
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| knuckleball_shot | 9 | 26x37 (13,29) | one-shot | contact 5, release 5, plant 2, windup_peak 3, smear 4 | launch 29 m/s @ 6° | mirrored rows NW |
+| trivela_shot | 10 | 28x37 (14,29) | one-shot | contact 5, release 5, plant 2, windup_peak 4 | launch 24 m/s @ 5° | mirrored rows NW |
+| trivela_pass | 8 | 26x37 (13,29) | one-shot | contact 3, release 3, plant 1, backswing 2 | launch 17 m/s @ 3° | mirrored rows NW |
+| finesse_curler | 9 | 30x37 (15,30) | one-shot | contact 4, release 4, plant 1, windup_peak 3 | launch 19 m/s @ 9° | mirrored rows N/NE |
+| panenka | 10 | 24x35 (12,28) | one-shot | contact 5, release 5, plant 2, fake_peak 3 | launch 9 m/s @ 42° | mirrored rows NW |
+| no_look_pass | 8 | 26x36 (13,29) | one-shot | contact 3, release 3, plant 1, backswing 2 | launch 12 m/s @ 0° | mirrored rows N/NE |
+| toe_poke | 6 | 26x38 (13,30) | one-shot | contact 2, release 2, stab 2 | launch 22 m/s @ 3° | mirrored rows NW |
+| flying_volley | 10 | 38x49 (19,33) | one-shot | contact 4, release 4, takeoff 2, windup_peak 3, land 7 | launch 28 m/s @ 2° |  |
+| backheel_flick | 8 | 24x36 (12,29) | one-shot | step_over 2, heel_contact 3, release 3 | launch 10 m/s @ 45° | mirrored rows SW |
+| header_down | 10 | 32x40 (16,33) | one-shot | crouch 1, takeoff 2, head_contact 5, release 5, land 7 | launch 16 m/s @ -22° |  |
+| la_croqueta | 8 | 28x36 (14,29) | one-shot, `root_local_m` [0.4, -0.28] m | touch_R [1], touch_L [3, 4], shift 2, go 5 | anim |  |
+| heel_chop | 10 | 28x38 (14,31) | one-shot, `root_local_m` [0.23, -0.35] m, `end_turn` -2 | plant 3, touch_R [4], chop 4, away 6 | anim | mirrored rows SE/S/W/NW |
+| ball_roll | 8 | 26x35 (13,29) | one-shot, `root_local_m` [0.11, -0.18] m | sole [1, 2, 3, 4], touch_R [1, 4], away 6 | anim | mirrored rows W/NW |
+| scoop_turn | 8 | 28x36 (14,30) | one-shot, `root_local_m` [-0.24, -0.03] m, `end_turn` 4 | touch_R [1, 2, 3], scoop 2, away 5 | anim | mirrored rows SW/W/NW |
+| sombrero_flick | 12 | 28x36 (14,29) | one-shot, `root_local_m` [0.96, 0.03] m | touch_R [2, 9], flick 2, apex 5, receive 9 | anim | mirrored rows NW |
+| keepy_uppy | 12 | 22x34 (11,28) | loop | touch_R [0], touch_L [6] | anim |  |
+| chest_trap | 10 | 28x36 (14,29) | one-shot | chest_contact 3, touch_R [6], control 7 | anim until control | mirrored rows NW |
+| burst_cut_R | 10 | 30x39 (15,31) | one-shot, `root_local_m` [1.05, 0.7] m, `end_turn` 1 | touch_L [1], plant 2, burst 3 | anim | mirrored rows N/NE |
+| gk_fingertip_topcorner_R | 12 | 40x46 (20,31) | one-shot, `root_local_m` [0.02, 2.4] m | push 2, takeoff 2, hand_contact 5, release 5, land 7 | launch 9 m/s @ 60° | flight takeoff 2, airborne [3, 6], land 7, lateral 2.4 m |
+| gk_fingertip_topcorner_L | 12 | 40x46 (20,31) | one-shot, `root_local_m` [0.02, -2.4] m | push 2, takeoff 2, hand_contact 5, release 5, land 7 | launch 9 m/s @ 60° | flight takeoff 2, airborne [3, 6], land 7, lateral 2.4 m |
+| gk_flight_low_R | 12 | 40x44 (20,29) | one-shot, `root_local_m` [0.02, 2.15] m | push 2, takeoff 2, hand_contact 5, release 5, land 7 | launch 9 m/s @ 10° | flight takeoff 2, airborne [3, 6], land 7, lateral 2.15 m |
+| gk_flight_low_L | 12 | 40x44 (20,29) | one-shot, `root_local_m` [0.02, -2.15] m | push 2, takeoff 2, hand_contact 5, release 5, land 7 | launch 9 m/s @ 10° | flight takeoff 2, airborne [3, 6], land 7, lateral 2.15 m |
+| gk_pen_dive_R | 12 | 40x44 (20,29) | one-shot, `root_local_m` [0.02, 1.77] m | push 2, takeoff 2, hand_contact 5, release 5, land 7 | launch 9 m/s @ 10° | flight takeoff 2, airborne [3, 6], land 7, lateral 1.77 m |
+| gk_pen_dive_L | 12 | 40x44 (20,29) | one-shot, `root_local_m` [0.02, -1.77] m | push 2, takeoff 2, hand_contact 5, release 5, land 7 | launch 9 m/s @ 10° | flight takeoff 2, airborne [3, 6], land 7, lateral 1.77 m |
+| gk_scramble_line | 10 | 38x40 (19,27) | one-shot, `root_local_m` [0.0, -0.71] m | push_up 1, lunge 3, hand_contact 6, secure 8 | anim (held at the end) | flight takeoff 3, airborne [4, 5], land 6, lateral 0.68 m |
+| gk_sweeper_slide | 10 | 36x42 (18,30) | one-shot, `root_m` 3.15 m | launch 2, smear 3, contact 4, release 5, steal_window [3, 6], recover 8 | launch 14 m/s @ 18° |  |
+| gk_punch_one | 10 | 32x43 (16,36) | one-shot | takeoff 2, hand_contact 5, release 5, land 8 | launch 15 m/s @ 35° |  |
+| interception_dive | 10 | 36x44 (18,28) | one-shot, `root_local_m` [0.07, 0.65] m | read 1, dive 2, contact 4, steal_window [3, 5], land 5 | anim until f5 (then loose: engine) | flight takeoff 2, airborne [3, 4], land 5, lateral 0.65 m |
+| shoulder_battle | 8 | 24x38 (12,30) | loop, distance `stride_m` 2.2 | lean_in 2 | - | partner shoulder_battle |
+| shirt_tug | 8 | 28x38 (14,31) | one-shot, `root_m` 0.4 m | grab 2, pull 3, release 6, innocent 7 | - | partner shirt_tugged |
+| shirt_tugged | 8 | 28x38 (14,31) | one-shot, `root_m` 0.25 m | yanked 1, held 3, appeal 7 | - |  |
+| nutmegged | 10 | 34x38 (17,29) | one-shot, `end_turn` -3 | legs_open 2, through 3, look_between 5, turn 8 | - |  |
+| sombreroed | 10 | 32x39 (16,32) | one-shot, `end_turn` 4 | look_up 2, reach 3, turn 4, chase 8 | - |  |
+| elastico_fall | 10 | 30x38 (15,29) | one-shot, `root_local_m` [-0.07, -0.09] m | bite_right 2, bite_left 3, legs_cross 4, down 6, stun_until 9 | - |  |
+| gk_chipped | 10 | 28x39 (14,33) | one-shot, `root_local_m` [-0.16, 0.0] m, `end_turn` 4 | backpedal 1, leap 2, reach 3, land 5, turn 6, despair 9 | - |  |
+
+**hitboxes.json** (`tools/hitbox.py`): per move `head_height_m`, `foot_reach_m`, `body_half_width_m`, `airborne_frames`,
+`contact` / `contact_ball`, and per dir/frame `box` [x0,y0,x1,y1], `head`, `toe` [R,L], `hand` [R,L] in sprite px from the
+origin (x/16 = metres across, heights px/16 m).
+
+**Batch R2 (arenas / weather)**: `assets/pitch/arenas/<name>/` (lush_stripes, worn_park, artificial_turf, snow,
+desert_heat, dome) mirror `assets/pitch` exactly (pitch.json keys, geometry, goals, net slot); `tools/arenas.py`.
+Weather FX in `fx_weather/` (`fx_weather.json`; `tools/fx_weather.py`).
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..q>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..q|r1>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch P adds tint keys `aura_trail`, `aura_flare`, `eyes`, `crackle`, `ring` and `vanish` (fx_tint layers; `tools/fx_sss.py` builds `fx_sss/`). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.
