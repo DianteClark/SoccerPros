@@ -155,7 +155,7 @@
   "SE": [
    [
     -2,
-    -1,
+    -2,
     13
    ],
    [
@@ -201,7 +201,7 @@
   ],
   "S": [
    [
-    -1,
+    -2,
     -2,
     13
    ],
@@ -249,7 +249,7 @@
   "SW": [
    [
     2,
-    -1,
+    -2,
     9
    ],
    [
@@ -342,7 +342,7 @@
   ],
   "NW": [
    [
-    2,
+    3,
     1,
     13
    ],
@@ -880,6 +880,8 @@
   "elev_deg": 9,
   "curl": "strong inside-out (bends back in towards the far post)"
  },
+ "fx": "fx.png",
+ "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
  "mirrored_rows": [
   "N",
   "NE"

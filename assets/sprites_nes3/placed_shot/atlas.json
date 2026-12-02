@@ -107,7 +107,7 @@
  "shadow": {
   "E": [
    [
-    -2,
+    -3,
     0,
     12
    ],
@@ -201,8 +201,8 @@
   ],
   "S": [
    [
-    -1,
-    -1,
+    -2,
+    -2,
     13
    ],
    [
@@ -295,7 +295,7 @@
   ],
   "W": [
    [
-    2,
+    3,
     0,
     12
    ],
@@ -880,6 +880,8 @@
   "elev_deg": 3,
   "curl": "inside-out"
  },
+ "fx": "fx.png",
+ "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
  "mirrored_rows": [
   "N",
   "NE"

@@ -1,7 +1,7 @@
 {
  "name": "clearance",
  "category": "nes3",
- "frame_w": 26,
+ "frame_w": 28,
  "frame_h": 39,
  "frames": 10,
  "durations": [
@@ -28,35 +28,35 @@
  ],
  "origin": {
   "E": [
-   13,
+   14,
    30
   ],
   "SE": [
-   13,
+   14,
    30
   ],
   "S": [
-   13,
+   14,
    30
   ],
   "SW": [
-   13,
+   14,
    30
   ],
   "W": [
-   13,
+   14,
    30
   ],
   "NW": [
-   13,
+   14,
    30
   ],
   "N": [
-   13,
+   14,
    30
   ],
   "NE": [
-   13,
+   14,
    30
   ]
  },
@@ -114,7 +114,7 @@
     12
    ],
    [
-    -2,
+    -3,
     0,
     12
    ],
@@ -322,7 +322,7 @@
     12
    ],
    [
-    2,
+    3,
     0,
     12
    ],
@@ -427,7 +427,7 @@
    ],
    [
     -2,
-    1,
+    2,
     9
    ],
    [
@@ -977,6 +977,8 @@
   "speed_mps": 24,
   "elev_deg": 40
  },
+ "fx": "fx.png",
+ "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
  "mirrored_rows": [
   "NW"
  ],

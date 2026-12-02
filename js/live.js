@@ -459,6 +459,11 @@ export class LiveMatch {
       setTimeout(() => nesPrefetch(first.concat(rest), looks), 300); }
     // warm kicks in the background
     for (const cast of all.slice(0, 22)) for (const d of ['E', 'W', 'SE', 'NE', 'SW', 'NW']) for (let f = 0; f < A.kick.frames; f++) this.req(A.kick, d, f, cast);
+    // and compose the everyday touches for every player a little at a time, so a first pass or trap never shows a stand-in pose
+    { const L0 = this.L || {}, want = new Set(['first_touch', 'driven_pass', 'lofted_pass', 'call_for_ball', 'ankle_break', 'chest_trap', 'powershot', 'ego_aura_run', 'ego_awaken_run']), acts = [...new Set([...Object.values(L0), ...Object.values(this.A || {})].filter(a => a && want.has(a.name)))];
+      const jobs = []; for (const a of acts) for (const cast of all) for (const d of DIRS8) jobs.push([a, d, cast]);
+      const tick = () => { if (this.stopped) return; for (let i = 0; i < 24 && jobs.length; i++) { const [a, d, cast] = jobs.shift(); for (let f = 0; f < a.frames; f++) this.req(a, d, f, cast); } if (jobs.length) setTimeout(tick, 60); };
+      setTimeout(tick, 1200); }
   }
 
   // size the canvas to the screen: whole device pixels per game pixel (crisp), ~380-440 game px tall
@@ -570,6 +575,7 @@ export class LiveMatch {
   }
   // free the big canvases now instead of waiting for GC (phones run out of canvas memory after a few matches otherwise)
   release() {
+    this.stopped = true;
     const kill = c => { if (c && c.getContext) { c.width = 0; c.height = 0; } };
     kill(this.pitch); kill(this.wc); kill(this.lightMap); (this.crowd || []).forEach(kill);
     if (this.cardCache) for (const v of this.cardCache.values()) kill(v);
@@ -811,6 +817,8 @@ export class LiveMatch {
         }
         if (L.act && L.act.waitBall && L.act.f >= L.act.a.contactF - 1) { L.act.f = L.act.a.contactF - 1; L.act.ft = Math.min(L.act.ft, (L.act.a.durations[L.act.f] || 80) * 0.95); }
         if (L.act && L.act.waitTouch && L.act.f >= L.act.a.contactF && !(b.last === pl && (b.touchT || -9) >= L.act.rt0)) { L.act.f = L.act.a.contactF - 1; L.act.ft = (L.act.a.durations[L.act.f] || 80) * 0.95; }
+        // a shoulder charge is drawn for ~2.7 m/s: step it faster when he is running harder so the feet keep up
+        if (L.act && /^shoulder_charge/.test(L.act.a.name || '')) L.act.rate = Math.max(1, Math.min(2, Math.hypot(pl.vx, pl.vy) / 2.7));
         // a planted follow-through never slides across the grass: once the touch is done and he is
         // running again, hand straight back to the run cycle
         if (L.act && !L.act.hold && !L.act.holdEnd && !pl.rootAct && !pl.lunge && !pl.diveFly && !MOVING_ACT.test(L.act.a.name || '')) {

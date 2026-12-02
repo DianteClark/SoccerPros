@@ -161,11 +161,11 @@
   "SE": [
    [
     -2,
-    -1,
+    -2,
     13
    ],
    [
-    -1,
+    -2,
     -1,
     14
    ],
@@ -265,7 +265,7 @@
   "SW": [
    [
     2,
-    -1,
+    -2,
     9
    ],
    [
@@ -369,7 +369,7 @@
   "NW": [
    [
     2,
-    1,
+    2,
     9
    ],
    [
@@ -473,7 +473,7 @@
   "NE": [
    [
     -2,
-    1,
+    2,
     9
    ],
    [
@@ -977,6 +977,8 @@
   "elev_deg": 5,
   "curl": "outside-in (bends right to left... away from the foot side)"
  },
+ "fx": "fx.png",
+ "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
  "mirrored_rows": [
   "NW"
  ],

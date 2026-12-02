@@ -13,7 +13,8 @@ Per frame (rows E,SE,S,SW,W,NW,N,NE):
   toe  [[xR, yR], [xL, yL]] right / left toe (contact point for kicks)
   hand [[xR, yR], [xL, yL]] right / left wrist (glove centre for keepers)
 Per move summary (metres): head_height_m (max, standing ~1.1), foot_reach_m (max toe distance from the origin,
-horizontal, E/W rows), body_half_width_m (max half width of the box on the E/W rows), airborne_frames (frames where
+horizontal, E/W rows), contact_point[event][dir] = [x, y, dist_px] of the toe/head/glove that touches the ball
+(dist = ball centre to that point at 1x; all <= 5.1 px), body_half_width_m (max half width of the box on the E/W rows), airborne_frames (frames where
 both toes are clearly off the ground).
 """
 import json
@@ -72,6 +73,31 @@ def move(name):
     out["contact"] = {k: v for k, v in ev.items() if k in ("contact", "head_contact", "hand_contact", "block_contact",
                                                          "heel_contact", "thigh_contact", "chest_contact", "touch_R",
                                                          "touch_L", "release")}
+    # the body point that actually touches the ball on each contact frame (nearest toe / head / glove to the ball
+    # centre; on mirrored rows that is the LEFT foot even for touch_R) - batch U
+    KIND = {"contact": "toe", "touch_R": "toe", "touch_L": "toe", "receive_R": "toe", "receive_L": "toe",
+            "heel_contact": "toe", "thigh_contact": "toe", "chest_contact": "head", "head_contact": "head",
+            "hand_contact": "hand", "block_contact": "toe"}
+    if "ball" in at:
+        out["contact_point"] = {}
+        for k, v in out["contact"].items():
+            if k not in KIND:
+                continue
+            fs = v if isinstance(v, list) else [v]
+            per = {}
+            for d in DIRS:
+                pts = []
+                for f in fs:
+                    b, fr = (at["ball"][d][f] if f < n else None), out["dirs"][d][f]
+                    if b is None or KIND[k] not in ("toe", "head", "hand") or (KIND[k] != "toe" and KIND[k] not in fr):
+                        pts.append(None)
+                        continue
+                    cand = [fr["head"]] if KIND[k] == "head" else fr[KIND[k]]
+                    bc = (b[0], b[1] - b[2] - 2)
+                    best = min(cand, key=lambda q: (q[0] - bc[0]) ** 2 + (q[1] - bc[1]) ** 2)
+                    pts.append([best[0], best[1], round(((best[0] - bc[0]) ** 2 + (best[1] - bc[1]) ** 2) ** 0.5, 1)])
+                per[d] = pts
+            out["contact_point"][k] = per
     if "ball" in at:
         out["contact_ball"] = {}
         for k, v in out["contact"].items():

@@ -161,7 +161,7 @@
   "SE": [
    [
     -2,
-    -1,
+    -2,
     13
    ],
    [
@@ -212,7 +212,7 @@
   ],
   "S": [
    [
-    -1,
+    -2,
     -2,
     13
    ],
@@ -265,7 +265,7 @@
   "SW": [
    [
     2,
-    -1,
+    -2,
     9
    ],
    [
@@ -369,7 +369,7 @@
   "NW": [
    [
     2,
-    1,
+    2,
     13
    ],
    [
@@ -422,58 +422,58 @@
    [
     -2,
     1,
-    9
+    13
    ],
    [
     -2,
     1,
-    9
+    14
    ],
    [
     -1,
     1,
-    9
+    14
    ],
    [
     -1,
     1,
-    9
+    15
    ],
    [
     -1,
     1,
+    15
+   ],
+   [
+    2,
+    0,
     9
    ],
    [
-    1,
-    -1,
+    3,
+    0,
     11
    ],
    [
+    2,
     0,
-    -2,
-    9
-   ],
-   [
-    0,
-    -2,
-    9
-   ],
-   [
-    1,
-    -2,
-    9
-   ],
-   [
-    1,
-    -1,
     10
+   ],
+   [
+    2,
+    0,
+    9
+   ],
+   [
+    2,
+    -1,
+    9
    ]
   ],
   "NE": [
    [
     -2,
-    1,
+    2,
     13
    ],
    [
@@ -789,38 +789,38 @@
   ],
   "N": [
    [
-    3,
-    -3,
+    5,
+    -1,
     0,
     false
    ],
    [
-    3,
-    -3,
+    5,
+    -1,
     0,
     false
    ],
    [
-    3,
-    -3,
+    5,
+    -1,
     0,
     false
    ],
    [
-    3,
-    -3,
+    5,
+    -1,
     0,
     false
    ],
    [
-    3,
-    -3,
+    5,
+    -1,
     0,
     false
    ],
    [
-    3,
-    -3,
+    5,
+    -1,
     0,
     false
    ],
@@ -948,10 +948,10 @@
   "N": [
    false,
    false,
-   true,
    false,
    false,
-   true,
+   false,
+   false,
    false,
    false,
    false,
@@ -986,6 +986,7 @@
  "fx_tint_over": "fx_tint_over.png",
  "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
  "mirrored_rows": [
+  "N",
   "NE"
  ],
  "solver_note": "ball choreography solver: per row, the body facing was turned by the smallest offset (and/or the move mirrored to the left foot) that keeps the ball visible",

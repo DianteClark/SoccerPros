@@ -65,7 +65,7 @@ ego_dribble gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidd
 ego_gauntlet_cut gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 ego_long_strike gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 ego_steal  gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
-elastico   gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+elastico   gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 elastico_fall gap=0 border=0 stray=0 sliver=42 static=0 contact=0 slide=0 ball_hidden=0  OK
 endurance_breath gap=0 border=0 stray=0 sliver=60 static=0 contact=0 slide=0 ball_hidden=0  OK
 engine_surge gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -102,7 +102,7 @@ gk_flight_low_L gap=0 border=0 stray=0 sliver=294 static=0 contact=0 slide=0 bal
 gk_flight_low_R gap=0 border=0 stray=0 sliver=300 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_get_up_L gap=0 border=0 stray=0 sliver=108 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_get_up_R gap=0 border=0 stray=0 sliver=60 static=0 contact=0 slide=0 ball_hidden=0  OK
-gk_goal_kick gap=0 border=0 stray=0 sliver=312 static=0 contact=0 slide=0 ball_hidden=0  OK
+gk_goal_kick gap=0 border=0 stray=0 sliver=294 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_kick_post gap=0 border=0 stray=0 sliver=108 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_organise_wall gap=0 border=0 stray=0 sliver=168 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_pen_dive_L gap=0 border=0 stray=0 sliver=294 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -197,7 +197,7 @@ sprint     gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidde
 sss_field_shot gap=0 border=0 stray=0 sliver=42 static=0 contact=0 slide=0 ball_hidden=0  OK
 sss_flash_step gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 sss_flash_step_ball gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
-stepover   gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
+stepover   gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 stunned    gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 sweeper_charge gap=0 border=0 stray=0 sliver=132 static=0 contact=0 slide=0 ball_hidden=0  OK
 tackle     gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK

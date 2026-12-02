@@ -46,8 +46,10 @@ def run_arms(a):
 # ------------------------------------------------------------------ shared kick key poses
 def approach(px=-2.6):
     return [
-        (0, pose(pelvis=[px, 0, 8.3], lean=16, twist=6, R=dict(foot=[px - 3.0, 2.1, A + 2.0], foot_pitch=45),
-                 L=dict(foot=[px + 2.6, -2.2, A + 1.2], foot_pitch=-5), **run_arms(1)), "linear"),
+        # 'arriving' first frame (batch U): still in the run's flight phase - both boots off the turf, body leaning
+        # into the stride - so the kick takes over from a moving player instead of a planted one
+        (0, pose(pelvis=[px, 0, 8.7], lean=20, twist=6, R=dict(foot=[px - 3.6, 2.1, A + 2.6], foot_pitch=50),
+                 L=dict(foot=[px + 2.0, -2.2, A + 1.0], foot_pitch=-15), speed=1, **run_arms(1)), "linear"),
     ]
 
 

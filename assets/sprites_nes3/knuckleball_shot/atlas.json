@@ -1,7 +1,7 @@
 {
  "name": "knuckleball_shot",
  "category": "nes3",
- "frame_w": 26,
+ "frame_w": 28,
  "frame_h": 37,
  "frames": 9,
  "durations": [
@@ -27,35 +27,35 @@
  ],
  "origin": {
   "E": [
-   13,
+   14,
    29
   ],
   "SE": [
-   13,
+   14,
    29
   ],
   "S": [
-   13,
+   14,
    29
   ],
   "SW": [
-   13,
+   14,
    29
   ],
   "W": [
-   13,
+   14,
    29
   ],
   "NW": [
-   13,
+   14,
    29
   ],
   "N": [
-   13,
+   14,
    29
   ],
   "NE": [
-   13,
+   14,
    29
   ]
  },
@@ -922,8 +922,10 @@
   "spin": "none",
   "knuckle": "wobble the flight +/-0.4 m sideways"
  },
+ "fx": "fx.png",
  "fx_over": "fx_over.png",
  "fx_over_note": "literal colours (stars etc.); draw OVER the body",
+ "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
  "mirrored_rows": [
   "NW"
  ],

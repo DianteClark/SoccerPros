@@ -161,7 +161,7 @@
   "SE": [
    [
     -2,
-    -1,
+    -2,
     13
    ],
    [
@@ -265,11 +265,11 @@
   "SW": [
    [
     2,
-    -1,
+    -2,
     9
    ],
    [
-    1,
+    2,
     -1,
     9
    ],
@@ -369,7 +369,7 @@
   "NW": [
    [
     2,
-    1,
+    2,
     13
    ],
    [
@@ -473,11 +473,11 @@
   "NE": [
    [
     -2,
-    1,
+    2,
     13
    ],
    [
-    -1,
+    -2,
     1,
     13
    ],
@@ -977,8 +977,10 @@
   "elev_deg": 20,
   "curl": "outswinging"
  },
+ "fx": "fx.png",
  "fx_over": "fx_over.png",
  "fx_over_note": "literal colours (stars etc.); draw OVER the body",
+ "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
  "mirrored_rows": [
   "N",
   "NE"
