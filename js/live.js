@@ -814,6 +814,7 @@ export class LiveMatch {
       L.battle = false;
       if (L.speed > 3.2 && (L.carrier || !E.ball.owner)) for (const o of E.players) { if (o.side === pl.side || o.gk) continue; const dx = o.x - pl.x, dy = o.y - pl.y; if (dx * dx + dy * dy < 1.3 && (o.vx * pl.vx + o.vy * pl.vy) > 0.75 * L.speed * Math.hypot(o.vx, o.vy)) { L.battle = true; const Lo = this.lookOf(o); Lo.battleT = this.t; break; } }
       if (this.t - (L.battleT || -9) < 0.1) L.battle = true;
+      L.engineRun = pl.engineUntil > E.clock; L.sweepRun = !!(pl.gk && pl.commit && pl.ego === 'sweep' && pl.egoT != null && E.clock - pl.egoT < 40); L.breathe = !!(pl.gk && pl.endureUntil > E.clock);
       // waiting to kick off with the ball at his feet: a few keepy-uppies
       L.keepy = !!(E.restart && E.restart.kind === 'kickoff' && E.ball.owner === pl && L.speed < 0.3 && E.restart.t > 0.6); L.egoCarry = L.carrier && ((pl.egoRun && pl.egoRun.carry) || (pl.gauntlet && pl.gauntlet.ego && pl.gauntlet.until > E.clock));
       // gait with hysteresis so players near a threshold don't flip walk/jog/run every frame
@@ -1682,9 +1683,9 @@ export class LiveMatch {
     else if (L.pl && L.pl.gk && A.gk_rush_out && L.speed > 3.6 && !L.carrier) a = A.gk_rush_out;
     else if (L.injured && A.limp) a = A.limp;
     else if (L.keepy && this.L.keepy_uppy) a = this.L.keepy_uppy;
-    else if (pl.engineUntil > E.clock && L.speed > 3 && this.L.engine_surge) a = this.L.engine_surge;                      // Engine Surge: steam-train running
-    else if (pl.gk && pl.commit && pl.ego === 'sweep' && pl.egoT != null && E.clock - pl.egoT < 40 && L.speed > 2.5 && this.L.sweeper_charge) a = this.L.sweeper_charge;
-    else if (pl.gk && pl.endureUntil > E.clock && L.speed < 0.6 && this.L.endurance_breath) a = this.L.endurance_breath;   // Unbreakable: calm breathing
+    else if (L.engineRun && L.speed > 3 && this.L.engine_surge) a = this.L.engine_surge;                      // Engine Surge: steam-train running
+    else if (L.sweepRun && L.speed > 2.5 && this.L.sweeper_charge) a = this.L.sweeper_charge;
+    else if (L.breathe && L.speed < 0.6 && this.L.endurance_breath) a = this.L.endurance_breath;   // Unbreakable: calm breathing
     else if (L.battle && this.L.shoulder_battle && !L.egoCarry) a = this.L.shoulder_battle;
     else if (L.egoCarry && this.L.ego_dribble && L.speed > 1.2) a = this.L.ego_dribble;
     else if (L.ego && this.L.ego_aura_run && L.speed > 3) a = this.L.ego_aura_run;
@@ -1952,14 +1953,13 @@ export class LiveMatch {
     }
     if (W.dome) { g.fillStyle = 'rgba(255,250,235,0.04)'; g.fillRect(0, 0, VWp, VHp); }
     // footsteps: splashes in the rain, slush spray in the snow, mud kicked up on a worn pitch
-    const stepFx = W.rain ? 'splash' : W.snow ? 'slush_spray' : W.surface === 'worn' ? 'slush_spray' : null;
+    const stepFx = W.rain ? (W.surface === 'worn' ? 'mud_splash' : 'splash') : W.snow ? 'slush_spray' : W.surface === 'worn' ? 'mud_splash' : W.surface === 'dry' ? 'grass_divot' : null;
     if (stepFx) {
-      const im = this.wxImg(stepFx), P = this.steps || (this.steps = []), fw = stepFx === 'splash' ? 16 : 16, fh = stepFx === 'splash' ? 10 : 12, an = stepFx === 'splash' ? [8, 8] : [8, 10];
+      const im = this.wxImg(stepFx), P = this.steps || (this.steps = []), FS = { splash: [16, 10, 8, 8], slush_spray: [16, 12, 8, 10], mud_splash: [18, 14, 9, 12], grass_divot: [18, 14, 9, 12] }[stepFx], fw = FS[0], fh = FS[1], an = [FS[2], FS[3]];
       if ((this.stepTick = (this.stepTick || 0) + 1) % 4 === 0) for (const pl of this.E.players) { const v = Math.hypot(pl.vx, pl.vy); if (v > 3.5 && Math.random() < v / 28) P.push({ x: pl.x - pl.vx * 0.04, y: pl.y, t: this.t }); }
       if (P.length > 120) P.splice(0, P.length - 120);
       if (im) {
         g.save(); g.imageSmoothingEnabled = false;
-        if (W.surface === 'worn' && !W.snow && !W.rain) g.filter = 'sepia(1) saturate(2) brightness(0.55)';           // mud: tint the spray brown
         for (let i = P.length - 1; i >= 0; i--) { const q = P[i], f = Math.floor((this.t - q.t) * 20); if (f >= 6) { P.splice(i, 1); continue; }
           g.drawImage(im, f * fw, 0, fw, fh, Math.round(sx(q.x) - ox - an[0] * 2), Math.round(sy(q.y) - oy - an[1] * 2), fw * 2, fh * 2); }
         g.restore();
