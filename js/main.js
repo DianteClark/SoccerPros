@@ -3,6 +3,7 @@ import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STAT
   FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS } from './data.js';
 import { crestImage } from './sprites.js';
 import { keepAwake } from './awake.js';
+import { VERSION, BUILD } from './version.js';
 import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, HAIR_SHAPES } from './nes3.js';
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
@@ -169,6 +170,7 @@ function screenStart(s) {
       el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { class: 'primary', onclick: () => { W.myTeam = t.id; newBoard(W); save(); show('hub'); } }, 'Manage'))));
   }
   s.append(grid);
+  s.append(el('div', { class: 'ver-home dim' }, `SoccerPros v${VERSION} · ${BUILD}`));
   s.append(el('div', { class: 'credits' }, 'Font: BoldPixels by YukiPixels (', el('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank' }, 'CC BY-SA 4.0'), ') · Sprites built on the NES Soccer asset pack'));
 }
 
@@ -1065,6 +1067,7 @@ function migrate8v8(W) {
 async function boot(fresh = false) {
   $('#loading').style.display = 'flex';
   if (!(await nesReady())) { $('#loading').textContent = 'Could not load sprites'; return; }
+  { const tb = $('#topbar'); if (tb && !$('#ver')) tb.insertBefore(el('span', { id: 'ver', class: 'ver', title: BUILD }, 'v' + VERSION), $('#clubchip')); }
   const raw = !fresh && localStorage.getItem(SAVE);
   W = raw ? JSON.parse(raw) : newWorld((Math.random() * 1e9) >>> 0);
   migrate8v8(W);

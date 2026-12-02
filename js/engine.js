@@ -117,6 +117,7 @@ export class Engine {
       if (this.restart && this.restart.wall) for (const w of this.restart.wall) if (w.p === out) w.p = pl;
       this.players[this.players.indexOf(out)] = pl;
       this.offPitch = (this.offPitch || []).concat(out);
+      out.leaveY = out.y < WID / 2 ? -1.8 : WID + 1.8; out.stun = 0; (this.leaving = this.leaving || []).push(out);
       this.appeared.add(inId); this.subsUsed[side]++;
       this.log('sub', side, pl, `Substitution ${this.teams[side].short}: ${inP.name} replaces ${out.p.name}.`, { out: outId });
     }
@@ -967,6 +968,10 @@ export class Engine {
         if (tg < ta * 0.85) sweep[side] = true;
       }
     }
+    if (this.leaving && this.leaving.length) {
+      for (const p of this.leaving) { const dy = p.leaveY - p.y; p.vx = 0; p.vy = Math.sign(dy) * 1.6; p.y += p.vy * dt; }
+      this.leaving = this.leaving.filter(p => Math.abs(p.leaveY - p.y) > 0.2);
+    }
     for (const pl of this.players) {
       if (pl.pendingKick) {
         const k = pl.pendingKick;
@@ -1541,6 +1546,15 @@ export class Engine {
       o.injured = 1 + Math.floor(this.r() * 4); o.stamina = Math.min(o.stamina, 0.3); o.stun = Math.max(o.stun || 0, 3.2);
       this.injuries.push({ id: o.p.id, weeks: o.injured });
       this.log('injury', o.side, o, `${o.p.name} is hurt and is struggling to continue.`);
+    }
+    if (!inBox) {
+      const b = this.ball, attHalf = (o.x - this.ownGoalX(o.side)) * this.dirOf(o.side) > LEN * 0.5;
+      const mate = this.mates(o).filter(m => !m.gk && m !== o && !(m.stun > 0)).sort((p, q) => hyp(p.x - b.x, p.y - b.y) - hyp(q.x - b.x, q.y - b.y))[0];
+      if (attHalf && mate && hyp(mate.x - b.x, mate.y - b.y) < 8 && this.nearestOpp(mate)[1] > 3 && this.r() < 0.6) {
+        b.owner = null; b.last = o; b.vx = (mate.x - b.x) * 1.5; b.vy = (mate.y - b.y) * 1.5; b.vz = 0; b.pass = { by: o, to: mate, t: this.clock, offside: null };
+        this.log('advantage', o.side, mate, this.say('Advantage! The referee waves play on.', 'Play on — advantage!'));
+        return true;
+      }
     }
     if (inBox) this.setRestart('penalty', o.side, 0, 0, o);
     else this.setRestart('freekick', o.side, o.x, o.y, o);
