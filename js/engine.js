@@ -42,7 +42,7 @@ function xiOf(t) {
 
 // seconds a player stays planted, and the fraction of pace he keeps, while the action animation plays
 // (numbers: [secs, 0.1]; down states keep nothing so bodies on the turf never slide)
-const PLANT = { nutmegged: [1.3, 0], sombreroed: [1.3, 0], elastico_fall: [1.8, 0], gk_chipped: [1.6, 0], shirt_tugged: [0.8, 0.2], shirt_tug: [0.8, 0.3], int_dive: [0.9, 0], gk_sweep: [0.9, 0.3], gk_scramble: [1.0, 0], awe: [0.95, 0.15], ego_steal: [0.75, 0.3], sss_brace: [0.6, 0.1], sss_hold: [1.0, 0], blown_back: [2.4, 0], flash_ball: [0.75, 1], awaken_run: [0.45, 1], ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.08], intercept: 0.4, shoulder: 0.4,
+const PLANT = { long_throw: [0.9, 0], gk_roll_sprint: [0.35, 1], nutmegged: [1.3, 0], sombreroed: [1.3, 0], elastico_fall: [1.8, 0], gk_chipped: [1.6, 0], shirt_tugged: [0.8, 0.2], shirt_tug: [0.8, 0.3], int_dive: [0.9, 0], gk_sweep: [0.9, 0.3], gk_scramble: [1.0, 0], awe: [0.95, 0.15], ego_steal: [0.75, 0.3], sss_brace: [0.6, 0.1], sss_hold: [1.0, 0], blown_back: [2.4, 0], flash_ball: [0.75, 1], awaken_run: [0.45, 1], ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0.08], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
   scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.2], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.05], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], turn_touch: [0.7, 0.1], slide_block: [0.9, 0.3], flick_on: 0.5, sim_dive: [1.6, 0], call: 0.7, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
@@ -446,6 +446,12 @@ export class Engine {
     } else if (R.kind === 'goalkick') {
       const t = this.mates(tk).filter(m => !m.gk).sort((a, c) => (c.fy - a.fy) + (this.r() - 0.5) * 0.6)[0];
       if (t) this.kickTo(tk, t.x, t.y, 'long', t); else b.owner = tk;
+    } else if (R.kind === 'throw' && Math.abs(tk.x - this.goalX(tk.side)) < 26 && tk.s.speed + tk.s.defense > 140 && this.r() < 0.5) {
+      // a long throw into the box: launched like a cross
+      const box = this.mates(tk).filter(m => !m.gk && Math.abs(m.x - this.goalX(tk.side)) < BOX_D).sort(() => this.r() - 0.5)[0];
+      const tx = this.goalX(tk.side) - this.dirOf(tk.side) * (6 + this.r() * 5), ty = WID / 2 + (this.r() - 0.5) * 8;
+      this.anim(tk, 'long_throw'); tk.pendingKick = { t: (this.contactT && this.contactT.long_throw) || 0.7, t0: 0.7, fn: () => this.kickNow(tk, box ? box.x : tx, box ? box.y : ty, 'cross', box || null) }; tk.cd = 1.0;
+      this.log('throw', tk.side, tk, `${tk.p.name} launches a long throw into the box!`);
     } else {
       const ms = this.mates(tk).filter(m => m !== tk).sort((a, c) => (a.gk - c.gk) || hyp(a.x - tk.x, a.y - tk.y) - hyp(c.x - tk.x, c.y - tk.y));
       const t = ms[this.r() < 0.6 || ms.length < 2 ? 0 : 1];
@@ -473,7 +479,7 @@ export class Engine {
       if (pl.s.pass > 80 && r < 0.1) return 'no_look';                                           // looks one way, plays the other
       if (pl.s.pass > 74 && Math.abs(ty - pl.y) > 6 && r < 0.12) return 'trivela_pass';          // outside of the boot
     }
-    return kind === 'cross' ? 'cross' : kind === 'long' ? (pl.gk ? (this.restart ? 'goal_kick' : 'punt') : 'lofted') : abx && abx.ab.fx.through ? 'through' : d > 22 ? 'lofted' : 'pass';
+    return kind === 'cross' ? 'cross' : kind === 'long' ? (pl.gk ? (this.restart ? 'goal_kick' : this.r() < 0.4 ? 'gk_volley' : 'punt') : 'lofted') : abx && abx.ab.fx.through ? 'through' : d > 22 ? 'lofted' : 'pass';
   }
   // every shot winds up in the art's own time; the kicker faces the goal through it
   shotWindup(pl, fn) {
@@ -497,7 +503,7 @@ export class Engine {
     pl.kickAim = [tx, ty];
     if (kind === 'throw' || pl.pendingKick) return this.kickNow(pl, tx, ty, kind, target, abx);
     const an = this.kickAnimName(pl, kind, tx, ty, abx);
-    const secs = (this.contactT && this.contactT[an]) || { backheel: 0.3, no_look: 0.3, trivela_pass: 0.3, rabona: 0.45, pass: 0.34, through: 0.25, lofted: 0.47, cross: 0.46, goal_kick: 0.47, punt: 0.45, clear: 0.45 }[an] || 0.3;
+    const secs = (this.contactT && this.contactT[an]) || { gk_volley: 0.35, backheel: 0.3, no_look: 0.3, trivela_pass: 0.3, rabona: 0.45, pass: 0.34, through: 0.25, lofted: 0.47, cross: 0.46, goal_kick: 0.47, punt: 0.45, clear: 0.45 }[an] || 0.3;
     this.windup(pl, secs, an, () => this.kickNow(pl, tx, ty, kind, target, abx));
   }
   kickNow(pl, tx, ty, kind, target = null, abx = null) {
@@ -893,7 +899,7 @@ export class Engine {
       // distribution: throw it out to a free defender, or go long
       const near = this.mates(pl).filter(m => !m.gk && hyp(m.x - pl.x, m.y - pl.y) < 26 && this.nearestOpp(m)[1] > 5)
         .sort((a, c) => this.nearestOpp(c)[1] - this.nearestOpp(a)[1]);
-      if (near.length && this.r() < 0.6) { const dd = hyp(near[0].x - pl.x, near[0].y - pl.y); this.kickTo(pl, near[0].x + d * 1.5, near[0].y, 'throw', near[0]); this.anim(pl, dd < 16 ? 'roll_out' : 'throw_overarm'); return; }
+      if (near.length && this.r() < 0.6) { const dd = hyp(near[0].x - pl.x, near[0].y - pl.y); this.kickTo(pl, near[0].x + d * 1.5, near[0].y, 'throw', near[0]); this.anim(pl, dd < 16 ? (this.r() < 0.4 ? 'gk_roll_sprint' : 'roll_out') : 'throw_overarm'); return; }
       const t = this.mates(pl).filter(m => !m.gk).sort((a, c) => (c.fy - a.fy) * 0.5 + this.r() - 0.5)[0];
       if (t) this.kickTo(pl, t.x, t.y, this.r() < 0.6 ? 'long' : 'ground', t); else { pl.dribble = [this.dirOf(pl.side), 0]; pl.cd = 0.6; }
       return;

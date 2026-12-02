@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 199 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 209 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -380,8 +380,27 @@ origin (x/16 = metres across, heights px/16 m).
 desert_heat, dome) mirror `assets/pitch` exactly (pitch.json keys, geometry, goals, net slot); `tools/arenas.py`.
 Weather FX in `fx_weather/` (`fx_weather.json`; `tools/fx_weather.py`).
 
+### Batch S: celebrations, keeper distribution, long throw, wall shout
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| cel_robot | 8 | 22x35 (11,29) | loop | snap [0, 2, 4, 6] | - |  |
+| cel_cartwheel | 10 | 38x36 (19,30) | one-shot, `root_local_m` [0.0, 0.51] m | hands_down 3, inverted 4, land 8 | - |  |
+| cel_heart_hands | 8 | 22x36 (11,29) | one-shot, `root_m` 0.55 m | form 3, show_left 5, show_right 7 | - |  |
+| cel_salute | 7 | 22x36 (11,29) | one-shot, `root_m` 0.45 m | attention 2, salute 3 | - |  |
+| cel_arms_crossed | 8 | 22x36 (11,29) | one-shot, `root_m` 0.5 m | stop 2, cross 3 | - |  |
+| cel_finger_wag | 8 | 22x35 (11,29) | loop | wag [1, 3, 5, 7] | - |  |
+| gk_side_volley | 9 | 34x37 (17,30) | one-shot | drop 1, windup_peak 3, contact 4, release 4 | launch 26 m/s @ 14° |  |
+| gk_quick_roll_sprint | 6 | 30x37 (15,30) | one-shot, `root_local_m` [0.45, 0.0] m | bowl 1, hand_contact 2, release 2, sprint 3 | launch 12 m/s @ 0° | mirrored rows SW/W |
+| long_throw | 11 | 32x35 (16,28) | one-shot, `root_local_m` [0.49, 0.0] m | run_up 0, plant 3, windup_peak 5, hand_contact 7, release 7 | launch 18 m/s @ 30° |  |
+| gk_wall_shout | 8 | 28x35 (14,29) | loop | shout_R 2, shout_L 6 | - |  |
+
+**Batch S stands**: `assets/stadium/arenas/<arena>/` (stadium, park, turf, desert, alpine, dome) are drop-in copies of
+`assets/stadium` (same stadium.json slots / file entries; `tools/stands.py`). Pairs with the pitch arenas are listed
+in `assets/stadium/arenas/arenas.json`.
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..q|r1>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..q|r1|s>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch P adds tint keys `aura_trail`, `aura_flare`, `eyes`, `crackle`, `ring` and `vanish` (fx_tint layers; `tools/fx_sss.py` builds `fx_sss/`). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.

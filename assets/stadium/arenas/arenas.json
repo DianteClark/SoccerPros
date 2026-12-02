@@ -1,0 +1,19 @@
+{
+ "note": "Per-arena stands; each folder is a drop-in replacement for assets/stadium (same stadium.json format). Pair with assets/pitch/arenas: stadium->lush_stripes, park->worn_park, turf->artificial_turf, desert->desert_heat, alpine->snow, dome->dome.",
+ "arenas": [
+  "alpine",
+  "desert",
+  "dome",
+  "park",
+  "stadium",
+  "turf"
+ ],
+ "pitch_pairs": {
+  "stadium": "lush_stripes",
+  "park": "worn_park",
+  "turf": "artificial_turf",
+  "desert": "desert_heat",
+  "alpine": "snow",
+  "dome": "dome"
+ }
+}

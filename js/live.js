@@ -13,13 +13,13 @@ import { ABILITIES, ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js'
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
 const VW = 960, VH = 540;
-const CELEB = ['badge_kiss', 'slide_pose', 'slide_pose', 'knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip', 'point_to_sky', 'shush', 'muscle_flex', 'knee_punch'];
+const CELEB = ['cel_robot', 'cel_cartwheel', 'cel_heart_hands', 'cel_salute', 'cel_arms_crossed', 'cel_finger_wag', 'badge_kiss', 'slide_pose', 'slide_pose', 'knee_slide', 'jump_fist_pump', 'airplane_run', 'backflip', 'point_to_sky', 'shush', 'muscle_flex', 'knee_punch'];
 const sx = x => M + x * PX, sy = y => M + y * PY;
 const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // cut-in art for abilities without their own move (B tier) in clashes
 // engine action -> live one-actor animation (assets/sprites/live), and the frame to start on so the foot meets the ball
 const OPP_DIR = { E: 'W', W: 'E', N: 'S', S: 'N', NE: 'SW', SW: 'NE', NW: 'SE', SE: 'NW' };
-const LIVE_ACT = { gk_sweep: 'gk_sweeper_slide', gk_scramble: 'gk_scramble_line', knuckle: 'knuckleball_shot', trivela: 'trivela_shot', trivela_pass: 'trivela_pass', curler: 'finesse_curler', panenka: 'panenka', no_look: 'no_look_pass', toe_poke: 'toe_poke', flying_volley: 'flying_volley', backheel: 'backheel_flick', header_down: 'header_down', chest_trap: 'chest_trap', gk_top_R: 'gk_fingertip_topcorner_R', gk_top_L: 'gk_fingertip_topcorner_L', gk_low_R: 'gk_flight_low_R', gk_low_L: 'gk_flight_low_L', gk_pen_R: 'gk_pen_dive_R', gk_pen_L: 'gk_pen_dive_L', gk_scramble: 'gk_scramble_line', gk_sweep: 'gk_sweeper_slide', gk_punch1: 'gk_punch_one', int_dive: 'interception_dive', shoulder_battle: 'shoulder_battle', shirt_tug: 'shirt_tug', shirt_tugged: 'shirt_tugged', nutmegged: 'nutmegged', sombreroed: 'sombreroed', elastico_fall: 'elastico_fall', gk_chipped: 'gk_chipped', sss_brace: 'gk_sss_brace', blown_back: 'gk_blown_back', sss_hold: 'gk_sss_hold', awe: 'awe_look', ego_steal: 'ego_steal', flash_ball: 'sss_flash_step_ball', awaken_run: 'ego_awaken_run', ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
+const LIVE_ACT = { gk_volley: 'gk_side_volley', gk_roll_sprint: 'gk_quick_roll_sprint', long_throw: 'long_throw', gk_sweep: 'gk_sweeper_slide', gk_scramble: 'gk_scramble_line', knuckle: 'knuckleball_shot', trivela: 'trivela_shot', trivela_pass: 'trivela_pass', curler: 'finesse_curler', panenka: 'panenka', no_look: 'no_look_pass', toe_poke: 'toe_poke', flying_volley: 'flying_volley', backheel: 'backheel_flick', header_down: 'header_down', chest_trap: 'chest_trap', gk_top_R: 'gk_fingertip_topcorner_R', gk_top_L: 'gk_fingertip_topcorner_L', gk_low_R: 'gk_flight_low_R', gk_low_L: 'gk_flight_low_L', gk_pen_R: 'gk_pen_dive_R', gk_pen_L: 'gk_pen_dive_L', gk_scramble: 'gk_scramble_line', gk_sweep: 'gk_sweeper_slide', gk_punch1: 'gk_punch_one', int_dive: 'interception_dive', shoulder_battle: 'shoulder_battle', shirt_tug: 'shirt_tug', shirt_tugged: 'shirt_tugged', nutmegged: 'nutmegged', sombreroed: 'sombreroed', elastico_fall: 'elastico_fall', gk_chipped: 'gk_chipped', sss_brace: 'gk_sss_brace', blown_back: 'gk_blown_back', sss_hold: 'gk_sss_hold', awe: 'awe_look', ego_steal: 'ego_steal', flash_ball: 'sss_flash_step_ball', awaken_run: 'ego_awaken_run', ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_trap', intercept: 'intercept_stretch',
   poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', rabona: 'rabona', turn_touch: 'turn_touch', slide_block: 'slide_block', flick_on: 'flick_on', sim_dive: 'sim_dive', call: 'call', pen_runup: 'pen_runup', miss_hands: 'miss_hands', wall_jump: 'wall_jump', kneel: 'kneel', cramp: 'cramp', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
@@ -97,12 +97,15 @@ function decorate(g, home, away) {
 }
 
 // art-team stadium (assets/stadium): crowd strips, ad boards, corner flags, recoloured per club
-async function loadStadium(home, away, night = false) {
+async function loadStadium(home, away, night = false, arena = null) {
+  // each arena has its own stands (assets/stadium/arenas/<arena>/, same format); the classic stadium is the fallback
+  let dir = 'assets/stadium/', meta;
+  if (arena) { try { const r = await fetch(`assets/stadium/arenas/${arena}/stadium.json`); if (r.ok) { meta = await r.json(); dir = `assets/stadium/arenas/${arena}/`; } } catch (e) { /* fallback */ } }
   try {
-    const meta = await (await fetch('assets/stadium/stadium.json')).json();
+    meta = meta || await (await fetch('assets/stadium/stadium.json')).json();
     const map = {}; for (const v of Object.values(meta.slots)) map[v.rgb.join(',')] = v;
     const H = KIT_COLOURS[home.kit.jersey], H2 = KIT_COLOURS[home.kit.trim], A = KIT_COLOURS[away.kit.jersey], A2 = KIT_COLOURS[away.kit.trim];
-    const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/stadium/' + src; });
+    const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dir + src; });
     const recolour = async (file, bases) => {
       const img = await load(file);
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
@@ -128,7 +131,7 @@ async function loadStadium(home, away, night = false) {
     const flag = await recolour('corner_flag.png', bases);
     let track = null;
     try { track = { h: await recolour('track_h.png', { ...bases, track: [186, 78, 58] }), v: await recolour('track_v.png', { ...bases, track: [186, 78, 58] }) }; } catch (e) { /* optional */ }
-    return { meta, crowd, boards: [boardsA, boardsB], flag, track, night: !!nf };
+    return { meta, crowd, boards: [boardsA, boardsB], flag, track, night: !!nf, dir };
   } catch (e) { return null; }
 }
 
@@ -342,7 +345,7 @@ export class LiveMatch {
   }
 
   async preload(progress) {
-    const st = this.stadium = await loadStadium(this.home, this.away, !!this.E.weather.night);
+    const st = this.stadium = await loadStadium(this.home, this.away, !!this.E.weather.night, this.E.weather.arena);
     await this.loadCards();
     const art = await loadArtPitch(this.home, this.away, !st, this.E.weather, this.week);
     if (art) { this.pitch = art.canvas; this.goalArt = art.goals; }
@@ -391,11 +394,11 @@ export class LiveMatch {
     this.E.actT.fall = dur(A.tackled || A.fall) + 0.2;
     // tell the engine how long each kick takes to reach contact in the art, so wind-ups play at 1x
     this.E.contactT = {};
-    for (const n of ['pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw', 'rabona', 'ego_long', 'ego_switch', 'sss_shot', 'knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'backheel']) {
+    for (const n of ['gk_volley', 'gk_roll_sprint', 'long_throw', 'pass', 'through', 'lofted', 'cross', 'goal_kick', 'punt', 'clear', 'shot_power', 'shot_placed', 'volley', 'flip_throw', 'rabona', 'ego_long', 'ego_switch', 'sss_shot', 'knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'backheel']) {
       const a = this.L[LIVE_ACT[n]]; if (!a || !a.contactF) continue;
       this.E.contactT[n] = Math.max(0.18, Math.min(n.startsWith('ego') || n.startsWith('sss') ? 1.2 : 0.7, a.durations.slice(0, a.contactF).reduce((x, y) => x + y, 0) / 1000));
     }
-    if (this.E.weather.night) { try { this.glow = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/stadium/light_glow.png'; }); } catch (e) { this.glow = null; } }
+    if (this.E.weather.night) { try { this.glow = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = (this.stadium && this.stadium.dir || 'assets/stadium/') + 'light_glow.png'; }); } catch (e) { this.glow = null; } }
     // NES3 ball (5 px, 2 roll frames) + its shadow
     try {
       const img = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'assets/sprites_nes3/' + src; });
@@ -845,7 +848,7 @@ export class LiveMatch {
     { const R = E.restart;
       if (R && (R.kind === 'freekick' || R.kind === 'corner') && R.taker === pl && R.placed && (R.kind === 'corner' ? LV.corner_signal : LV.freekick_setup)) { L.fkT = (L.fkT || 0) + dt; const a = R.kind === 'corner' ? LV.corner_signal : LV.freekick_setup; L.mode = 'fk'; L.modeA = a; L.fkF = this.frameAt(a, L.fkT); L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
       L.fkT = 0;
-      if (pl.gk && R && R.kind === 'freekick' && R.wall && R.side !== pl.side && LV.gk_organise_wall) { L.orgT = (L.orgT || 0) + dt; L.mode = 'fk'; L.modeA = LV.gk_organise_wall; L.fkF = this.frameAt(LV.gk_organise_wall, L.orgT); L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
+      if (pl.gk && R && R.kind === 'freekick' && R.wall && R.side !== pl.side && (LV.gk_wall_shout || LV.gk_organise_wall)) { const WA = (pl.p.id % 2 && LV.gk_wall_shout) || LV.gk_organise_wall || LV.gk_wall_shout; L.orgT = (L.orgT || 0) + dt; L.mode = 'fk'; L.modeA = WA; L.fkF = this.frameAt(WA, L.orgT); L.dir = E.dirOf(pl.side) > 0 ? 'E' : 'W'; return; }
       L.orgT = 0;
       const pg = E.pendingGoal;
       if (pg && pg.scorer && pg.scorer !== pl && pl.side === pg.side && LV.team_hug && Math.hypot(pl.x - pg.scorer.x, pl.y - pg.scorer.y) < 1.8) { L.mode = 'hug'; L.modeA = pl.p.id % 2 && LV.high_five ? LV.high_five : LV.team_hug; L.dir = dirFromVec((pg.scorer.x - pl.x) * PX, (pg.scorer.y - pl.y) * PY); return; } }
@@ -1870,6 +1873,11 @@ export class LiveMatch {
 
   // ---------------------------------------------------------------- weather + floodlights
   // the art team's weather sheets (assets/sprites_nes3/fx_weather): tiled overlays, drawn at 2x like the players
+  ambImg(file) {
+    const C = this.ambCache || (this.ambCache = {});
+    if (!(file in C)) { C[file] = null; const i = new Image(); i.onload = () => { C[file] = i; }; i.src = (this.stadium.dir || 'assets/stadium/') + file; }
+    return C[file];
+  }
   wxImg(name) {
     const C = this.wxCache || (this.wxCache = {});
     if (!(name in C)) { C[name] = null; const i = new Image(); i.onload = () => { C[name] = i; }; i.src = `assets/sprites_nes3/fx_weather/${name}.png`; }
@@ -1940,6 +1948,18 @@ export class LiveMatch {
         g.fillStyle = `rgba(255,255,255,${0.45 * (1 - q.t / 0.7)})`; const X = Math.round(sx(q.x) - ox + q.d * (6 + q.t * 10)), Y = Math.round(sy(q.y) - oy - 30 - q.t * 6); g.fillRect(X, Y, 3 + (q.t * 4 | 0), 2); }
     }
     if (W.dome) { g.fillStyle = 'rgba(255,250,235,0.04)'; g.fillRect(0, 0, VWp, VHp); }
+    // arena ambience from the stands art: falling leaves (park), roof light cones and vent steam (dome)
+    const SF = this.stadium && this.stadium.meta && this.stadium.meta.files;
+    if (SF) for (const [file, F] of Object.entries(SF)) {
+      if (!/^ambient_/.test(file)) continue;
+      const im = this.ambImg(file); if (!im) continue;
+      const f = Math.floor(this.t * 1000 / F.ms) % F.frames;
+      g.save(); g.imageSmoothingEnabled = false;
+      if (F.kind === 'ambient_overlay') { g.globalAlpha = 0.85; const w = F.frame_w * 2, h = F.frame_h * 2; for (let y = 0; y < VHp; y += h) for (let x = 0; x < VWp; x += w) g.drawImage(im, f * F.frame_w, 0, F.frame_w, F.frame_h, x, y, w, h); }
+      else if (F.kind === 'ambient_light') { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5; for (const mx of [LEN * 0.2, LEN * 0.5, LEN * 0.8]) for (const my of [-1, WID + 1]) { const X = Math.round(sx(mx) - ox - F.anchor[0] * 2), Y = Math.round(sy(my) - oy - (my < 0 ? 0 : F.frame_h * 2)); g.drawImage(im, f * F.frame_w, 0, F.frame_w, F.frame_h, X, Y, F.frame_w * 2, F.frame_h * 2); } }
+      else if (F.kind === 'ambient_sprite') { for (const mx of [LEN * 0.12, LEN * 0.38, LEN * 0.62, LEN * 0.88]) { const X = Math.round(sx(mx) - ox - F.anchor[0] * 2), Y = Math.round(sy(WID + 2.2) - oy - F.anchor[1] * 2); g.drawImage(im, ((f + Math.round(mx)) % F.frames) * F.frame_w, 0, F.frame_w, F.frame_h, X, Y, F.frame_w * 2, F.frame_h * 2); } }
+      g.restore();
+    }
     if (W.snow && !W._snowArt) {
       const D = this.flakes || (this.flakes = Array.from({ length: 160 }, () => ({ x: Math.random() * VWp, y: Math.random() * VHp, v: 30 + Math.random() * 40, ph: Math.random() * 6, s: Math.random() < 0.3 ? 2 : 1 })));
       const dt = Math.min(0.05, this.t - (this.snowT ?? this.t)); this.snowT = this.t;

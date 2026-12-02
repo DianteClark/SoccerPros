@@ -1,0 +1,503 @@
+{
+ "slots": {
+  "home_hi": {
+   "base": "home",
+   "tone": "hi",
+   "rgb": [
+    255,
+    10,
+    60
+   ]
+  },
+  "home_mid": {
+   "base": "home",
+   "tone": "mid",
+   "rgb": [
+    215,
+    10,
+    70
+   ]
+  },
+  "home_shade": {
+   "base": "home",
+   "tone": "shade",
+   "rgb": [
+    175,
+    10,
+    80
+   ]
+  },
+  "home_deep": {
+   "base": "home",
+   "tone": "deep",
+   "rgb": [
+    135,
+    10,
+    90
+   ]
+  },
+  "home2_hi": {
+   "base": "home2",
+   "tone": "hi",
+   "rgb": [
+    255,
+    40,
+    200
+   ]
+  },
+  "home2_mid": {
+   "base": "home2",
+   "tone": "mid",
+   "rgb": [
+    215,
+    40,
+    210
+   ]
+  },
+  "home2_shade": {
+   "base": "home2",
+   "tone": "shade",
+   "rgb": [
+    175,
+    40,
+    220
+   ]
+  },
+  "home2_deep": {
+   "base": "home2",
+   "tone": "deep",
+   "rgb": [
+    135,
+    40,
+    230
+   ]
+  },
+  "away_hi": {
+   "base": "away",
+   "tone": "hi",
+   "rgb": [
+    255,
+    70,
+    60
+   ]
+  },
+  "away_mid": {
+   "base": "away",
+   "tone": "mid",
+   "rgb": [
+    215,
+    70,
+    70
+   ]
+  },
+  "away_shade": {
+   "base": "away",
+   "tone": "shade",
+   "rgb": [
+    175,
+    70,
+    80
+   ]
+  },
+  "away_deep": {
+   "base": "away",
+   "tone": "deep",
+   "rgb": [
+    135,
+    70,
+    90
+   ]
+  },
+  "away2_hi": {
+   "base": "away2",
+   "tone": "hi",
+   "rgb": [
+    255,
+    100,
+    200
+   ]
+  },
+  "away2_mid": {
+   "base": "away2",
+   "tone": "mid",
+   "rgb": [
+    215,
+    100,
+    210
+   ]
+  },
+  "away2_shade": {
+   "base": "away2",
+   "tone": "shade",
+   "rgb": [
+    175,
+    100,
+    220
+   ]
+  },
+  "away2_deep": {
+   "base": "away2",
+   "tone": "deep",
+   "rgb": [
+    135,
+    100,
+    230
+   ]
+  },
+  "seat_hi": {
+   "base": "seat",
+   "tone": "hi",
+   "rgb": [
+    255,
+    130,
+    60
+   ]
+  },
+  "seat_mid": {
+   "base": "seat",
+   "tone": "mid",
+   "rgb": [
+    215,
+    130,
+    70
+   ]
+  },
+  "seat_shade": {
+   "base": "seat",
+   "tone": "shade",
+   "rgb": [
+    175,
+    130,
+    80
+   ]
+  },
+  "seat_deep": {
+   "base": "seat",
+   "tone": "deep",
+   "rgb": [
+    135,
+    130,
+    90
+   ]
+  },
+  "board_hi": {
+   "base": "board",
+   "tone": "hi",
+   "rgb": [
+    255,
+    160,
+    200
+   ]
+  },
+  "board_mid": {
+   "base": "board",
+   "tone": "mid",
+   "rgb": [
+    215,
+    160,
+    210
+   ]
+  },
+  "board_shade": {
+   "base": "board",
+   "tone": "shade",
+   "rgb": [
+    175,
+    160,
+    220
+   ]
+  },
+  "board_deep": {
+   "base": "board",
+   "tone": "deep",
+   "rgb": [
+    135,
+    160,
+    230
+   ]
+  },
+  "board2_hi": {
+   "base": "board2",
+   "tone": "hi",
+   "rgb": [
+    255,
+    190,
+    60
+   ]
+  },
+  "board2_mid": {
+   "base": "board2",
+   "tone": "mid",
+   "rgb": [
+    215,
+    190,
+    70
+   ]
+  },
+  "board2_shade": {
+   "base": "board2",
+   "tone": "shade",
+   "rgb": [
+    175,
+    190,
+    80
+   ]
+  },
+  "board2_deep": {
+   "base": "board2",
+   "tone": "deep",
+   "rgb": [
+    135,
+    190,
+    90
+   ]
+  },
+  "track_hi": {
+   "base": "track",
+   "tone": "hi",
+   "rgb": [
+    255,
+    220,
+    200
+   ]
+  },
+  "track_mid": {
+   "base": "track",
+   "tone": "mid",
+   "rgb": [
+    215,
+    220,
+    210
+   ]
+  },
+  "track_shade": {
+   "base": "track",
+   "tone": "shade",
+   "rgb": [
+    175,
+    220,
+    220
+   ]
+  },
+  "track_deep": {
+   "base": "track",
+   "tone": "deep",
+   "rgb": [
+    135,
+    220,
+    230
+   ]
+  }
+ },
+ "note": "pixels with a slot rgb: tone(base colour) (same ramp as sprites); all other pixels are final colours",
+ "files": {
+  "crowd_home_idle.png": {
+   "kind": "crowd",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 180,
+   "bases": [
+    "home",
+    "home2",
+    "seat"
+   ]
+  },
+  "crowd_home_idle_night.png": {
+   "kind": "crowd_night",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 180,
+   "bases": [
+    "home",
+    "home2",
+    "seat"
+   ],
+   "note": "night version: slot pixels use darker tones, phone lights + camera flashes are final colours; draw it without your night overlay (it is already dark)"
+  },
+  "crowd_home_cheer.png": {
+   "kind": "crowd",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 120,
+   "bases": [
+    "home",
+    "home2",
+    "seat"
+   ]
+  },
+  "crowd_home_cheer_night.png": {
+   "kind": "crowd_night",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 120,
+   "bases": [
+    "home",
+    "home2",
+    "seat"
+   ],
+   "note": "night version: slot pixels use darker tones, phone lights + camera flashes are final colours; draw it without your night overlay (it is already dark)"
+  },
+  "crowd_away_idle.png": {
+   "kind": "crowd",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 180,
+   "bases": [
+    "away",
+    "away2",
+    "seat"
+   ]
+  },
+  "crowd_away_idle_night.png": {
+   "kind": "crowd_night",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 180,
+   "bases": [
+    "away",
+    "away2",
+    "seat"
+   ],
+   "note": "night version: slot pixels use darker tones, phone lights + camera flashes are final colours; draw it without your night overlay (it is already dark)"
+  },
+  "crowd_away_cheer.png": {
+   "kind": "crowd",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 120,
+   "bases": [
+    "away",
+    "away2",
+    "seat"
+   ]
+  },
+  "crowd_away_cheer_night.png": {
+   "kind": "crowd_night",
+   "frames": 4,
+   "frame_w": 128,
+   "frame_h": 68,
+   "tileable_x": true,
+   "ms": 120,
+   "bases": [
+    "away",
+    "away2",
+    "seat"
+   ],
+   "note": "night version: slot pixels use darker tones, phone lights + camera flashes are final colours; draw it without your night overlay (it is already dark)"
+  },
+  "ad_boards.png": {
+   "kind": "ad_boards",
+   "count": 12,
+   "board_w": 96,
+   "board_h": 17,
+   "words": [
+    "5-A-SIDE",
+    "CAGE FC",
+    "GRIP SOX",
+    "ENERGY",
+    "BOOK NOW",
+    "4G ARENA",
+    "SHIN PADS",
+    "PIXEL COLA",
+    "SKILLZ",
+    "NIGHTS",
+    "LEAGUE",
+    "TURF CO"
+   ],
+   "bases": [
+    "board",
+    "board2"
+   ],
+   "note": "one board per row; tile them side by side along the touchline"
+  },
+  "ad_boards_night.png": {
+   "kind": "ad_boards_night",
+   "count": 12,
+   "board_w": 96,
+   "board_h": 17,
+   "note": "LED night version of ad_boards.png (same layout/slots)"
+  },
+  "corner_flag.png": {
+   "kind": "corner_flag",
+   "frames": 4,
+   "frame_w": 14,
+   "frame_h": 26,
+   "ms": 140,
+   "base": "home",
+   "pole_foot": [
+    3,
+    24
+   ]
+  },
+  "dugout.png": {
+   "kind": "dugout",
+   "bases": [
+    "home",
+    "seat"
+   ]
+  },
+  "floodlight.png": {
+   "kind": "floodlight",
+   "frames": 2,
+   "frame_names": [
+    "day",
+    "night"
+   ],
+   "frame_w": 44,
+   "frame_h": 150,
+   "foot": [
+    22,
+    149
+   ],
+   "lamp_centre": [
+    22,
+    17
+   ],
+   "note": "mirror horizontally for towers on the right; place at the 4 corners outside the stands"
+  },
+  "light_glow.png": {
+   "kind": "glow",
+   "size": 96,
+   "note": "draw with globalCompositeOperation=\"lighter\" (or screen) at lamp_centre and over the pitch for light pools; scale up with nearest for big pools"
+  }
+ },
+ "defaults": {
+  "track": [
+   186,
+   78,
+   58
+  ],
+  "seat": [
+   60,
+   70,
+   160
+  ],
+  "board": [
+   20,
+   24,
+   40
+  ],
+  "board2": [
+   250,
+   200,
+   20
+  ]
+ },
+ "arena": "turf",
+ "night_variants": true,
+ "arena_note": "compact 4G venue: aluminium bleachers behind a chain-link cage, small crowd, padded banners, no track"
+}

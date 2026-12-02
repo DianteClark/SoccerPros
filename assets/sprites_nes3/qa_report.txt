@@ -17,12 +17,18 @@ burst_cut  gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidde
 burst_cut_R gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 call_for_ball gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_airplane gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
+cel_arms_crossed gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_backflip gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_badge_kiss gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
+cel_cartwheel gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_ego_pose gap=0 border=0 stray=0 sliver=42 static=0 contact=0 slide=0 ball_hidden=0  OK
+cel_finger_wag gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_fist_pump gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+cel_heart_hands gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_huddle gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_knee_slide gap=0 border=0 stray=0 sliver=78 static=0 contact=0 slide=0 ball_hidden=0  OK
+cel_robot  gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+cel_salute gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_shush  gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_slide_pose gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
 cel_spin_point gap=0 border=0 stray=0 sliver=36 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -101,6 +107,7 @@ gk_penalty_ready gap=0 border=0 stray=0 sliver=72 static=0 contact=0 slide=0 bal
 gk_punch   gap=0 border=0 stray=0 sliver=282 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_punch_one gap=0 border=0 stray=0 sliver=282 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_punt    gap=0 border=0 stray=0 sliver=144 static=0 contact=0 slide=0 ball_hidden=0  OK
+gk_quick_roll_sprint gap=0 border=0 stray=0 sliver=36 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_ready   gap=0 border=0 stray=0 sliver=240 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_roll_out gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_rush_out gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -108,6 +115,7 @@ gk_save_roar gap=0 border=0 stray=0 sliver=150 static=0 contact=0 slide=0 ball_h
 gk_scramble_line gap=0 border=0 stray=0 sliver=252 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_shuffle_L gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_shuffle_R gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+gk_side_volley gap=0 border=0 stray=0 sliver=84 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_smother gap=0 border=0 stray=0 sliver=138 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_sss_brace gap=0 border=0 stray=0 sliver=174 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_sss_hold gap=0 border=0 stray=0 sliver=48 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -115,6 +123,7 @@ gk_star_block gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_h
 gk_sweeper_slide gap=0 border=0 stray=0 sliver=126 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_throw   gap=0 border=0 stray=0 sliver=114 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_tip_over gap=0 border=0 stray=0 sliver=330 static=0 contact=0 slide=0 ball_hidden=0  OK
+gk_wall_shout gap=0 border=0 stray=0 sliver=168 static=0 contact=0 slide=0 ball_hidden=0  OK
 goal_line_clear gap=0 border=0 stray=0 sliver=36 static=0 contact=0 slide=0 ball_hidden=0  OK
 hands_on_knees gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 header     gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -137,6 +146,7 @@ knuckleball_shot gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball
 la_croqueta gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 limp       gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
 lofted_pass gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
+long_throw gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 metavision gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 miss_hands_on_head gap=0 border=0 stray=0 sliver=48 static=0 contact=0 slide=0 ball_hidden=0  OK
 no_look_pass gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK

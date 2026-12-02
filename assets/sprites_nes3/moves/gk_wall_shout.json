@@ -1,0 +1,329 @@
+{
+ "name": "gk_wall_shout",
+ "durations": [
+  130,
+  130,
+  130,
+  130,
+  130,
+  130,
+  130,
+  130
+ ],
+ "loop": true,
+ "events": {
+  "shout_R": 2,
+  "shout_L": 6
+ },
+ "atlas": {
+  "note": "keeper organising (loop): on his line, waving the wall over with one arm then the other, head turning, shouting (glint) - play while the free kick is set up. Row = facing the wall/ball."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0.0,
+    7.4
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    90,
+    60,
+    10
+   ],
+   "armL": [
+    60,
+    40,
+    60
+   ],
+   "head_yaw": 0.0,
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0.3,
+    7.4
+   ],
+   "lean": 10,
+   "twist": 10,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    100,
+    75,
+    10
+   ],
+   "armL": [
+    60,
+    40,
+    60
+   ],
+   "head_yaw": 22.5,
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0.6,
+    7.4
+   ],
+   "lean": 8,
+   "twist": 20,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    100,
+    90,
+    10
+   ],
+   "armL": [
+    60,
+    40,
+    60
+   ],
+   "head_yaw": 22.5,
+   "glint": 1,
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0.3,
+    7.4
+   ],
+   "lean": 10,
+   "twist": 10,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    100,
+    75,
+    10
+   ],
+   "armL": [
+    60,
+    40,
+    60
+   ],
+   "head_yaw": 22.5,
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0.0,
+    7.4
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    60,
+    40,
+    60
+   ],
+   "armL": [
+    90,
+    60,
+    10
+   ],
+   "head_yaw": 0.0,
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    -0.3,
+    7.4
+   ],
+   "lean": 10,
+   "twist": -10,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    60,
+    40,
+    60
+   ],
+   "armL": [
+    90,
+    75,
+    10
+   ],
+   "head_yaw": -22.5,
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    -0.6,
+    7.4
+   ],
+   "lean": 8,
+   "twist": -20,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    60,
+    40,
+    60
+   ],
+   "armL": [
+    90,
+    90,
+    10
+   ],
+   "head_yaw": -22.5,
+   "glint": 1,
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    -0.3,
+    7.4
+   ],
+   "lean": 10,
+   "twist": -10,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    60,
+    40,
+    60
+   ],
+   "armL": [
+    90,
+    75,
+    10
+   ],
+   "head_yaw": -22.5,
+   "gloves": true
+  }
+ ]
+}
