@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 218 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 221 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -416,8 +416,19 @@ in `assets/stadium/arenas/arenas.json`.
 UI build emblems: `ui_builds/<build_id>.png` (16x16) + `builds_16.png` strip + `ui_builds.json` (badge = jersey/jersey_s
 slots, symbol = jersey2, outline/white final). Footstep FX `fx_weather/mud_splash.png`, `grass_divot.png`.
 
+### Batch V: moving shield, deceleration, half-turn receive; headers with a run-in
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| shield_walk | 10 | see atlas | loop, distance `stride_m` 1.375 | touch_R [9] | anim, right lane (far foot) | side-on, left arm out; for carriers shielding at 1.5-3 m/s |
+| run_stop | 6 | see atlas | one-shot, `root_m` 0.71 m (0.32/0.22/0.12/0.05) | brake 1, plant 2, settle 4 | - | run -> idle deceleration |
+| half_turn_receive | 10 | see atlas | one-shot, `root_local_m` ~0.6 m | open_hips 2, touch_R [4], control 4, drive 6 | anim (pass from behind-left) | receive on the half-turn while moving |
+
+clear_header and header_flick_on (batch V): frame 0 is now the last running stride and `root_local_m` carries a run-in
+(0.69 m / 0.56 m forward on f1-3); contact frames and the ball offsets at contact are unchanged.
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..q|r1|s|t>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..q|r1|s|t|v>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch P adds tint keys `aura_trail`, `aura_flare`, `eyes`, `crackle`, `ring` and `vanish` (fx_tint layers; `tools/fx_sss.py` builds `fx_sss/`). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.

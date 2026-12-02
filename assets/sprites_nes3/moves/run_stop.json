@@ -1,0 +1,269 @@
+{
+ "name": "run_stop",
+ "durations": [
+  70,
+  80,
+  90,
+  100,
+  110,
+  140
+ ],
+ "loop": false,
+ "root_m": [
+  0.0,
+  0.32,
+  0.22,
+  0.12,
+  0.05,
+  0.0
+ ],
+ "holds": [
+  5
+ ],
+ "events": {
+  "brake": 1,
+  "plant": 2,
+  "settle": 4
+ },
+ "atlas": {
+  "note": "run -> stop: from the run's flight phase, two braking steps (heel digs in with a little dust f1-2, body leans back), settle into idle. 0.71 m of root_m (decelerating 0.32 / 0.22 / 0.12 / 0.05 m per frame). Chain idle / jockey."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    8.4
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -3.0,
+     2.0,
+     2.8
+    ],
+    "foot_pitch": 45
+   },
+   "L": {
+    "foot": [
+     2.8,
+     -2.2,
+     1.6
+    ],
+    "foot_pitch": -10
+   },
+   "armR": [
+    45,
+    20,
+    85
+   ],
+   "armL": [
+    -45,
+    20,
+    85
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.0,
+     2.0,
+     2.2
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     2.6,
+     -2.2,
+     1.0
+    ],
+    "foot_pitch": -25
+   },
+   "armR": [
+    20,
+    25,
+    70
+   ],
+   "armL": [
+    -20,
+    25,
+    70
+   ],
+   "dust": [
+    [
+     3.4,
+     -2.2,
+     1.4
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": -6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.06,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.4,
+     2.2,
+     1.0
+    ],
+    "foot_pitch": -20
+   },
+   "L": {
+    "foot": [
+     0.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    -10,
+    35,
+    50
+   ],
+   "armL": [
+    10,
+    35,
+    50
+   ],
+   "dust": [
+    [
+     3.0,
+     2.2,
+     1.6
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.4
+   ],
+   "lean": -2,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -2.4,
+     1.6
+    ],
+    "foot_pitch": 20
+   },
+   "armR": [
+    -5,
+    28,
+    45
+   ],
+   "armL": [
+    5,
+    28,
+    45
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.7
+   ],
+   "lean": 6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.8,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.6,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    22,
+    40
+   ],
+   "armL": [
+    0,
+    22,
+    40
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.8
+   ],
+   "lean": 8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.6,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    18,
+    40
+   ],
+   "armL": [
+    0,
+    18,
+    40
+   ]
+  }
+ ]
+}

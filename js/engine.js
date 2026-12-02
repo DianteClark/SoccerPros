@@ -42,7 +42,7 @@ function xiOf(t) {
 
 // seconds a player stays planted, and the fraction of pace he keeps, while the action animation plays
 // (numbers: [secs, 0.1]; down states keep nothing so bodies on the turf never slide)
-const PLANT = { long_throw: [0.9, 0], gk_roll_sprint: [0.35, 1], nutmegged: [1.3, 0], sombreroed: [1.3, 0], elastico_fall: [1.8, 0], gk_chipped: [1.6, 0], shirt_tugged: [0.8, 0.2], shirt_tug: [0.8, 0.3], int_dive: [0.9, 0], gk_sweep: [0.9, 0.3], gk_scramble: [1.0, 0], awe: [1.25, 0], ego_steal: [0.75, 0.3], sss_brace: [0.6, 0.1], sss_hold: [1.0, 0], blown_back: [2.4, 0], flash_ball: [0.75, 1], awaken_run: [0.45, 1], ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0], intercept: 0.4, shoulder: 0.4,
+const PLANT = { half_turn: [0.05, 1], long_throw: [0.9, 0], gk_roll_sprint: [0.35, 1], nutmegged: [1.3, 0], sombreroed: [1.3, 0], elastico_fall: [1.8, 0], gk_chipped: [1.6, 0], shirt_tugged: [0.8, 0.2], shirt_tug: [0.8, 0.3], int_dive: [0.9, 0], gk_sweep: [0.9, 0.3], gk_scramble: [1.0, 0], awe: [1.25, 0], ego_steal: [0.75, 0.3], sss_brace: [0.6, 0.1], sss_hold: [1.0, 0], blown_back: [2.4, 0], flash_ball: [0.75, 1], awaken_run: [0.45, 1], ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
   scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.08], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.05], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], turn_touch: [0.7, 0.1], slide_block: [0.9, 0.3], flick_on: 0.5, sim_dive: [1.6, 0], call: 0.7, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
@@ -1772,6 +1772,7 @@ export class Engine {
       else if (intercepting && bd > 1.35) this.anim(best, 'flying_intercept');
       else if (intercepting && bd > 0.75) this.anim(best, bd > 0.85 && b.z < 0.4 && this.r() < 0.5 ? 'int_dive' : 'intercept');
       else if (hyp(best.vx, best.vy) < 3 && (b.vx * this.dirOf(best.side)) < -2 && this.nearestOpp(best)[1] < 3.5) this.anim(best, 'turn_touch');   // back to goal, man on: turn him
+      else if (!intercepting && b.z < 0.4 && hyp(best.vx, best.vy) > 1.8 && hyp(best.vx, best.vy) < 5.5 && b.vx * this.dirOf(best.side) > 1.5 && best.vx * this.dirOf(best.side) > 0.8 && this.r() < 0.55) { best.face = [best.vx, best.vy]; this.anim(best, 'half_turn'); }   // on the half-turn, in stride
       else if (bs > 7 && hyp(best.vx, best.vy) < 2.6) this.anim(best, 'trap');                 // a running receiver takes it in stride (the dribble cycle)
     }
     b.owner = best; b.last = best; b.pass = null; b.shot = null; best.cd = 0.45 + this.r() * 0.55 - (best.s.pass + best.s.dribble) / 1000; best.dribble = null;

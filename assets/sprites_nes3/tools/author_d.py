@@ -290,8 +290,9 @@ def shoulder_charge():
 # ------------------------------------------------------------------ clearing header
 def clear_header():
     K = [
-        (0, pose(pelvis=[0, 0, 7.8], lean=8, R=dict(foot=[0.4, 2.2, A]), L=dict(foot=[0.4, -2.2, A]),
-                 armR=[-10, 25, 50], armL=[10, 25, 50]), "inout"),
+        # batch V: frame 0 = the last running stride (both boots off the turf); the run-in travel is in root_local_px
+        (0, pose(pelvis=[0, 0, 8.6], lean=18, R=dict(foot=[-3.4, 2.1, A + 2.2], foot_pitch=50),
+                 L=dict(foot=[3.6, -2.2, A + 1.0], foot_pitch=-15), armR=[45, 20, 85], armL=[-45, 20, 85], speed=1), "inout"),
         (1, pose(pelvis=[0.0, 0, 6.2], lean=16, squash=0.18, R=dict(foot=[0.4, 2.4, A]), L=dict(foot=[0.6, -2.4, A]),
                  armR=[-50, 30, 70], armL=[-50, 30, 70]), "snap"),
         (3, pose(pelvis=[0.2, 0, 12.0], lean=-10, R=dict(foot=[-0.8, 2.0, A + 4.4], foot_pitch=45, knee=[1, 0, -0.3]),
@@ -319,6 +320,7 @@ def clear_header():
         else:
             fr[f].pop("ball", None)
     write("clear_header", fr, [80, 100, 70, 70, 90, 60, 80, 90, 100, 120], loop=False, cheat=True, ball_solve=True,
+          root_local_px=[[0, 0], [5.0, 0], [4.0, 0], [2.0, 0]] + [[0, 0]] * 6,
           ball_hidden_allow={"N": 3}, events={"crouch": 1, "takeoff": 2, "head_contact": c, "release": c, "land": 7},
           launch={"speed_mps": 17, "elev_deg": 50},
           atlas={"note": "defensive header: deep crouch, big leap, arch (f4), meet the dropping ball with the "

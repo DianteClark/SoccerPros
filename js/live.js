@@ -23,7 +23,7 @@ const sx = x => M + x * PX, sy = y => M + y * PY;
 const DIRS8 = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 // cut-in art for abilities without their own move (B tier) in clashes
 // engine action -> live one-actor animation (assets/sprites/live), and the frame to start on so the foot meets the ball
-const LIVE_ACT = { predator_snap: 'predator_snap', tiki_one_two: 'tiki_one_two', engine_surge: 'engine_surge', hunter_lunge: 'hunter_lunge', overlap_whip: 'overlap_whip', commander_roar: 'commander_roar', fortress_set: 'fortress_set', sweeper_charge: 'sweeper_charge', gk_volley: 'gk_side_volley', gk_roll_sprint: 'gk_quick_roll_sprint', long_throw: 'long_throw', knuckle: 'knuckleball_shot', trivela: 'trivela_shot', trivela_pass: 'trivela_pass', curler: 'finesse_curler', panenka: 'panenka', no_look: 'no_look_pass', toe_poke: 'toe_poke', flying_volley: 'flying_volley', backheel: 'backheel_flick', header_down: 'header_down', chest_trap: 'chest_trap', gk_top_R: 'gk_fingertip_topcorner_R', gk_top_L: 'gk_fingertip_topcorner_L', gk_low_R: 'gk_flight_low_R', gk_low_L: 'gk_flight_low_L', gk_pen_R: 'gk_pen_dive_R', gk_pen_L: 'gk_pen_dive_L', gk_scramble: 'gk_scramble_line', gk_sweep: 'gk_sweeper_slide', gk_punch1: 'gk_punch_one', int_dive: 'interception_dive', shoulder_battle: 'shoulder_battle', shirt_tug: 'shirt_tug', shirt_tugged: 'shirt_tugged', nutmegged: 'nutmegged', sombreroed: 'sombreroed', elastico_fall: 'elastico_fall', gk_chipped: 'gk_chipped', sss_brace: 'gk_sss_brace', blown_back: 'gk_blown_back', sss_hold: 'gk_sss_hold', awe: 'awe_look', ego_steal: 'ego_steal', flash_ball: 'sss_flash_step_ball', awaken_run: 'ego_awaken_run', ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
+const LIVE_ACT = { half_turn: 'half_turn_receive', predator_snap: 'predator_snap', tiki_one_two: 'tiki_one_two', engine_surge: 'engine_surge', hunter_lunge: 'hunter_lunge', overlap_whip: 'overlap_whip', commander_roar: 'commander_roar', fortress_set: 'fortress_set', sweeper_charge: 'sweeper_charge', gk_volley: 'gk_side_volley', gk_roll_sprint: 'gk_quick_roll_sprint', long_throw: 'long_throw', knuckle: 'knuckleball_shot', trivela: 'trivela_shot', trivela_pass: 'trivela_pass', curler: 'finesse_curler', panenka: 'panenka', no_look: 'no_look_pass', toe_poke: 'toe_poke', flying_volley: 'flying_volley', backheel: 'backheel_flick', header_down: 'header_down', chest_trap: 'chest_trap', gk_top_R: 'gk_fingertip_topcorner_R', gk_top_L: 'gk_fingertip_topcorner_L', gk_low_R: 'gk_flight_low_R', gk_low_L: 'gk_flight_low_L', gk_pen_R: 'gk_pen_dive_R', gk_pen_L: 'gk_pen_dive_L', gk_scramble: 'gk_scramble_line', gk_sweep: 'gk_sweeper_slide', gk_punch1: 'gk_punch_one', int_dive: 'interception_dive', shoulder_battle: 'shoulder_battle', shirt_tug: 'shirt_tug', shirt_tugged: 'shirt_tugged', nutmegged: 'nutmegged', sombreroed: 'sombreroed', elastico_fall: 'elastico_fall', gk_chipped: 'gk_chipped', sss_brace: 'gk_sss_brace', blown_back: 'gk_blown_back', sss_hold: 'gk_sss_hold', awe: 'awe_look', ego_steal: 'ego_steal', flash_ball: 'sss_flash_step_ball', awaken_run: 'ego_awaken_run', ego_awaken: 'ego_awaken', ego_cut: 'ego_gauntlet_cut', ego_long: 'ego_long_strike', ego_switch: 'ego_cross_field_pass', metavision: 'metavision', flash_step: 'sss_flash_step', sss_shot: 'sss_field_shot', spun: 'defender_spun', left_behind: 'defender_left_behind', crossed: 'crossed', pass: 'driven_pass', through: 'through_pass', lofted: 'lofted_pass', cross: 'cross', shot_power: 'shot_power', shot_placed: 'shot_placed',
   volley: 'volley_strike', header_attack: 'header_attack', header_defend: 'header_defend', chest: 'chest_trap', intercept: 'intercept_stretch',
   poke: 'poke_tackle', shoulder: 'shoulder_charge_live', block: 'standing_block', clear: 'clearance_kick', rabona: 'rabona', turn_touch: 'turn_touch', slide_block: 'slide_block', flick_on: 'flick_on', sim_dive: 'sim_dive', call: 'call', pen_runup: 'pen_runup', miss_hands: 'miss_hands', wall_jump: 'wall_jump', kneel: 'kneel', cramp: 'cramp', aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear', rainbow: 'rainbow', roulette: 'roulette', fake_shot: 'fake_shot', zone_awaken: 'zone_awaken', diving_header: 'diving_header', diving_clear: 'diving_clear', flying_intercept: 'flying_intercept', ankle_break: 'ankle_break', scan: 'scan', whiff: 'whiff', dash: 'dash_burst', punt: 'punt', star_block: 'star_block', stepover: 'stepover_live', feint: 'body_feint',
   dragback: 'drag_back', cruyff: 'cruyff_turn', burst: 'skill_burst', catch_low: 'catch_low', catch_chest: 'catch_chest', catch_high: 'catch_high',
@@ -32,7 +32,7 @@ const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_
   goal_kick: 3, roll_out: 3, throw_overarm: 3, shoulder: 2, punch: 3, parry: 2, kick: 1 };
 const BALL_DIR = new Set(['knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'flying_volley', 'header_down', 'rabona', 'turn_touch', 'flick_on', 'aerial_win', 'scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
 // acts drawn while running (gait-like sheets): never cut short for moving
-const MOVING_ACT = /^(run|sprint|jog|walk|dribble|solo_charge|fatigue_jog|limp|ego_|engine_surge|sweeper_charge|shoulder_battle|run_start|chase_recover|dash|burst|slide|tackle|diving|flying|gk_|keeper_dive|sss_flash|cel_|backpedal|jockey|set_shuffle|ar_|ref_|sprint_turn|keepy|interception_dive|hunter|tiki|predator|overlap|awaken|aura)/;
+const MOVING_ACT = /^(half_turn|shield_walk|run|sprint|jog|walk|dribble|solo_charge|fatigue_jog|limp|ego_|engine_surge|sweeper_charge|shoulder_battle|run_start|chase_recover|dash|burst|slide|tackle|diving|flying|gk_|keeper_dive|sss_flash|cel_|backpedal|jockey|set_shuffle|ar_|ref_|sprint_turn|keepy|interception_dive|hunter|tiki|predator|overlap|awaken|aura)/;
 const HEAD_ACT = new Set(['header', 'header_attack', 'header_defend', 'header_down', 'flick_on', 'aerial_win', 'aerial_lose', 'diving_header', 'diving_clear']);
 const FACE_BALL = new Set(['slide_tackle', 'whiff', 'chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -400,7 +400,7 @@ export class LiveMatch {
     // exactly as drawn (the engine applies it), so in-place moves stop gliding and lunges/cuts cover their real distance
     this.E.rootM = {};
     for (const [n, k] of Object.entries(LIVE_ACT)) {
-      const a = this.L[k]; if (!a || !a.root_local_m || !a.durations || /run|sprint|chase|dash|burst|cel_|aura|engine|sweeper|dribble|charge|knee_slide|airplane|flash|gauntlet|steal|lunge|dive|flight|scramble|slide/.test(k)) continue;
+      const a = this.L[k]; if (!a || !a.root_local_m || !a.durations || /half_turn|run|sprint|chase|dash|burst|cel_|aura|engine|sweeper|dribble|charge|knee_slide|airplane|flash|gauntlet|steal|lunge|dive|flight|scramble|slide/.test(k)) continue;
       this.E.rootM[n] = { d: a.durations, r: a.root_local_m, cf: a.contactF ?? null };
     }
     // skill moves: the carrier's feet travel exactly as the art steps them up to the burst
@@ -817,6 +817,7 @@ export class LiveMatch {
         }
         if (L.act && L.act.waitBall && L.act.f >= L.act.a.contactF - 1) { L.act.f = L.act.a.contactF - 1; L.act.ft = Math.min(L.act.ft, (L.act.a.durations[L.act.f] || 80) * 0.95); }
         if (L.act && L.act.waitTouch && L.act.f >= L.act.a.contactF && !(b.last === pl && (b.touchT || -9) >= L.act.rt0)) { L.act.f = L.act.a.contactF - 1; L.act.ft = (L.act.a.durations[L.act.f] || 80) * 0.95; }
+        if (L.act && L.act.a === this.A.run_stop && Math.hypot(pl.vx, pl.vy) > 2) L.act = null;     // he set off again: no braking pose
         // a shoulder charge is drawn for ~2.7 m/s: step it faster when he is running harder so the feet keep up
         if (L.act && /^shoulder_charge/.test(L.act.a.name || '')) L.act.rate = Math.max(1, Math.min(2, Math.hypot(pl.vx, pl.vy) / 2.7));
         // a planted follow-through never slides across the grass: once the touch is done and he is
@@ -918,9 +919,17 @@ export class LiveMatch {
     // pushing off / pulling up: short transitions so starts and stops don't glide
     const prevSp = L.prevSp ?? sp; L.prevSp = sp;
     if (prevSp < 0.5 && sp > 1.6 && A.run_start && !pl.gk) { L.act = { a: A.run_start, f: 0, ft: 0, dir: dirFromVec(fxs, fys) }; L.dir = L.act.dir; L.cyc = 0; return; }
-    if (prevSp > 4 && sp < 1.5 && A.run_stop && !pl.gk && b.owner !== pl) { L.act = { a: A.run_stop, f: 0, ft: 0, dir: L.dir }; return; }
+    // pulling up from a run: two braking steps into a stand
+    if (sp > 3.8) L.fastT = this.t;
+    const rawSp = Math.hypot(pl.vx, pl.vy);
+    if (prevSp >= 1.9 && sp < 1.9 && rawSp < 1.2 && this.t - (L.fastT || -9) < 0.5 && this.t - (L.stopT || -9) > 2 && A.run_stop && !pl.gk && b.owner !== pl && !E.restart) { L.fastT = -9; L.stopT = this.t; L.act = { a: A.run_stop, f: 0, ft: 0, dir: L.dir }; return; }
     const db = Math.hypot(b.x - pl.x, b.y - pl.y);
     // carrier under pressure: shield
+    // ...and on the move: side-on, arm out, the ball on the far foot, stepping with him
+    if (b.owner === pl && sp >= 1.1 && sp < 3.4 && LV.shield_walk && !pl.pendingKick) {
+      const [o, od] = E.nearestOpp(pl);
+      if (o && od < 1.6) { L.mode = 'shieldw'; L.modeA = LV.shield_walk; L.cyc2 = (L.cyc2 || 0) + sp * dt / (LV.shield_walk.stride_m || 1.375); return; }
+    }
     if (b.owner === pl && sp < 1.1 && LV.shield) {
       const [o, od] = E.nearestOpp(pl);
       if (o && od < 1.7) { L.mode = 'shield'; L.modeA = LV.shield; L.dir = dirFromVec((pl.x - o.x) * PX * -1, (pl.y - o.y) * PY * -1) === L.dir ? L.dir : L.dir; return; }
@@ -1204,6 +1213,7 @@ export class LiveMatch {
     let ax, ay;
     if (RS && placed) { ax = RS.spot[0]; ay = RS.spot[1]; this.cvx *= 0.8; this.cvy *= 0.8; }
     else if (E.pendingGoal && E.pendingGoal.scorer && E.pendingGoal.t > 1.4) { const sc = E.pendingGoal.scorer; ax = (sc.x + b.x) / 2; ay = (sc.y + by) / 2; }   // the celebration, ball still in shot
+    else if (this.spot && this.zoomFm && this.speed <= 2) { ax = this.zoomFm[0]; ay = this.zoomFm[1]; }          // a close-up: frame the subject with the ball
     else if (b.owner) { ax = b.x + b.owner.vx * 0.45 + (this.atkBias || 0); ay = by + b.owner.vy * 0.3; }
     else { const lead = Math.min(1, 9 / Math.max(9, Math.hypot(this.cvx, this.cvy))); ax = b.x + this.cvx * 0.32 * lead; ay = by + this.cvy * 0.22 * lead; }
     // broadcast look-ahead: show a little more of the pitch in front of the team on the ball (eased, so turnovers don't whip it)
@@ -1239,6 +1249,11 @@ export class LiveMatch {
         const ws = [[P, O ? 0.4 : 0.6], [O, O ? 0.25 : 0], [{ x: b.x, y: by }, bw]].filter(q => q[0] && q[1] > 0), tw = ws.reduce((a, q) => a + q[1], 0);
         focus = [ws.reduce((a, q) => a + q[0].x * q[1], 0) / tw, ws.reduce((a, q) => a + q[0].y * q[1], 0) / tw];
         wantZ = S.zoom * Math.min(1, 0.4 + S.t * 3);
+        // keep the subject AND the ball in the shot: frame the pair, pulling the zoom back as far as it takes
+        { const xs = [P.x, b.x], ys = [P.y, by]; if (O && Math.hypot(O.x - P.x, O.y - P.y) < 12) { xs.push(O.x); ys.push(O.y); }
+          const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+          const fitZ = Math.min(((this.VW - (this.padR || 0)) / PX) / (x1 - x0 + 7), (this.VH / PY) / (y1 - y0 + 6));
+          wantZ = Math.max(1, Math.min(wantZ, fitZ)); focus = [(x0 + x1) / 2, (y0 + y1) / 2]; }
       }
       const kz = 1 - Math.exp(-dt / (this.spot ? 0.16 : wantZ > (this.zoomK || 1) ? 0.45 : 0.22));
       this.zoomK = (this.zoomK || 1) + (wantZ - (this.zoomK || 1)) * kz;
@@ -1259,7 +1274,7 @@ export class LiveMatch {
     // the zoom window is centred on the camera (which now always holds the ball) nudged toward the duel
     const [ox0, oy0] = this.viewOffsetRaw();
     const zf = this.zoomFm || [c.x, c.y];
-    const fx = sx(c.x * 0.5 + zf[0] * 0.5) - ox0, fy = sy(c.y * 0.5 + zf[1] * 0.5) - oy0 - 10;
+    const zw = this.spot ? 0.85 : 0.5, fx = sx(c.x * (1 - zw) + zf[0] * zw) - ox0, fy = sy(c.y * (1 - zw) + zf[1] * zw) - oy0 - 10;
     this.zoomF = [fx, fy];
     // and if the zoomed window still can't hold the ball, open the zoom up this frame
     if (zk > 1.003) {
@@ -1305,12 +1320,20 @@ export class LiveMatch {
     const S = this.spot, b = this.E.ball; S.t += dt;
     const busy = (S.shot && (b.shot || (S.pl.pendingKick))) || S.pl.pendingKick || (this.lookOf(S.pl).act && S.t < S.max);
     if (S.out > 0) { S.out += dt; if (S.out > 0.35) this.spot = null; return; }
-    if ((S.t > S.min && !busy) || S.t > S.max || this.E.pendingGoal || this.E.restart) S.out = 0.001;
+    // a keeper's moment is over a beat after the ball is in his gloves, palmed away, or the shot is gone:
+    // don't linger on him holding it, and never keep the banner up while play carries on elsewhere
+    if (S.pl.gk && S.resolved == null && S.t > 0.2 && (b.owner === S.pl || !b.shot)) S.resolved = S.t;
+    const elsewhere = S.t > 0.3 && ((b.owner && b.owner !== S.pl && b.owner !== S.other) || (S.pl.gk && Math.hypot(b.x - S.pl.x, b.y - S.pl.y) > 32));
+    const settled = (S.resolved != null && S.t - S.resolved > 0.85) || elsewhere;
+    if ((S.t > S.min && !busy) || settled || S.t > S.max || this.E.pendingGoal || this.E.restart) S.out = 0.001;
   }
   spotSlow() {
     const S = this.spot; if (!S) return 1;
     const inK = Math.min(1, S.t / 0.18), outK = S.out > 0 ? Math.min(1, S.out / 0.35) : 0;
-    return 1 - (1 - S.slow) * inK * (1 - outK);
+    // a keeper's moment is the ball arriving: while it is still in flight from far out, play close to real time
+    let slow = S.slow; const b = this.E.ball;
+    if (S.pl && S.pl.gk && !b.owner) { const far = Math.max(0, Math.min(1, (Math.hypot(b.x - S.pl.x, b.y - S.pl.y) - 7) / 12)); slow = slow + (1 - slow) * far * 0.8; }
+    return 1 - (1 - slow) * inK * (1 - outK);
   }
   drawSpot(g) {
     const S = this.spot; if (!S) return;

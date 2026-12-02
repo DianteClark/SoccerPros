@@ -129,6 +129,7 @@ gk_throw   gap=0 border=0 stray=0 sliver=114 static=0 contact=0 slide=0 ball_hid
 gk_tip_over gap=0 border=0 stray=0 sliver=330 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_wall_shout gap=0 border=0 stray=0 sliver=168 static=0 contact=0 slide=0 ball_hidden=0  OK
 goal_line_clear gap=0 border=0 stray=0 sliver=36 static=0 contact=0 slide=0 ball_hidden=0  OK
+half_turn_receive gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 hands_on_knees gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 header     gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
 header_down gap=0 border=0 stray=0 sliver=42 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -177,10 +178,12 @@ ref_run    gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidde
 ref_whistle gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 roulette   gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 run        gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+run_stop   gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 scan       gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 scoop_turn gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 scorpion_clear gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 shield     gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
+shield_walk gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 shirt_tug  gap=0 border=0 stray=0 sliver=60 static=0 contact=0 slide=0 ball_hidden=0  OK
 shirt_tugged gap=0 border=0 stray=0 sliver=42 static=0 contact=0 slide=0 ball_hidden=0  OK
 short_pass gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
