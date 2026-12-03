@@ -33,6 +33,8 @@ const CONTACT = { pass: 3, through: 3, lofted: 3, cross: 3, shot_power: 3, shot_
 const BALL_DIR = new Set(['knuckle', 'trivela', 'trivela_pass', 'curler', 'panenka', 'no_look', 'toe_poke', 'flying_volley', 'header_down', 'rabona', 'turn_touch', 'flick_on', 'aerial_win', 'scorpion_clear', 'diving_header', 'diving_clear', 'punt', 'kick', 'pass', 'through', 'lofted', 'cross', 'shot_power', 'shot_placed', 'volley', 'clear', 'goal_kick', 'roll_out', 'throw_overarm', 'header_attack', 'header_defend']);
 // acts drawn while running (gait-like sheets): never cut short for moving
 const MOVING_ACT = /^(half_turn|shield_walk|run|sprint|jog|walk|dribble|solo_charge|fatigue_jog|limp|ego_|engine_surge|sweeper_charge|shoulder_battle|run_start|chase_recover|dash|burst|slide|tackle|diving|flying|gk_|keeper_dive|sss_flash|cel_|backpedal|jockey|set_shuffle|ar_|ref_|sprint_turn|keepy|interception_dive|hunter|tiki|predator|overlap|awaken|aura)/;
+// where the ball sits for a carrier whose pose has no ball in the art: just in front of the boots, by facing (1x px from the feet)
+const FOOT_BALL = { E: [8, 3, 0, true], SE: [3, 6, 0, true], S: [-3, 6, 0, true], SW: [-8, 2, 0, true], W: [-8, 2, 0, true], NW: [-8, -2, 0, false], N: [-3, -5, 0, false], NE: [8, -2, 0, false] };   // from the dribble art's planted frames
 const HEAD_ACT = new Set(['header', 'header_attack', 'header_defend', 'header_down', 'flick_on', 'aerial_win', 'aerial_lose', 'diving_header', 'diving_clear']);
 const FACE_BALL = new Set(['slide_tackle', 'whiff', 'chest', 'intercept', 'poke', 'shoulder', 'block', 'trap']);
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -1402,11 +1404,17 @@ export class LiveMatch {
     let gx = ex, gy = ey, gz = ez, front = true, k = 0;
     if (o && b.z < 0.35) {
       const L = this.look.get(o), D = L && L.drawn;
-      if (D && this.t - L.drawnT < 0.1 && D.a.ball && D.a.ball[D.dir] && D.a.ball[D.dir][D.f]) {
-        const q = D.a.ball[D.dir][D.f], S = 1, tr = D.tr || [0, 0];            // sprites are drawn 1:1 on the world
+      if (D && this.t - L.drawnT < 0.1) {
+        // the art's ball for this frame; a pose drawn without one (stand, walk, turn, scan...) keeps the ball where the
+        // feet last had it in that direction, or just in front of the boots -- never snapping to the bare engine spot
+        const q0 = D.a.ball && D.a.ball[D.dir] && D.a.ball[D.dir][D.f];
+        let q = q0;
+        if (q0) { L.ballOff = q0; L.ballOffDir = D.dir; }
+        else q = L.ballOff && L.ballOffDir === D.dir ? L.ballOff : FOOT_BALL[D.dir];
+        const tr = D.tr || [0, 0];
         if (this.glueOwner !== o) { this.glueOwner = o; this.glueK = 0; }
         this.glueK = Math.min(1, (this.glueK || 0) + 0.12); k = this.glueK;
-        gx = sx(D.x) - tr[0] + q[0] * S; gy = sy(D.y) - tr[1] + q[1] * S; gz = (q[2] || 0) * S; front = q[3] !== false;
+        gx = sx(D.x) - tr[0] + q[0]; gy = sy(D.y) - tr[1] + q[1]; gz = q[2] || 0; front = q[3] !== false;
       }
       // a tackler's boot reaching it on his contact frame: the ball is drawn at his toe for that beat
       for (const p of this.E.players) {
@@ -1436,7 +1444,12 @@ export class LiveMatch {
       }
       if (best) { gx = best.x; gy = best.y; gz = best.z; k = bw; }
     }
-    this._bdT = this.t; return (this._bd = { x: ex + (gx - ex) * k, y: ey + (gy - ey) * k, z: ez + (gz - ez) * k, front: k > 0.5 ? front : true });
+    let rx = ex + (gx - ex) * k, ry = ey + (gy - ey) * k, rz = ez + (gz - ez) * k;
+    // no teleports while it stays at the same player's feet: a jump of more than a few pixels is eased over ~3 frames
+    const P = this._bdPrev;
+    if (P && o && P.o === o && b.z < 0.35 && !this.replay) { const jx = rx - P.x, jy = ry - P.y; if (jx * jx + jy * jy > 16) { rx = P.x + jx * 0.45; ry = P.y + jy * 0.45; } }
+    this._bdPrev = { x: rx, y: ry, o };
+    this._bdT = this.t; return (this._bd = { x: rx, y: ry, z: rz, front: k > 0.5 ? front : true });
   }
 
   drawActor(g, L, x, y, ox, oy) {
