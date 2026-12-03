@@ -42,10 +42,10 @@ function xiOf(t) {
 
 // seconds a player stays planted, and the fraction of pace he keeps, while the action animation plays
 // (numbers: [secs, 0.1]; down states keep nothing so bodies on the turf never slide)
-const PLANT = { half_turn: [0.05, 1], long_throw: [0.9, 0], gk_roll_sprint: [0.35, 1], nutmegged: [1.3, 0], sombreroed: [1.3, 0], elastico_fall: [1.8, 0], gk_chipped: [1.6, 0], shirt_tugged: [0.8, 0.2], shirt_tug: [0.8, 0.3], int_dive: [0.9, 0], gk_sweep: [0.9, 0.3], gk_scramble: [1.0, 0], awe: [1.25, 0], ego_steal: [0.75, 0.3], sss_brace: [0.6, 0.1], sss_hold: [1.0, 0], blown_back: [2.4, 0], flash_ball: [0.75, 1], awaken_run: [0.45, 1], ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.55, 0], intercept: 0.4, shoulder: 0.4,
+const PLANT = { half_turn: [0.05, 1], outside_run: [0.05, 1], set_hop: [0.05, 1], block_tackle: [0.6, 0], header_back: [0.45, 0.1], aerial_side_win: [0.8, 0.08], aerial_side_lose: [0.9, 0], long_throw: [0.9, 0], gk_roll_sprint: [0.35, 1], nutmegged: [1.3, 0], sombreroed: [1.3, 0], elastico_fall: [1.8, 0], gk_chipped: [1.6, 0], shirt_tugged: [0.8, 0.2], shirt_tug: [0.8, 0.3], int_dive: [0.9, 0], gk_sweep: [0.9, 0.3], gk_scramble: [1.0, 0], awe: [1.25, 0], ego_steal: [0.75, 0.3], sss_brace: [0.6, 0.1], sss_hold: [1.0, 0], blown_back: [2.4, 0], flash_ball: [0.75, 1], awaken_run: [0.45, 1], ego_awaken: [1.1, 0], metavision: [0.9, 0.1], spun: [1.6, 0], left_behind: [1.1, 0.15], flash_step: [0.7, 0.6], poke: 0.5, block: 0.55, star_block: 0.6, whiff: 0.6, header_attack: 0.45, header_defend: 0.45, chest: [0.7, 0.12], trap: [0.4, 0], intercept: 0.4, shoulder: 0.4,
   catch_low: 0.6, catch_chest: 0.6, catch_high: 0.7, punch: 0.6, smother: 0.7, throw: 0.7, roll_out: 0.7, throw_overarm: 0.8, feint: 0.3,
   diving_header: [0.9, 0.3], diving_clear: [0.9, 0.3], flying_intercept: [0.8, 0.35], scan: 0.75, fake_shot: 0.6, zone_awaken: 0.9,
-  scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.08], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.05], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], turn_touch: [0.7, 0.1], slide_block: [0.9, 0.3], flick_on: 0.5, sim_dive: [1.6, 0], call: 0.7, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
+  scorpion_clear: [1.6, 0.2], flip_throw: 1.0, aerial_win: [0.8, 0.08], aerial_lose: [1.0, 0.1], miss_hands: [1.2, 0.05], wall_jump: [0.7, 0], kneel: [9, 0], cramp: [3.2, 0], turn_touch: [0.5, 0.1], slide_block: [0.9, 0.3], flick_on: 0.5, sim_dive: [1.6, 0], call: 0.7, fall: [1.9, 0], crossed: [1.1, 0.06], ankle_break: [1.6, 0], dive: [2.2, 0], parry: [2.0, 0] };
 const SKILL_NAME = { la_croqueta: 'la croqueta', heel_chop: 'heel chop', ball_roll: 'sole roll', scoop_turn: 'scoop turn', sombrero_flick: 'sombrero flick', burst_cut_R: 'burst of pace', crossover: 'crossover', stepover: 'step-over', elastico: 'elastico', nutmeg: 'nutmeg', drag_back: 'drag-back', cruyff: 'Cruyff turn', burst_cut: 'burst of pace', roulette: 'roulette', rainbow_flick: 'rainbow flick', fake_shot: 'dummy shot', phantom_step: 'phantom double-touch' };
 
 export class Engine {
@@ -248,14 +248,14 @@ export class Engine {
     pl.rootAct = null;
     // a Domain tackle plays the aura lunge instead of the ordinary challenge
     if (pl.egoSteal === this.clock && ['poke', 'shoulder', 'slide_tackle', 'block'].includes(name)) name = pl.hunterT === this.clock ? 'hunter_lunge' : 'ego_steal';
-    pl.act = name; pl.actN++; pl.fromStartN = pl.fromStart ? pl.actN : -1; pl.fromStart = false;
+    pl.act = name; pl.actN++; pl.fromStartN = pl.fromStart ? pl.actN : -1; pl.fromStart = false; pl.actRate = pl.skillRate || 1; pl.skillRate = null;
     const RM = this.rootM && this.rootM[name];
     if (RM && !pl.lunge && !pl.diveFly) {
       // facing: where he is looking (face), else running, else toward the ball -- snapped to the art's 8 rows
       const v = pl.face && (pl.face[0] || pl.face[1]) ? pl.face : hyp(pl.vx, pl.vy) > 0.4 ? [pl.vx, pl.vy] : [this.ball.x - pl.x, this.ball.y - pl.y];
       const ang = Math.round(Math.atan2(v[1] * 12 / 16, v[0]) / (Math.PI / 4)) * (Math.PI / 4);
       const lead = pl.pendingKick ? pl.pendingKick.t : pl.actLead || 0;
-      let f0 = 0, rate = 1;
+      let f0 = 0, rate = pl.actRate || 1;
       if (lead && RM.cf) { const toC = RM.d.slice(0, RM.cf).reduce((x, y) => x + y, 0) / 1000; rate = Math.max(0.8, Math.min(1.35, toC / Math.max(0.05, lead))); }
       else if (RM.cf && pl.fromStartN !== pl.actN) f0 = Math.max(0, RM.cf - 2);
       pl.rootAct = { RM, f: f0, ft: 0, rate, c: Math.cos(ang), s: Math.sin(ang) };
@@ -289,7 +289,8 @@ export class Engine {
     let depth;
     if (pl.gk) {
       const gx = this.ownGoalX(pl.side), dist = hyp(bx - gx, by - WID / 2);
-      const k = clamp(1.2 + dist * 0.06, 1.2, 7);
+      // near his line while the ball is within shooting range (so a dive can reach either post); sweeping higher only when play is far away
+      const k = dist < 35 ? 1.0 + dist * 0.035 : clamp(2.2 + (dist - 35) * 0.12, 2.2, 7);
       const ang = Math.atan2(by - WID / 2, (bx - gx) * d);
       return [gx + d * Math.cos(ang) * k, WID / 2 + Math.sin(ang) * k * 0.9];
     }
@@ -1369,6 +1370,12 @@ export class Engine {
       else if (R && pl === R.taker) { [tx, ty] = this.takerSpot(R); urgency = 0.85; }
       else if (R && R.kind !== 'kickoff' && this.setPieceSpot(pl, R)) { [tx, ty] = this.setPieceSpot(pl, R); urgency = 0.7; }
       else if (b.owner === pl) {
+        // no stand-offs: a carrier stood still with a man on him plays (pass, take him on, or turn away) within a beat
+        { const [o, od] = this.nearestOpp(pl); const still = od < 2.6 && hyp(pl.vx, pl.vy) < 1.3 && !pl.pendingKick && !(pl.plant > 0);
+          pl.stallT = still ? (pl.stallT || 0) + dt : 0;
+          if (pl.stallT > 0.9 && pl.cd > 0.1) pl.cd = 0.1;
+          // still stood off after that: he drives at goal past his man (the jockeying defender has to engage)
+          if (pl.stallT > 1.6 && o) { const ax = pl.x - o.x, ay = pl.y - o.y, al = hyp(ax, ay) || 1, d = this.dirOf(pl.side); pl.dribble = [d * 0.75 + ax / al * 0.25, (ay / al) * 0.6 + (WID / 2 - pl.y) / WID]; pl.boost = { k: 1.15, t: 0.8 }; pl.stallT = 0; pl.cd = 0.5; } }
         if (pl.cd <= 0) { this.decide(pl); }
         if (b.owner === pl) {
           const dv = pl.dribble || [this.dirOf(pl.side), 0];
@@ -1378,7 +1385,18 @@ export class Engine {
         [tx, ty] = this.shape(pl, b.x, b.y, false);
         const s = b.shot;
         if (s && s.by.side !== pl.side && !s.decided) this.keeperReact(pl);
-        if (s && s.plan && s.plan.gk === pl) { tx = s.plan.dx; ty = s.plan.dy; urgency = 1.25; }
+        if (s && s.plan && s.plan.gk === pl) {
+          tx = s.plan.dx; ty = s.plan.dy; urgency = 1.25;
+          // still on his feet and the ball is heading past him (a curler, a deflection, a late read): go for it now
+          if (!pl.diveFly && !pl.pendingDive && !s.plan.done && Math.abs(b.vx) > 3) {
+            const tK = (pl.x - b.x) / b.vx, yK = b.y + b.vy * tK;
+            if (tK > 0.1 && tK < 0.9 && Math.abs(yK - pl.y) > 1.0 && Math.abs(yK - pl.y) < 4.5) {
+              pl.diveDir = Math.sign(yK - pl.y); pl.diveHigh = b.z + b.vz * tK - 0.5 * G * tK * tK > 1.3; pl.flying = Math.abs(yK - pl.y) > 2.3;
+              const now = this.rt || 0, lead = Math.min(tK, 0.42), to = clamp(yK - pl.diveDir * 0.35, WID / 2 - GOAL_W / 2 - 0.6, WID / 2 + GOAL_W / 2 + 0.6);
+              pl.pendingDive = { at: now + Math.max(0, tK - lead), arrive: now + tK, tx: pl.x, ty: to };
+            }
+          }
+        }
         else if (b.owner && b.owner.side !== pl.side && !s) {
           // one-on-one: the carrier is clear of defenders and bearing down on goal -> come out and narrow the angle
           const og = this.ownGoalX(pl.side), cdist = hyp(b.owner.x - og, b.owner.y - WID / 2);
@@ -1625,8 +1643,10 @@ export class Engine {
     const P = this.players;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
       const a = P[i], c = P[j], dx = c.x - a.x, dy = c.y - a.y;
+      // a body is ~16 px wide on screen: side by side they need a body's width, one behind the other a little less
       const ex = dx * 16, ey = dy * 15, ds = Math.sqrt(ex * ex + ey * ey);
       const bl = this.ball, far = hyp(a.x - bl.x, a.y - bl.y) > 9 && hyp(c.x - bl.x, c.y - bl.y) > 9;
+      const duel = a.lunge || c.lunge || a.diveFly || c.diveFly;                     // a lunge or dive is allowed to close in
       const min = a.side === c.side ? (far ? 44 : 26) : (a.stun > 0 || c.stun > 0 ? 17 : 19);   // team-mates away from the ball keep their distance
       if (ds < min && ds > 1e-4) {
         const k = (min - ds) / ds / 2;
@@ -1656,7 +1676,12 @@ export class Engine {
     for (const o of this.players) if (o.side !== best.side && !o.gk && !(o.stun > 0)) { const d = hyp(o.x - best.x, o.y - best.y); if (d < rd) { rd = d; rival = o; } }
     best.headAnt = this.rt; best.actLead = bt;
     best.face = [b.vx ? -b.vx : 1, -b.vy];
-    this.anim(best, rival ? 'aerial_win' : ours && !inBox ? 'flick_on' : inBox && ours ? (this.r() < 0.4 ? 'header_down' : 'header_attack') : 'header_defend');
+    // a challenger coming in from the side makes it a side-on aerial duel; a ball dropping over his shoulder from
+    // behind (a team-mate's long ball, him facing up-field) is helped on with the back of the head
+    const sideOn = rival && Math.abs(((rival.x - best.x) * b.vx + (rival.y - best.y) * b.vy) / ((Math.hypot(b.vx, b.vy) || 1) * (hyp(rival.x - best.x, rival.y - best.y) || 1))) < 0.5;
+    const fromBehind = !rival && ours && !inBox && b.vx * this.dirOf(best.side) > 2 && this.r() < 0.6;
+    if (fromBehind) best.face = [this.dirOf(best.side), 0];
+    this.anim(best, rival ? (sideOn ? 'aerial_side_win' : 'aerial_win') : fromBehind ? 'header_back' : ours && !inBox ? 'flick_on' : inBox && ours ? (this.r() < 0.4 ? 'header_down' : 'header_attack') : 'header_defend');
     best.headAntName = best.act;
   }
   headers() {
@@ -1688,7 +1713,7 @@ export class Engine {
     let rival = null, rd = 1.6;
     for (const o of this.players) if (o.side !== best.side && !o.gk && !(o.stun > 0)) { const d = hyp(o.x - best.x, o.y - best.y); if (d < rd) { rd = d; rival = o; } }
     const pre = best.headAnt && this.rt - best.headAnt < 0.75;       // already rising for it (anticipated): keep that animation
-    if (pre && !diving) { if (rival && best.headAntName === 'aerial_win') { rival.face = [b.x - rival.x, b.y - rival.y]; this.anim(rival, 'aerial_lose'); rival.stun = Math.max(rival.stun, 0.7); } }
+    if (pre && !diving) { if (rival && /aerial_(side_)?win/.test(best.headAntName || '')) { rival.face = [b.x - rival.x, b.y - rival.y]; this.anim(rival, best.headAntName === 'aerial_side_win' ? 'aerial_side_lose' : 'aerial_lose'); rival.stun = Math.max(rival.stun, 0.7); } }
     else if (rival && !diving) {                           // they both go up: the winner rises higher, the loser is bumped
       rival.face = [b.x - rival.x, b.y - rival.y];
       this.anim(best, 'aerial_win'); this.anim(rival, 'aerial_lose'); rival.stun = Math.max(rival.stun, 0.7);
@@ -1772,6 +1797,7 @@ export class Engine {
       else if (intercepting && bd > 1.35) this.anim(best, 'flying_intercept');
       else if (intercepting && bd > 0.75) this.anim(best, bd > 0.85 && b.z < 0.4 && this.r() < 0.5 ? 'int_dive' : 'intercept');
       else if (hyp(best.vx, best.vy) < 3 && (b.vx * this.dirOf(best.side)) < -2 && this.nearestOpp(best)[1] < 3.5) this.anim(best, 'turn_touch');   // back to goal, man on: turn him
+      else if (!intercepting && b.z < 0.4 && hyp(best.vx, best.vy) > 2.2 && (b.vx * best.vx + b.vy * best.vy) < 0 && this.r() < 0.45) { best.face = [best.vx, best.vy]; this.anim(best, 'outside_run'); }   // cushioned with the outside of the boot, in stride
       else if (!intercepting && b.z < 0.4 && hyp(best.vx, best.vy) > 1.8 && hyp(best.vx, best.vy) < 5.5 && b.vx * this.dirOf(best.side) > 1.5 && best.vx * this.dirOf(best.side) > 0.8 && this.r() < 0.55) { best.face = [best.vx, best.vy]; this.anim(best, 'half_turn'); }   // on the half-turn, in stride
       else if (bs > 7 && hyp(best.vx, best.vy) < 2.6) this.anim(best, 'trap');                 // a running receiver takes it in stride (the dribble cycle)
     }
@@ -1814,7 +1840,11 @@ export class Engine {
       const slide = d > 0.9 || this.r() < 0.25;
       const power = dAb && dAb.type === 'power';
       const dive = !power && !slide && Math.abs(o.x - this.goalX(o.side)) < BOX_D && Math.abs(o.y - WID / 2) < BOX_HW && this.r() < 0.18;
-      const an = power ? 'shoulder' : slide ? 'slide_tackle' : 'poke';
+      // from behind (the carrier running away from him): a recovery slide; face to face on the ball: a 50/50 block
+      const away = (o.vx * (o.x - pl.x) + o.vy * (o.y - pl.y)) > 0.4 * hyp(o.vx, o.vy) * (hyp(o.x - pl.x, o.y - pl.y) || 1);
+      const block = !power && !slide && !away && hyp(o.vx, o.vy) > 1 && this.r() < 0.35;
+      const an = power ? 'shoulder' : slide ? (away ? 'chase_slide' : 'slide_tackle') : block ? 'block_tackle' : 'poke';
+      if (block) { o.face = [pl.x - o.x, pl.y - o.y]; this.anim(o, 'block_tackle'); }
       const lead = power ? 0.22 : slide ? 0.3 : 0.24, reach = slide ? 1.1 : power ? 0.45 : 0.75;
       const dx = b.x - pl.x, dy = b.y - pl.y, dl = Math.hypot(dx, dy) || 1;
       if (dl > reach) pl.lunge = { t0: this.rt || 0, dur: lead, fx: pl.x, fy: pl.y, tx: pl.x + dx / dl * (dl - reach), ty: pl.y + dy / dl * (dl - reach) };
@@ -1862,11 +1892,13 @@ export class Engine {
         o.vx = burst.vx; o.vy = burst.vy; if (burst.boost) o.boost = burst.boost;
       } else {
         // 1) the defender commits (lunge or slide), 2) the carrier does the skill on him, 3) at the skill's beat he goes, 4) the carrier bursts away
-        pl.stun = ST.beat + stunAfter;
+        // played a touch quicker than the art's base speed, and from his stride: a skill is a sharp thing
+        const SR = egoG ? 1 : 1.25, beat = ST.beat / SR;
+        pl.stun = beat + stunAfter;
         this.anim(pl, !skill && this.r() < 0.3 ? 'slide_tackle' : 'whiff');
-        pl.pendingReact = { t: Math.max(0.05, ST.beat - 0.12), name: react, crossed: skill };
-        o.skillFace = [burst.vx, burst.vy]; o.vx *= 0.45; o.vy *= 0.45; o.fromStart = true; this.anim(o, 'nes:' + sk); o.plant = ST.beat; o.plantK = 0.15; o.cd = ST.beat + 0.1; o.dribble = null;
-        o.pendingBurst = { t: ST.beat, ...burst };
+        pl.pendingReact = { t: Math.max(0.05, beat - 0.1), name: react, crossed: skill };
+        o.skillFace = [burst.vx, burst.vy]; o.vx *= 0.7; o.vy *= 0.7; o.fromStart = true; o.skillRate = SR; this.anim(o, 'nes:' + sk); o.plant = beat; o.plantK = 0.15; o.cd = beat + 0.1; o.dribble = null;
+        o.pendingBurst = { t: beat, ...burst };
       }
       if (o.gauntlet && this.clock < o.gauntlet.until) { o.gauntlet.beaten++; this.log('beaten', o.side, o, o.gauntlet.beaten >= 2 ? `${o.p.name} beats ${o.gauntlet.beaten} in a row!` : `${pl.p.name} is left for dead!`, { victim: pl.p.id, count: o.gauntlet.beaten }); }
       else if (skill) this.log('beaten', o.side, o, `${pl.p.name}'s ankles are gone!`, { victim: pl.p.id, count: 1 });
@@ -2066,7 +2098,7 @@ export class Engine {
     const pos = (st.position || 60) / 100;
     const shooter = s.by.s.shoot / 100;
     const speed = hyp(b.vx, b.vy);
-    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.58 + this.smallK * 0.13 - this.bigK * 0.045 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
+    let p = clamp(1 - (dist - reach * 0.35) / (reach * 1.05), 0, 1) * (0.61 + this.smallK * 0.13 - this.bigK * 0.045 + pos * 0.2 + st.reaction / 400) - shooter * 0.1 - (speed - 24) * 0.008 + (hyp(s.by.x - gx, s.by.y - WID / 2) - 10) * 0.012;
     p = clamp(p, 0.03, 0.9) * (s.pen ? 0.4 : 1) * (s.abKeeper || 1);
     let kAbx = null;
     if (s.result === 'break') p *= 0.45;
@@ -2081,6 +2113,7 @@ export class Engine {
     else if (gk.ego === 'endure' && this.egoReady(gk) && this.egoMoment(gk) && !s.sss && this.r() < 0.5) { p = Math.min(0.92, p + 0.3); gk.endureUntil = this.clock + 600; this.startEgo(gk, 'endure'); this.flagCut(gk, false); }
     const save = this.r() < p;
     if (s.sss) { gk.sssShot = { save }; this.anim(gk, 'sss_brace'); }
+    else if (tx > 0.45 && !gk.diveFly) this.anim(gk, 'set_hop');                        // he sets himself as it is struck
     const hold = save && (gk.endureUntil > this.clock || this.r() < (st.catch || 60) / 130) && zAt < 2.4;      // Unbreakable: he holds everything
     // the keeper moves across his line toward where the ball will cross it (dives if it is far)
     const lineX = gx + this.dirOf(gk.side) * 0.5;
@@ -2090,8 +2123,10 @@ export class Engine {
       // the dive is launched late enough that the glove meets the ball on the art's contact frame (~0.42 s in),
       // after a set step toward it: no floaty slow-motion dives, no early flop
       gk.diveDir = Math.sign(yAt - gk.y); gk.diveHigh = zAt > 1.3; gk.flying = Math.abs(yAt - gk.y) > 2.3 && zAt > 1.0; gk.penDive = !!s.pen;
-      const to = clamp(reachY - gk.diveDir * 0.35, WID / 2 - GOAL_W / 2 - 0.6, WID / 2 + GOAL_W / 2 + 0.6), now = this.rt || 0, lead = Math.min(tx, 0.42);
-      gk.pendingDive = { at: now + Math.max(0, tx - lead), arrive: now + tx, tx: (gk.x + lineX) / 2, ty: to };
+      // he meets it where he dives to, not on the goal line: time the flight to the ball reaching that point
+      const kx = (gk.x + lineX) / 2, tK = clamp((kx - b.x) / (b.vx || 1e-6), 0.12, tx);
+      const to = clamp(reachY - gk.diveDir * 0.35, WID / 2 - GOAL_W / 2 - 0.6, WID / 2 + GOAL_W / 2 + 0.6), now = this.rt || 0, lead = Math.min(tK, 0.42);
+      gk.pendingDive = { at: now + Math.max(0, tK - lead), arrive: now + tK, tx: kx, ty: to };
     }
     const kms = this.unlocked(gk, 'keeper');
     let km = null;
@@ -2099,7 +2134,9 @@ export class Engine {
     else if (dist < 1.2) km = kms.find(m => m === 'keeper_star_block') || null;
     else km = kms.find(m => m === 'keeper_low_dive') || kms.find(m => m === 'keeper_fingertip');
     if (st.save >= 92 && this.r() < 0.4) km = 'keeper_aura_wall';
-    s.plan.km = kAbx && kAbx.move ? kAbx.move : km;
+    // an ability's signature save only when the shot suits it (a star block is for close, low shots at his body)
+    const fits = !kAbx || !kAbx.move || !/star|smother/.test(kAbx.move) || (dist < 1.4 && zAt < 1.6);
+    s.plan.km = kAbx && kAbx.move && fits ? kAbx.move : km;
     if (kAbx) {
       s.plan.kAb = kAbx; this.log('ability', gk.side, gk, `${gk.p.name}: ${kAbx.name}!`, { ability: kAbx.id, tier: kAbx.tier, abType: kAbx.type });
       // a keeper's A/S save gets the close-up: you watch him fly at the ball and meet it (or not)
@@ -2116,6 +2153,9 @@ export class Engine {
     if (s.sss && gk.sssShot) { const sv = gk.sssShot.save; gk.sssShot = null; if (!sv) { this.anim(gk, 'blown_back'); gk.stun = Math.max(gk.stun, 2.2); } else { this.anim(gk, 'sss_hold'); P.sssHeld = true; } }
     if (!P.save && !s.sss && P.zAt > 1.7 && Math.abs(gk.x - this.ownGoalX(gk.side)) > 2.5) this.anim(gk, 'gk_chipped');   // lobbed: he turns to watch it drop in
     if (!P.save) return;                                    // beaten: the ball carries on into the net
+    // a save needs his gloves on it: body + arm reach (more when he is in full flight), the ball's height within his jump
+    const lat = Math.abs(b.y - gk.y), reachNow = (gk.diveFly ? 2.45 : 1.35) + (gk.s.save || 60) / 250, hz = b.z;
+    if (lat > reachNow || hz > 2.9 + (gk.diveFly ? 0.2 : 0)) { P.save = false; return; }   // he couldn't get there: no phantom save
     if (P.sssHeld) P.hold = true;                           // he survives an SSS shot: driven back, but it stays in his hands
     if (P.hold) {
       b.vx = b.vy = b.vz = 0; b.z = 0;

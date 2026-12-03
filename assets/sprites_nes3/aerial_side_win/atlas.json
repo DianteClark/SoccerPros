@@ -1,0 +1,999 @@
+{
+ "name": "aerial_side_win",
+ "category": "nes3",
+ "frame_w": 26,
+ "frame_h": 43,
+ "frames": 10,
+ "durations": [
+  80,
+  100,
+  70,
+  70,
+  90,
+  60,
+  80,
+  90,
+  100,
+  120
+ ],
+ "dirs": [
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE"
+ ],
+ "origin": {
+  "E": [
+   13,
+   36
+  ],
+  "SE": [
+   13,
+   36
+  ],
+  "S": [
+   13,
+   36
+  ],
+  "SW": [
+   13,
+   36
+  ],
+  "W": [
+   13,
+   36
+  ],
+  "NW": [
+   13,
+   36
+  ],
+  "N": [
+   13,
+   36
+  ],
+  "NE": [
+   13,
+   36
+  ]
+ },
+ "scale": 1,
+ "draw_scale": 2,
+ "loop": false,
+ "layout": "rows = dirs (E,SE,S,SW,W,NW,N,NE), cols = frames",
+ "sheets": {
+  "body": "body.png",
+  "pattern_stripes_short": "patterns/stripes_short.png",
+  "pattern_stripes_long": "patterns/stripes_long.png",
+  "pattern_stripes_afro": "patterns/stripes_afro.png",
+  "pattern_stripes_spiky": "patterns/stripes_spiky.png",
+  "pattern_stripes_bald": "patterns/stripes_bald.png",
+  "pattern_hoops_short": "patterns/hoops_short.png",
+  "pattern_hoops_long": "patterns/hoops_long.png",
+  "pattern_hoops_afro": "patterns/hoops_afro.png",
+  "pattern_hoops_spiky": "patterns/hoops_spiky.png",
+  "pattern_hoops_bald": "patterns/hoops_bald.png",
+  "pattern_halves_short": "patterns/halves_short.png",
+  "pattern_halves_long": "patterns/halves_long.png",
+  "pattern_halves_afro": "patterns/halves_afro.png",
+  "pattern_halves_spiky": "patterns/halves_spiky.png",
+  "pattern_halves_bald": "patterns/halves_bald.png",
+  "pattern_sash_short": "patterns/sash_short.png",
+  "pattern_sash_long": "patterns/sash_long.png",
+  "pattern_sash_afro": "patterns/sash_afro.png",
+  "pattern_sash_spiky": "patterns/sash_spiky.png",
+  "pattern_sash_bald": "patterns/sash_bald.png",
+  "hair_short": "hair_short.png",
+  "hair_long": "hair_long.png",
+  "hair_afro": "hair_afro.png",
+  "hair_spiky": "hair_spiky.png",
+  "headband_short": "headband_short.png",
+  "headband_long": "headband_long.png",
+  "headband_afro": "headband_afro.png",
+  "headband_spiky": "headband_spiky.png",
+  "headband_bald": "headband_bald.png"
+ },
+ "ball_in_sheet": false,
+ "footedness": "right (mirror horizontally + swap E<->W, SE<->SW, NE<->NW for left)",
+ "events": {
+  "crouch": 1,
+  "takeoff": 2,
+  "bump": 4,
+  "head_contact": 5,
+  "release": 5,
+  "land": 7
+ },
+ "compose": "fx (under) -> body -> hair_<h> -> headband_<h> -> patterns/<p>_<h> (same hair shape; only over jersey/jersey_s) -> recolour",
+ "shadow": {
+  "E": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ]
+  ],
+  "SE": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    1,
+    9
+   ],
+   [
+    1,
+    1,
+    9
+   ],
+   [
+    1,
+    1,
+    9
+   ]
+  ],
+  "S": [
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    1,
+    1,
+    10
+   ],
+   [
+    1,
+    1,
+    10
+   ],
+   [
+    1,
+    1,
+    9
+   ]
+  ],
+  "SW": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    1,
+    9
+   ],
+   [
+    -1,
+    1,
+    9
+   ],
+   [
+    -1,
+    1,
+    9
+   ]
+  ],
+  "W": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    0,
+    9
+   ]
+  ],
+  "NW": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    -1,
+    -1,
+    9
+   ],
+   [
+    -1,
+    -1,
+    9
+   ],
+   [
+    -1,
+    -1,
+    9
+   ]
+  ],
+  "N": [
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    -1,
+    10
+   ],
+   [
+    1,
+    -1,
+    10
+   ],
+   [
+    1,
+    -1,
+    10
+   ]
+  ],
+  "NE": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    1,
+    -1,
+    9
+   ],
+   [
+    1,
+    -1,
+    9
+   ],
+   [
+    1,
+    -1,
+    9
+   ]
+  ]
+ },
+ "shadow_note": "shadow[dir][f] = [dx, dy, width_px] relative to origin; draw ../shadow.png scaled to width",
+ "body_facing_deg": {
+  "E": 0.0,
+  "SE": 45.0,
+  "S": 55.0,
+  "SW": 135.0,
+  "W": 180.0,
+  "NW": 225.0,
+  "N": 305.0,
+  "NE": 315.0
+ },
+ "ball": {
+  "E": [
+   [
+    4,
+    18,
+    24,
+    true
+   ],
+   [
+    4,
+    15,
+    24,
+    true
+   ],
+   [
+    4,
+    12,
+    23,
+    true
+   ],
+   [
+    4,
+    9,
+    23,
+    true
+   ],
+   [
+    4,
+    6,
+    22,
+    true
+   ],
+   [
+    4,
+    3,
+    21,
+    true
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "SE": [
+   [
+    -14,
+    15,
+    24,
+    true
+   ],
+   [
+    -12,
+    13,
+    24,
+    true
+   ],
+   [
+    -9,
+    11,
+    23,
+    true
+   ],
+   [
+    -6,
+    9,
+    23,
+    true
+   ],
+   [
+    -3,
+    7,
+    22,
+    true
+   ],
+   [
+    0,
+    5,
+    21,
+    true
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "S": [
+   [
+    -18,
+    13,
+    24,
+    true
+   ],
+   [
+    -14,
+    11,
+    24,
+    true
+   ],
+   [
+    -11,
+    10,
+    23,
+    true
+   ],
+   [
+    -8,
+    8,
+    23,
+    true
+   ],
+   [
+    -5,
+    6,
+    22,
+    true
+   ],
+   [
+    -1,
+    5,
+    21,
+    true
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "SW": [
+   [
+    -20,
+    -11,
+    24,
+    false
+   ],
+   [
+    -18,
+    -9,
+    24,
+    false
+   ],
+   [
+    -15,
+    -7,
+    23,
+    false
+   ],
+   [
+    -12,
+    -4,
+    23,
+    false
+   ],
+   [
+    -9,
+    -2,
+    22,
+    false
+   ],
+   [
+    -6,
+    0,
+    21,
+    false
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "W": [
+   [
+    -4,
+    -18,
+    24,
+    false
+   ],
+   [
+    -4,
+    -15,
+    24,
+    false
+   ],
+   [
+    -4,
+    -12,
+    23,
+    false
+   ],
+   [
+    -4,
+    -9,
+    23,
+    false
+   ],
+   [
+    -4,
+    -6,
+    22,
+    false
+   ],
+   [
+    -4,
+    -3,
+    21,
+    false
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "NW": [
+   [
+    14,
+    -15,
+    24,
+    false
+   ],
+   [
+    12,
+    -13,
+    24,
+    false
+   ],
+   [
+    9,
+    -11,
+    23,
+    false
+   ],
+   [
+    6,
+    -9,
+    23,
+    false
+   ],
+   [
+    3,
+    -7,
+    22,
+    false
+   ],
+   [
+    0,
+    -5,
+    21,
+    false
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "N": [
+   [
+    23,
+    8,
+    24,
+    true
+   ],
+   [
+    19,
+    6,
+    24,
+    true
+   ],
+   [
+    16,
+    4,
+    23,
+    true
+   ],
+   [
+    13,
+    3,
+    23,
+    true
+   ],
+   [
+    9,
+    1,
+    22,
+    true
+   ],
+   [
+    6,
+    -1,
+    21,
+    false
+   ],
+   null,
+   null,
+   null,
+   null
+  ],
+  "NE": [
+   [
+    20,
+    11,
+    24,
+    true
+   ],
+   [
+    18,
+    9,
+    24,
+    true
+   ],
+   [
+    15,
+    7,
+    23,
+    true
+   ],
+   [
+    12,
+    4,
+    23,
+    true
+   ],
+   [
+    9,
+    2,
+    22,
+    true
+   ],
+   [
+    6,
+    0,
+    21,
+    true
+   ],
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "ball_hidden": {
+  "E": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "SE": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "S": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "SW": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false
+  ],
+  "W": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false
+  ],
+  "NW": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false
+  ],
+  "N": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false
+  ],
+  "NE": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "ball_hidden_note": "true when the ball (drawn behind the body) is fully covered on that frame: draw its dark outline over the body ('x-ray')",
+ "ball_note": "ball[dir][f] = [dx, dy, h, front] or null: ball ground point relative to origin (px), h = height px, front = draw after the body. Draw ../ball.png (5x5, roll frame f%2) centred at (dx, dy - h - 2). null = engine owns the ball.",
+ "launch": {
+  "speed_mps": 14,
+  "elev_deg": 5,
+  "direction": "glanced on across him (away from the side it came from)"
+ },
+ "fx": "fx.png",
+ "fx_over": "fx_over.png",
+ "fx_over_note": "literal colours (stars etc.); draw OVER the body",
+ "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
+ "mirrored_rows": [],
+ "solver_note": "ball choreography solver: per row, the body facing was turned by the smallest offset (and/or the move mirrored to the left foot) that keeps the ball visible",
+ "note": "side-on aerial duel WON: the ball comes in from his RIGHT (a cross); he rises, turns the head and leans into it and glances it on with the side of the forehead (head_contact, small burst). Partner aerial_side_lose 0.6 m to his left, same facing.",
+ "partner": {
+  "anim": "aerial_side_lose",
+  "offset_local_m": [
+   0.0,
+   -0.6
+  ],
+  "facing": "same",
+  "start_on_frame": 0
+ },
+ "ball_owner": "anim until release"
+}

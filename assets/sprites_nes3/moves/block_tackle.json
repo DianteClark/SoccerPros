@@ -1,0 +1,382 @@
+{
+ "name": "block_tackle",
+ "durations": [
+  80,
+  70,
+  50,
+  70,
+  70,
+  90,
+  110,
+  140
+ ],
+ "loop": false,
+ "cheat": true,
+ "ball_solve": true,
+ "ball_hidden_allow": {
+  "N": 3
+ },
+ "holds": [
+  7
+ ],
+ "events": {
+  "load": 1,
+  "contact": 3,
+  "release": 3,
+  "recoil": 4
+ },
+ "launch": {
+  "speed_mps": 4,
+  "elev_deg": 55,
+  "direction": "pops straight up between them, loose (50/50)"
+ },
+ "atlas": {
+  "note": "50/50 block: both players stride in and plant the inside of the right boot through the ball at the same moment (f3, burst): the ball pops up loose and both recoil. Both actors play this move facing each other ~0.9 m apart (ball sits midway).",
+  "partner": {
+   "anim": "block_tackle",
+   "offset_local_m": [
+    0.9,
+    0.0
+   ],
+   "facing": "opposite",
+   "start_on_frame": 0
+  },
+  "ball_owner": "anim until release"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": 16,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -2.0,
+     2.2,
+     2.2
+    ],
+    "foot_pitch": 35
+   },
+   "L": {
+    "foot": [
+     1.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    30,
+    25,
+    70
+   ],
+   "armL": [
+    -30,
+    25,
+    70
+   ],
+   "ball": [
+    7.55,
+    -2.57,
+    0.0
+   ]
+  },
+  {
+   "pelvis": [
+    0.8,
+    0,
+    7.4
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.06,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.0,
+     2.2,
+     2.2
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     2.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    -20,
+    40,
+    60
+   ],
+   "armL": [
+    30,
+    45,
+    60
+   ],
+   "ball": [
+    7.55,
+    -2.57,
+    0.0
+   ]
+  },
+  {
+   "pelvis": [
+    1.6,
+    0,
+    7.0
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     4.8,
+     1.2,
+     2.0
+    ],
+    "foot_yaw": -60
+   },
+   "L": {
+    "foot": [
+     2.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    -30,
+    50,
+    50
+   ],
+   "armL": [
+    40,
+    60,
+    50
+   ],
+   "front": [
+    "legR"
+   ],
+   "ball": [
+    7.55,
+    -2.57,
+    0.0
+   ]
+  },
+  {
+   "pelvis": [
+    2.0,
+    0,
+    6.8
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     6.6,
+     1.0,
+     1.8
+    ],
+    "foot_yaw": -80
+   },
+   "L": {
+    "foot": [
+     2.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    -40,
+    55,
+    45
+   ],
+   "armL": [
+    50,
+    65,
+    45
+   ],
+   "front": [
+    "legR"
+   ],
+   "ball": [
+    7.55,
+    -2.57,
+    0.0
+   ],
+   "burst": [
+    7.55,
+    -2.57,
+    2.0,
+    6
+   ],
+   "dust": [
+    [
+     7.55,
+     -2.57,
+     1.6
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    1.4,
+    0,
+    7.0
+   ],
+   "lean": 0,
+   "twist": 0,
+   "roll": 6,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     4.8,
+     1.6,
+     2.4
+    ],
+    "foot_yaw": -60
+   },
+   "L": {
+    "foot": [
+     2.6,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    20,
+    70,
+    30
+   ],
+   "armL": [
+    -20,
+    70,
+    30
+   ]
+  },
+  {
+   "pelvis": [
+    0.8,
+    0,
+    7.2
+   ],
+   "lean": -6,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.6,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     1.6,
+     -2.2,
+     1.6
+    ],
+    "foot_pitch": 20
+   },
+   "armR": [
+    30,
+    60,
+    30
+   ],
+   "armL": [
+    -30,
+    60,
+    30
+   ]
+  },
+  {
+   "roll": 0.0,
+   "armR": [
+    15.0,
+    45.0,
+    35.0
+   ],
+   "squash": 0.0,
+   "twist": 0.0,
+   "pelvis": [
+    0.8,
+    0.0,
+    7.4
+   ],
+   "R": {
+    "foot": [
+     2.5,
+     2.4,
+     1.0
+    ]
+   },
+   "armL": [
+    -15.0,
+    45.0,
+    35.0
+   ],
+   "L": {
+    "foot": [
+     1.5,
+     -2.3,
+     1.3
+    ],
+    "foot_pitch": 20
+   },
+   "yaw": 0.0,
+   "lean": 2.0
+  },
+  {
+   "pelvis": [
+    0.8,
+    0,
+    7.6
+   ],
+   "lean": 10,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.4,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     1.4,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    0,
+    30,
+    40
+   ],
+   "armL": [
+    0,
+    30,
+    40
+   ]
+  }
+ ]
+}

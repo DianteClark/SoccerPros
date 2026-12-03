@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 221 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 233 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -427,8 +427,25 @@ slots, symbol = jersey2, outline/white final). Footstep FX `fx_weather/mud_splas
 clear_header and header_flick_on (batch V): frame 0 is now the last running stride and `root_local_m` carries a run-in
 (0.69 m / 0.56 m forward on f1-3); contact frames and the ball offsets at contact are unchanged.
 
+### Batch W: carrying turns, receive on the run, jog stop, keeper set hop, recovery slide, 50/50, back header, side aerials
+
+| move | frames | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| dribble_turn_45_R | 8 | 22x38 (11,30) | one-shot, `root_local_m` [1.25, 0.43] m, `end_turn` 1 | touch_R [4], turn 3 | anim |  |
+| dribble_turn_45_L | 8 | 22x38 (11,30) | one-shot, `root_local_m` [1.25, -0.43] m, `end_turn` -1 | touch_L [4], turn 3 | anim |  |
+| dribble_turn_90_R | 10 | 24x38 (12,30) | one-shot, `root_local_m` [1.11, 0.91] m, `end_turn` 2 | touch_R [4], turn 3 | anim |  |
+| dribble_turn_90_L | 10 | 24x38 (12,30) | one-shot, `root_local_m` [1.11, -0.91] m, `end_turn` -2 | touch_L [4], turn 3 | anim |  |
+| receive_outside_run | 10 | 22x37 (11,30) | one-shot, `root_m` 1.91 m | touch_R [4], control 5 | anim | ; mirrored rows NW |
+| jog_stop | 5 | 22x37 (11,30) | one-shot, `root_m` 0.33 m | brake 1, plant 2, settle 3 | - |  |
+| gk_set_hop | 4 | 24x36 (12,30) | one-shot | hop 1, set 2 | - |  |
+| chase_slide | 10 | 36x42 (18,30) | one-shot, `root_m` 1.94 m | launch 2, smear 3, contact 4, release 5, steal_window [3, 6], recover 8 | launch 9 m/s @ 10° | partner tackled [2.0, 0.0] same |
+| block_tackle | 8 | 34x39 (17,29) | one-shot | load 1, contact 3, release 3, recoil 4 | launch 4 m/s @ 55° | partner block_tackle [0.9, 0.0] opposite; mirrored rows N/NE |
+| header_back | 8 | 32x39 (16,33) | one-shot | crouch 1, takeoff 2, head_contact 4, release 4, land 6 | launch 11 m/s @ 30° |  |
+| aerial_side_win | 10 | 26x43 (13,36) | one-shot | crouch 1, takeoff 2, bump 4, head_contact 5, release 5, land 7 | launch 14 m/s @ 5° | partner aerial_side_lose [0.0, -0.6] same |
+| aerial_side_lose | 10 | 28x39 (14,33) | one-shot, `root_local_m` [0.0, -0.26] m | crouch 1, takeoff 2, bumped 4, land 6, stun_until 8 | - | partner aerial_side_win [0.0, 0.6] same |
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..q|r1|s|t|v>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..q|r1|s|t|v|w>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch P adds tint keys `aura_trail`, `aura_flare`, `eyes`, `crackle`, `ring` and `vanish` (fx_tint layers; `tools/fx_sss.py` builds `fx_sss/`). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.

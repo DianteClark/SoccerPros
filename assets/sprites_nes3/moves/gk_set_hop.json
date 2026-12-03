@@ -1,0 +1,172 @@
+{
+ "name": "gk_set_hop",
+ "durations": [
+  60,
+  70,
+  70,
+  200
+ ],
+ "loop": false,
+ "holds": [
+  3
+ ],
+ "events": {
+  "hop": 1,
+  "set": 2
+ },
+ "atlas": {
+  "note": "keeper split-step: a tiny hop as the shooter strikes and lands set, wide and low (f2); hold f3, then any dive / catch. Play it so f2 lands on the shot's contact frame."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.6,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.6,
+     1.0
+    ]
+   },
+   "armR": [
+    45,
+    30,
+    70
+   ],
+   "armL": [
+    45,
+    30,
+    70
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.4
+   ],
+   "lean": 12,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.6,
+     2.2
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.6,
+     2.2
+    ],
+    "foot_pitch": 30
+   },
+   "armR": [
+    50,
+    34,
+    60
+   ],
+   "armL": [
+    50,
+    34,
+    60
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.4
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.1,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -3.2,
+     1.0
+    ]
+   },
+   "armR": [
+    40,
+    40,
+    60
+   ],
+   "armL": [
+    40,
+    40,
+    60
+   ],
+   "gloves": true
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.6
+   ],
+   "lean": 18,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     3.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -3.2,
+     1.0
+    ]
+   },
+   "armR": [
+    42,
+    42,
+    62
+   ],
+   "armL": [
+    42,
+    42,
+    62
+   ],
+   "gloves": true
+  }
+ ]
+}
