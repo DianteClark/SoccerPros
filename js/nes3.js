@@ -14,9 +14,25 @@ const PATTERN = { stripes: 'stripes', pinstripes: 'stripes', wide_stripes: 'stri
 let SLOTS = null;
 const imgCache = new Map(), atlasCache = new Map(), sheetCache = new Map();
 // recoloured sheets are per player look: drop them between matches (and cap them during one) so phones don't run out of memory
-const SHEET_CAP = 700;
-export function nesTrim() { sheetCache.clear(); }
-function sheetPut(k, p) { sheetCache.set(k, p); if (sheetCache.size > SHEET_CAP) { const old = sheetCache.keys().next().value; sheetCache.delete(old); } }
+// Phones cap total canvas memory (iOS Safari ~384 MB), so every recoloured sheet is ONE flattened canvas, frames are
+// references into it (no per-frame copies), and sheets live under a byte budget: the least recently drawn are freed
+// (their frames are simply re-dressed if they are needed again).
+const SHEET_BUDGET = 170 * 1048576;
+const live = new Map();               // key -> resolved sheet record { flat, bytes, lastUse, dead, k }
+let liveBytes = 0, CLOCK = 0;
+export function nesTick(t) { CLOCK = t; }
+export function nesTouch(S) { S.lastUse = CLOCK; }
+export function nesTouchAll() { for (const S of live.values()) S.lastUse = CLOCK; }   // a match starting: what was dressed for it counts as fresh
+export function nesMemory() { return { sheets: live.size, mb: Math.round(liveBytes / 1048576) }; }
+export function nesFlats() { return new Set([...live.values()].map(S => S.flat)); }
+function freeSheet(S) { if (S.dead) return; S.dead = true; liveBytes -= S.bytes; live.delete(S.k); sheetCache.delete(S.k); if (S.flat) { S.flat.width = 0; S.flat.height = 0; } }
+function sheetEvict() {
+  if (liveBytes <= SHEET_BUDGET) return;
+  const old = [...live.values()].filter(S => !S.pin && CLOCK - S.lastUse > 12).sort((a, b) => a.lastUse - b.lastUse);
+  for (const S of old) { if (liveBytes <= SHEET_BUDGET * 0.8) break; freeSheet(S); }
+}
+export function nesTrim() { for (const S of [...live.values()]) freeSheet(S); sheetCache.clear(); }
+function sheetPut(k, p) { sheetCache.set(k, p); }
 const loadImg = src => {
   if (!imgCache.has(src)) imgCache.set(src, new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
   return imgCache.get(src);
@@ -103,7 +119,7 @@ async function composeSheet(a, look) {
     // pattern only over jersey pixels
     if (pat) {
       const t = document.createElement('canvas'); t.width = W; t.height = H; const tg = t.getContext('2d'); tg.drawImage(pat, 0, 0);
-      const pd = tg.getImageData(0, 0, W, H).data, J = SLOTS.jersey, Js = SLOTS.jersey_s;
+      const pd = tg.getImageData(0, 0, W, H).data, J = SLOTS.jersey, Js = SLOTS.jersey_s; t.width = 0;
       for (let i = 0; i < px.length; i += 4) if (pd[i + 3] && px[i + 3] && ((px[i] === J[0] && px[i + 1] === J[1] && px[i + 2] === J[2]) || (px[i] === Js[0] && px[i + 1] === Js[1] && px[i + 2] === Js[2]))) { px[i] = pd[i]; px[i + 1] = pd[i + 1]; px[i + 2] = pd[i + 2]; }
     }
     // recolour every slot
@@ -113,23 +129,37 @@ async function composeSheet(a, look) {
     const fa = look.longSleeve ? C.sleeve : C.skin; put('forearm', fa); put('forearm_s', shade(fa));
     for (let i = 0; i < px.length; i += 4) { if (!px[i + 3]) continue; const col = map.get(px[i] + ',' + px[i + 1] + ',' + px[i + 2]); if (col) { px[i] = col[0]; px[i + 1] = col[1]; px[i + 2] = col[2]; } }
     g.putImageData(d, 0, 0);
-    return { body: c, fx, fxo, ft: tint(ft), fto: tint(fto), W, H };
+    // flatten the glow/effect layers in draw order (tint under, fx under, body, fx over, tint over) into one canvas
+    const tf = tint(ft), tfo = tint(fto);
+    let flat = c;
+    if (tf || fx || fxo || tfo) {
+      flat = document.createElement('canvas'); flat.width = W; flat.height = H; const fg = flat.getContext('2d');
+      if (tf) fg.drawImage(tf, 0, 0); if (fx) fg.drawImage(fx, 0, 0); fg.drawImage(c, 0, 0); if (fxo) fg.drawImage(fxo, 0, 0); if (tfo) fg.drawImage(tfo, 0, 0);
+      c.width = 0; if (tf) tf.width = 0; if (tfo) tfo.width = 0;
+    }
+    const S = { flat, W, H, k, bytes: W * H * 4, lastUse: CLOCK, dead: false };
+    live.set(k, S); liveBytes += S.bytes; sheetEvict();
+    return S;
   })();
   sheetPut(k, p);
   return p;
 }
 
 // one frame: fx (under) + body + fx_over, cut from the composed sheet
+// a frame as a reference into its sheet (the live match draws these straight from the sheet)
+export async function nesRef(a, dir, f, look, pin) {
+  let S = await composeSheet(a, look); if (!S) return null;
+  if (pin) S.pin = true;
+  if (S.dead) { sheetCache.delete(S.k); S = await composeSheet(a, look); if (!S) return null; }
+  nesTouch(S);
+  return { S, sx: f * a.frame_w, sy: DIRS.indexOf(dir) * a.frame_h, w: a.frame_w, h: a.frame_h };
+}
+// a standalone copy of one frame (menus, cards)
 export async function nesFrame(a, dir, f, look) {
-  const S = await composeSheet(a, look); if (!S) return null;
-  const row = DIRS.indexOf(dir), fw = a.frame_w, fh = a.frame_h, c = document.createElement('canvas'); c.width = fw; c.height = fh;
+  const r = await nesRef(a, dir, f, look); if (!r) return null;
+  const c = document.createElement('canvas'); c.width = r.w; c.height = r.h;
   const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-  const sx = f * fw, sy = row * fh;
-  if (S.ft) g.drawImage(S.ft, sx, sy, fw, fh, 0, 0, fw, fh);
-  if (S.fx) g.drawImage(S.fx, sx, sy, fw, fh, 0, 0, fw, fh);
-  g.drawImage(S.body, sx, sy, fw, fh, 0, 0, fw, fh);
-  if (S.fxo) g.drawImage(S.fxo, sx, sy, fw, fh, 0, 0, fw, fh);
-  if (S.fto) g.drawImage(S.fto, sx, sy, fw, fh, 0, 0, fw, fh);
+  g.drawImage(r.S.flat, r.sx, r.sy, r.w, r.h, 0, 0, r.w, r.h);
   return c;
 }
 

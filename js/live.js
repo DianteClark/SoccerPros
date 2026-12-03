@@ -8,7 +8,7 @@ import { EGO, SSS } from './ego.js';
 import { ARENAS } from './engine.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
-import { nesReady, nesAtlas, nesFrame, nesLook, nesPrefetch, NES_BASE, NES_LIVE, setTint, nesTrim } from './nes3.js';
+import { nesReady, nesAtlas, nesRef, nesLook, nesPrefetch, NES_BASE, NES_LIVE, setTint, nesTrim, nesTick, nesTouch, nesTouchAll, nesMemory, nesFlats } from './nes3.js';
 import { ABILITY_BY_ID, TIERS, TYPES, evolved } from './abilities.js';
 
 const PX = 16, PY = 12, ZP = 20, M = 70;        // px per metre (x, y, height), pitch margin
@@ -450,7 +450,7 @@ export class LiveMatch {
       for (const d of ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']) {
         for (let f = 0; f < A.run.frames; f++) jobs.push(this.load(A.run, d, f, cast));
         for (let f = 0; f < A.idle.frames; f++) jobs.push(this.load(A.idle, d, f, cast));
-        for (const g of [A.jog, A.walk, A.sprint, A.dribble, A.backpedal, A.jockey, A.stunned, A.turn_L, A.turn_R, A.sprint_turn, A.sprint_turn_right, this.L.shield, A.solo_charge, this.L.idle_look_around, A.gk_rush_out, this.L.chase_recover, A.slide_tackle, A.tackled, this.L.whiff_lunge, this.L.dash_burst]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
+        for (const g of [A.jog, A.walk, A.sprint, A.dribble, A.backpedal, A.jockey, A.stunned, A.turn_L, A.turn_R, A.sprint_turn, A.sprint_turn_right, this.L.shield, A.solo_charge, this.L.idle_look_around, A.gk_rush_out, this.L.chase_recover, A.slide_tackle, A.tackled, this.L.whiff_lunge, this.L.dash_burst, A.run_stop, A.trap, this.L.pass, this.L.shield_walk]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
       }
       await Promise.all(jobs);
       progress && progress(++n / all.length);
@@ -462,11 +462,6 @@ export class LiveMatch {
       setTimeout(() => nesPrefetch(first.concat(rest), looks), 300); }
     // warm kicks in the background
     for (const cast of all.slice(0, 22)) for (const d of ['E', 'W', 'SE', 'NE', 'SW', 'NW']) for (let f = 0; f < A.kick.frames; f++) this.req(A.kick, d, f, cast);
-    // and compose the everyday touches for every player a little at a time, so a first pass or trap never shows a stand-in pose
-    { const L0 = this.L || {}, want = new Set(['first_touch', 'driven_pass', 'lofted_pass', 'call_for_ball', 'ankle_break', 'chest_trap', 'powershot', 'ego_aura_run', 'ego_awaken_run']), acts = [...new Set([...Object.values(L0), ...Object.values(this.A || {})].filter(a => a && want.has(a.name)))];
-      const jobs = []; for (const a of acts) for (const cast of all) for (const d of DIRS8) jobs.push([a, d, cast]);
-      const tick = () => { if (this.stopped) return; for (let i = 0; i < 24 && jobs.length; i++) { const [a, d, cast] = jobs.shift(); for (let f = 0; f < a.frames; f++) this.req(a, d, f, cast); } if (jobs.length) setTimeout(tick, 60); };
-      setTimeout(tick, 1200); }
   }
 
   // size the canvas to the screen: whole device pixels per game pixel (crisp), ~380-440 game px tall
@@ -537,19 +532,21 @@ export class LiveMatch {
   load(a, d, f, cast) {
     const k = this.key(a, d, f, cast);
     if (!this.promises.has(k)) {
-      const job = nesFrame(a, d, f, nesLook(cast.main.player, cast.main.team, { card: a.cardCol }));
+      const pin = this.A && (a === this.A.run || a === this.A.idle || a === this.A.jog || a === this.A.walk || a === this.A.sprint || a === this.A.dribble);   // the gait never leaves memory
+      const job = nesRef(a, d, f, nesLook(cast.main.player, cast.main.team, { card: a.cardCol }), pin);
       this.promises.set(k, job.then(c => { this.ready.set(k, c); return c; }).catch(() => null));
     }
     return this.promises.get(k);
   }
   warmNear() {
     const E = this.E, b = E.ball, Lv = this.L, A = this.A;
-    const atk = ['driven_pass', 'short_pass', 'through_ball', 'lofted_pass', 'powershot', 'placed_shot', 'cross', 'chip', 'crossover', 'stepover', 'nutmeg', 'drag_back', 'cruyff', 'burst_cut', 'elastico', 'roulette', 'rainbow_flick', 'phantom_step', 'fake_shot', 'shield', 'first_touch', 'thigh_trap'];
-    const def = ['tackle', 'poke_steal', 'whiff_lunge', 'crossed_stumble', 'ankle_break', 'tackled', 'get_up', 'chase_recover', 'intercept', 'flying_intercept', 'block', 'clear_header', 'header', 'aerial_win', 'aerial_lose'];
+    // only the likeliest next touches: every warmed move is a whole recoloured sheet in memory
+    const atk = ['driven_pass', 'short_pass', 'powershot', 'first_touch'];
+    const def = ['tackle', 'poke_steal', 'whiff_lunge', 'run_stop'];
     const pick = n => Lv[n] || A[n] || (Lv[Object.keys(NES_LIVE).find(k => NES_LIVE[k] === n)]) || null;
     if (!this.warmSets) this.warmSets = { atk: atk.map(pick).filter(Boolean), def: def.map(pick).filter(Boolean) };
     for (const pl of E.players) {
-      const d = Math.hypot(pl.x - b.x, pl.y - b.y); if (d > 12) continue;
+      const d = Math.hypot(pl.x - b.x, pl.y - b.y); if (d > 9) continue;
       const cast = this.lookOf(pl).cast, set = b.owner === pl || d < 4 ? this.warmSets.atk.concat(this.warmSets.def) : this.warmSets.def;
       for (const a of set) this.req(a, 'E', 0, cast);
     }
@@ -561,10 +558,15 @@ export class LiveMatch {
     let m = rc.get(a); if (!m) rc.set(a, m = new WeakMap());
     let arr = m.get(cast); if (!arr) m.set(cast, arr = []);
     const i = (DIR_I[d] || 0) * 64 + f, c = arr[i];
-    if (c) return c;
+    if (c) {
+      if (!c.S.dead) { nesTouch(c.S); return c; }
+      // its sheet was freed to save memory: dress it again (the last drawn pose covers the gap)
+      const k = this.key(a, d, f, cast); this.ready.delete(k); this.promises.delete(k); arr[i] = undefined;
+    }
     if (c === undefined) {
       const done = this.ready.get(this.key(a, d, f, cast));          // already dressed (e.g. preloaded): hand it over now, no blank frame
-      if (done) return (arr[i] = done);
+      if (done && !done.S.dead) { nesTouch(done.S); return (arr[i] = done); }
+      if (done) { const k = this.key(a, d, f, cast); this.ready.delete(k); this.promises.delete(k); }
       arr[i] = null; this.load(a, d, f, cast).then(img => { arr[i] = img || undefined; });
     }
     return null;
@@ -582,7 +584,6 @@ export class LiveMatch {
     const kill = c => { if (c && c.getContext) { c.width = 0; c.height = 0; } };
     kill(this.pitch); kill(this.wc); kill(this.lightMap); (this.crowd || []).forEach(kill);
     if (this.cardCache) for (const v of this.cardCache.values()) kill(v);
-    if (this.ready) for (const v of this.ready.values()) kill(v);
     this.ready = new Map(); this.promises = new Map(); this.cardCache = null; this.crowd = []; this.lightMap = null;
     nesTrim();
   }
@@ -675,7 +676,11 @@ export class LiveMatch {
   }
 
   // ---------------------------------------------------------------- update
+  nesMem() { return nesMemory(); }
+  nesFlats() { return nesFlats(); }
   update(dt) {
+    nesTick(performance.now() / 1000);
+    if (!this.dressedFresh) { this.dressedFresh = true; nesTouchAll(); }
     this.t += dt;
     const E = this.E;
     if (this.banner) { this.banner.t += dt; if (this.banner.t > this.banner.dur) this.banner = null; }
@@ -1378,14 +1383,14 @@ export class LiveMatch {
   // ---------------------------------------------------------------- draw
   sprite(g, a, dir, f, cast, x, y, ox, oy, L = null) {
     let img = this.req(a, dir, f, cast);
-    if (!img && L && L.lastI) { g.drawImage(L.lastI, Math.round(sx(x) - ox - L.lastOx), Math.round(sy(y) - oy - L.lastOy)); return true; }
+    if (!img && L && L.lastI && !L.lastI.S.dead) { const r = L.lastI; g.drawImage(r.S.flat, r.sx, r.sy, r.w, r.h, Math.round(sx(x) - ox - L.lastOx), Math.round(sy(y) - oy - L.lastOy), r.w, r.h); return true; }
     if (!img) return false;
     const o = a.origin[dir];
     if (L) { L.lastI = img; L.lastOx = o[0]; L.lastOy = o[1]; }
     const tr = a.travel && a.travel[dir] && a.travel[dir][f];
     if (L) { L.drawn = { a, dir, f, tr, x, y }; L.drawnT = this.t; }
     // travel: the actor's ground point moves inside the frame; keep the feet on the engine position
-    g.drawImage(img, Math.round(sx(x) - ox - o[0] - (tr ? tr[0] : 0)), Math.round(sy(y) - oy - o[1] - (tr ? tr[1] : 0)));
+    g.drawImage(img.S.flat, img.sx, img.sy, img.w, img.h, Math.round(sx(x) - ox - o[0] - (tr ? tr[0] : 0)), Math.round(sy(y) - oy - o[1] - (tr ? tr[1] : 0)), img.w, img.h);
     return true;
   }
 
