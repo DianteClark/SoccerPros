@@ -344,7 +344,7 @@ export class WegoEngine extends TacticsEngine {
         const F = b.flight, ps = F.from.s.pass || 60;
         const q = clamp(0.28 + ((o.s.defense || 60) - ps) / 150 + (o.order && o.order.kind === 'zone' ? 0.15 : 0) - (F.kind === 'long' ? 0.1 : 0), 0.05, 0.8);
         if (this.r() < q) {
-          b.fly = null; b.flight = null; b.owner = o; b.last = o; this.hold = o;
+          b.fly = null; b.flight = null; this.give(o);
           o.face = [F.from.x - o.x, F.from.y - o.y]; this.anim(o, b.z > 0.9 ? 'header_defend' : 'intercept');
           this.log('intercept', o.side, o, this.say(`${o.p.name} steps in and cuts it out!`, `Read it! ${o.p.name} intercepts.`));
           this.gainSpirit(o, 8);
@@ -363,7 +363,7 @@ export class WegoEngine extends TacticsEngine {
         .sort((a, c) => hyp(a.x - H.x, a.y - H.y) - hyp(c.x - H.x, c.y - H.y))[0];
       if (o && hyp(o.x - H.x, o.y - H.y) < K.CLASH_R) { this.startClash(H, o); return; }
     }
-    if (this.playT >= K.PLAY && !b.fly && !this.scripts.length && !this.act && !(b.owner && b.owner.order && b.owner.order.then)) this.endPlay();
+    if (this.playT >= K.PLAY && !b.fly && !this.recv && !this.scripts.length && !this.act && !(b.owner && b.owner.order && b.owner.order.then)) this.endPlay();
     if (this.playT >= K.PLAY * 2.5 && !this.scripts.length) { this.act = null; if (!b.fly) this.endPlay(); }      // never hang a phase
   }
   launch(pl, o) {
@@ -379,11 +379,26 @@ export class WegoEngine extends TacticsEngine {
     const ok = this.r() < od.p;
     const [ax0, ay0] = to.order && (to.order.kind === 'move' || to.order.kind === 'call') ? this.centre(to.order.c, to.order.r) : [to.x, to.y];
     let tx = clamp(ax0, 0.5, LEN - 0.5), ty = clamp(ay0, 0.5, WID - 0.5), cutter = null;
+    { // how far along his run he can be when it arrives
+      const d0 = hyp(tx - pl.x, ty - pl.y), T0 = lofted ? clamp(0.6 + d0 / 22, 0.7, 2.0) : clamp(d0 / 17, 0.35, 1.6), run = hyp(tx - to.x, ty - to.y), can = (to.vmax || 7) * (T0 + 0.3) * 0.8;
+      if (run > can) { const k = can / run; tx = to.x + (tx - to.x) * k; ty = to.y + (ty - to.y) * k; }
+    }
     if (!ok) {
-      const seg = (o) => { const vx = tx - pl.x, vy = ty - pl.y, L2 = vx * vx + vy * vy || 1, t = clamp(((o.x - pl.x) * vx + (o.y - pl.y) * vy) / L2, 0.25, 1); return [pl.x + vx * t, pl.y + vy * t]; };
-      cutter = this.opps(pl).filter(o => !o.gk || this.inBox(o.side, ...this.cellOf(tx, ty))).map(o => [o, seg(o)]).sort((a, c) => hyp(a[0].x - a[1][0], a[0].y - a[1][1]) - hyp(c[0].x - c[1][0], c[0].y - c[1][1]))[0];
-      if (cutter && hyp(cutter[0].x - cutter[1][0], cutter[0].y - cutter[1][1]) < 9) { [tx, ty] = cutter[1]; cutter = cutter[0]; cutter.order = { kind: 'hold' }; cutter.tx = tx; cutter.ty = ty; cutter.urg = 1; cutter.cutTo = [tx, ty]; }
-      else { cutter = null; const ang = this.r() * Math.PI * 2; tx = clamp(tx + Math.cos(ang) * 6, 0.5, LEN - 0.5); ty = clamp(ty + Math.sin(ang) * 6, 0.5, WID - 0.5); }
+      // the defender who can get to the line of the pass in time cuts it out where he meets it
+      const D = hyp(tx - pl.x, ty - pl.y), TT = lofted ? clamp(0.6 + D / 22, 0.7, 2.0) : clamp(D / 17, 0.35, 1.6);
+      let best = null;
+      for (const o of this.opps(pl)) {
+        if (o.gk && !this.inBox(o.side, ...this.cellOf(tx, ty))) continue;
+        for (let u = lofted ? 0.85 : 0.2; u <= 1.001; u += 0.1) {
+          const px = pl.x + (tx - pl.x) * u, py = pl.y + (ty - pl.y) * u, tBall = 0.3 + TT * u, tMan = hyp(o.x - px, o.y - py) / ((o.vmax || 7) * 0.8);
+          if (tMan <= tBall && (!best || tBall < best.t)) { best = { o, x: px, y: py, t: tBall }; break; }
+        }
+      }
+      if (best) { tx = best.x; ty = best.y; cutter = best.o; cutter.order = { kind: 'hold' }; cutter.cutTo = [tx, ty]; cutter.urg = 1; }
+      else {                                                         // nobody gets there: overhit, it runs loose
+        const ux = (tx - pl.x) / (D || 1), uy = (ty - pl.y) / (D || 1);
+        tx = clamp(tx + ux * 5 + (this.r() - 0.5) * 3, 0.5, LEN - 0.5); ty = clamp(ty + uy * 5 + (this.r() - 0.5) * 3, 0.5, WID - 0.5);
+      }
     }
     const d = hyp(tx - pl.x, ty - pl.y), T = lofted ? clamp(0.6 + d / 22, 0.7, 2.0) : clamp(d / 17, 0.35, 1.6);
     pl.face = [tx - pl.x, ty - pl.y];
@@ -395,6 +410,7 @@ export class WegoEngine extends TacticsEngine {
       if (b.owner !== pl) return;
       this.flyBall(tx, ty, T, lofted ? Math.min(6, d * 0.22) : 0.05, () => this.arrive(to, tx, ty, ok ? to : cutter), lofted ? 1.0 : 0);
       b.flight = { kind: lofted ? 'long' : 'pass', from: pl, to, decided: true };
+      if (ok) to.cutTo = [tx, ty];                                    // he runs onto it
       b.last = pl; this.hold = null;
     } };
   }
@@ -404,11 +420,30 @@ export class WegoEngine extends TacticsEngine {
     const near = this.players.filter(p => !p.gk || this.inBox(p.side, ...this.cellOf(x, y))).sort((a, c) => hyp(a.x - x, a.y - y) - hyp(c.x - x, c.y - y));
     const who = decided || (hyp(to.x - x, to.y - y) < 2.2 ? to : near[0]);
     for (const p of this.players) p.cutTo = null;
-    b.owner = who; b.last = who; this.hold = who; who.face = [b.vx ? -b.vx : 1, -b.vy || 0];
+    this.give(who); who.face = [x - who.x || 1, y - who.y];
     this.anim(who, b.z > 1 ? 'chest' : 'trap');
     if (who.side !== to.side) this.log('intercept', who.side, who, this.say(`${who.p.name} gets there first.`, `Loose — ${who.p.name} pounces.`));
     else { this.log('pass', who.side, this.assist, '', { to: who.p.id }); this.gainSpirit(this.assist, 3); this.gainSpirit(who, 4); }
     who.order = { kind: 'hold' };
+  }
+
+  // a kick-off: the ball goes straight to the taker's feet (the next frame draws it there, no slide from the net)
+  kickoff(...a) { super.kickoff(...a); const b = this.ball, o = b.owner; if (o) { b.x = o.x + this.dirOf(o.side) * 0.5; b.y = o.y; b.fly = null; this.recv = null; } }
+  // the ball changes hands without teleporting: close enough and it is at his feet, otherwise it rolls to him
+  // (he comes to meet it) and is his once it arrives. The logical holder changes at once.
+  give(pl) {
+    const b = this.ball; this.hold = pl; b.last = pl;
+    if (hyp(b.x - pl.x, b.y - pl.y) < 1.1) { b.owner = pl; this.recv = null; }
+    else { b.owner = null; this.recv = pl; }
+  }
+  stepRecv(dt) {
+    const b = this.ball, R = this.recv; if (!R || b.fly) return;
+    if (b.owner && b.owner !== R) { this.recv = null; return; }
+    const dx = R.x - b.x, dy = R.y - b.y, d = hyp(dx, dy);
+    if (d < 0.7) { b.owner = R; this.recv = null; return; }
+    const v = Math.min(d / dt, 9);                                 // a real roll, not a tow-rope
+    b.x += dx / d * v * dt; b.y += dy / d * v * dt; b.vx = 0; b.vy = 0; b.z = 0;
+    R.tx = b.x; R.ty = b.y; R.urg = 1;
   }
 
   // ------------------------------------------------------------------ clashes
@@ -580,7 +615,7 @@ export class WegoEngine extends TacticsEngine {
     const b = this.ball;
     if (!b.owner && !b.fly) {                                        // a loose ball at the whistle: nearest man has it
       const n = [...this.players].sort((a, c) => hyp(a.x - b.x, a.y - b.y) - hyp(c.x - b.x, c.y - b.y))[0];
-      b.owner = n; b.last = n; this.hold = n;
+      this.give(n);
     } else if (b.owner) this.hold = b.owner;
     // no waiting for everyone to walk to his square: they drift there while you plan the next phase
     for (const p of this.players) { [p.tx, p.ty] = this.centre(p.c, p.r); p.urg = 0.7; }
@@ -686,7 +721,24 @@ export class WegoEngine extends TacticsEngine {
         this.move(pl, dt, pl.urg || 0.6);
       }
     this.scriptBall(dt);
+    this.stepRecv(dt);
     this.runScript(dt);
+  }
+  // the ball at a carrier's feet: led in the direction he is going, turned smoothly (no flicking side to side when
+  // he slows or shuffles)
+  scriptBall(dt) {
+    const b = this.ball, o = b.owner;
+    if (!o || b.fly) return super.scriptBall(dt);
+    const sp = hyp(o.vx, o.vy);
+    let fx, fy;
+    if (sp > 1.2) { fx = o.vx / sp; fy = o.vy / sp; } else if (o.face && hyp(o.face[0], o.face[1]) > 0.01) { const f = hyp(o.face[0], o.face[1]); fx = o.face[0] / f; fy = o.face[1] / f; } else { fx = this.dirOf(o.side); fy = 0; }
+    const k = Math.min(1, dt * 7);
+    b.ldx = (b.ldx ?? fx) + (fx - (b.ldx ?? fx)) * k; b.ldy = (b.ldy ?? fy) + (fy - (b.ldy ?? fy)) * k;
+    const L = hyp(b.ldx, b.ldy) || 1, lead = 0.45 + Math.min(sp, 8) * 0.05;
+    const gx = o.x + b.ldx / L * lead, gy = o.y + b.ldy / L * lead;
+    // a reset (kick-off, a restart) puts the ball on the spot at once -- never towed across the pitch
+    const j = hyp(gx - b.x, gy - b.y) > 3 ? 1 : Math.min(1, dt * 16);
+    b.x += (gx - b.x) * j; b.y += (gy - b.y) * j; b.z = 0; b.vx = o.vx; b.vy = o.vy; b.vz = 0;
   }
   drainStamina(pl, dt) { const v = hyp(pl.vx, pl.vy); pl.stamina = clamp(pl.stamina - (0.0006 + Math.max(0, v - 4) * 0.0009) * dt * (pl.flags && pl.flags.engine ? 0.6 : 1) * (pl.p.persona === 'workhorse' ? 0.7 : 1) * (1.15 - (pl.s.speed || 60) / 300), 0.1, 1); }
   begin(S) {
@@ -699,7 +751,7 @@ export class WegoEngine extends TacticsEngine {
       for (const p of this.players) if (!p.gk && hyp(p.x - tx, p.y - ty) < 9) { p.tx = tx; p.ty = ty; p.urg = 1; }
       this.flyBall(tx, ty, clamp(d / 9, 0.3, 0.7), 0.3, () => {
         const n = this.players.filter(p => !p.gk || this.inBox(p.side, ...this.cellOf(tx, ty))).sort((p, q) => hyp(p.x - tx, p.y - ty) - hyp(q.x - tx, q.y - ty))[0];
-        b.owner = n; b.last = n; this.hold = n; this.anim(n, 'trap');
+        this.give(n); this.anim(n, 'trap');
         if (n.side === def.side) this.log('tackle', def.side, def, ''); else this.log('dribble', att.side, n, this.say(`It breaks for ${n.p.name}.`, `${n.p.name} picks up the loose ball.`));
         done = true;
       });

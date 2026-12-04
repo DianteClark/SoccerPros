@@ -1443,6 +1443,11 @@ export class LiveMatch {
     if (this._bdT === this.t && this._bd) return this._bd;
     const b = this.E.ball, o = b.owner, ex = sx(b.x), ey = sy(b.y), ez = zpx(b.z);
     let gx = ex, gy = ey, gz = ez, front = true, k = 0;
+    // the engine put the ball somewhere new in one step (a kick-off, a restart, a keeper's catch): draw it there at
+    // once rather than sliding it across the pitch
+    const jumped = this._ebPrev && Math.hypot(ex - this._ebPrev[0], ey - this._ebPrev[1]) > 48;
+    this._ebPrev = [ex, ey];
+    if (jumped) { this.glueOwner = o; this.glueK = 1; this._bdPrev = null; }
     if (o && b.z < 0.35) {
       const L = this.look.get(o), D = L && L.drawn;
       if (D && this.t - L.drawnT < 0.1) {

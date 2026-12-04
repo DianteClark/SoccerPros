@@ -1,3 +1,3 @@
 // Bumped on every push: shown on the home screen and in the top bar so you can tell the build is current.
-export const VERSION = '0.43.0';
-export const BUILD = '2026-12-04 10:40 CT';
+export const VERSION = '0.43.1';
+export const BUILD = '2026-12-04 09:40 CT';
