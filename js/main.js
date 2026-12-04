@@ -1,6 +1,6 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
-  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, makePlayer, SQUAD_ROLES, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS, as7, liftToB, B_CUT, posLabel } from './data.js';
+  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, makePlayer, SQUAD_ROLES, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS, as7, SEVEN, liftToB, B_CUT, posLabel } from './data.js';
 import { crestImage } from './sprites.js';
 import { keepAwake } from './awake.js';
 import { VERSION, BUILD } from './version.js';
@@ -136,7 +136,7 @@ function nav(active) {
   if (W && W.myTeam == null) {
     // no career yet: a short rail for the other modes
     document.body.classList.remove('no-rail'); $('#clubchip').innerHTML = '';
-    for (const [k, label, ic] of [["start", "Home", "club"], ["campaign", "Academy", "training"], ["clubs", "My team", "kit"], ["exhibition", "Friendly", "play"], ["guide", "Guide", "training"]])
+    for (const [k, label, ic] of [["start", "Home", "club"], ["campaign", "Academy", "training"], ["clubs", "My team", "kit"], ["exhibition", "Friendly", "play"], ["guide", "Guide", "tactics"]])
       n.append(el('button', { class: 'railbtn' + (k === active ? ' active' : ''), onclick: () => show(k) }, icon(ic), el('span', {}, label)));
     return;
   }
@@ -160,18 +160,17 @@ function show(screen, arg) {
 // ---------------------------------------------------------------- screens
 function screenStart(s) {
   s.append(el('div', { class: 'hero splash' }, el('img', { class: 'splashimg', src: 'assets/ui/splash_2x.png', alt: '' }),
-    el('div', { class: 'herotext' }, el('img', { class: 'logo big', src: 'assets/ui/logo_2x.png', alt: 'SOCCERPROS' }), el('div', {}, 'Pixel football. Real physics. Anime flair.')), splashRun()));
-  s.append(el('div', { class: 'panel row modecard', style: 'justify-content:space-between;flex-wrap:wrap;gap:8px' },
-    el('div', {}, el('b', {}, 'Academy · survival'), el('div', { class: 'dim' }, 'Create one player. Five matches from 3v3 up to 7v7: win to go up a rung, lose to drop one. Your player graduates to your team.')),
-    el('button', { class: 'gold', onclick: () => show('campaign') }, icon('training', 'sm'), W.run ? ' Continue run' : ' Start a run')));
-  s.append(el('div', { class: 'panel row', style: 'justify-content:space-between;flex-wrap:wrap;gap:8px' },
-    el('div', {}, el('b', {}, 'Friendly match'), el('div', { class: 'dim' }, 'Any two teams, your formations, no consequences.')),
-    el('button', { class: 'gold', onclick: () => show('exhibition') }, icon('play', 'sm'), ' Play a friendly')),
-    el('div', { class: 'row', style: 'justify-content:center;margin-top:8px' }, el('button', { class: 'small', onclick: () => show('guide') }, 'Stats guide: what every stat does')));
-  { const mc = CAMP.myClub(W), n = mc ? mc.players.length : 0;
-    s.append(el('div', { class: 'panel row modecard', style: 'justify-content:space-between;flex-wrap:wrap;gap:8px' },
-      el('div', {}, el('b', {}, n >= CAMP.FRANCHISE_MIN ? 'Franchise mode' : '🔒 Franchise mode'), el('div', { class: 'dim' }, mc ? `${mc.name}: ${n}/${CAMP.FRANCHISE_MIN} players. ${n >= CAMP.FRANCHISE_MIN ? 'Ready to take into the league.' : 'Build your team through the Academy to unlock it.'}` : 'Create your team, fill it with Academy graduates, and take 8 of them into the league.')),
-      el('button', { class: n >= CAMP.FRANCHISE_MIN ? 'gold' : '', onclick: () => show('clubs') }, icon('kit', 'sm'), mc ? ' My team' : ' Create your team'))); }
+    el('div', { class: 'herotext' }, el('img', { class: 'logo big', src: 'assets/ui/logo_2x.png', alt: 'SOCCERPROS' }), el('div', {}, 'Plan it. Play it. Win the clash.')), splashRun()));
+  const mc = CAMP.myClub(W), n = mc ? mc.players.length : 0, open = n >= CAMP.FRANCHISE_MIN;
+  const tile = (ic, title, line, btn, go, cls = '') => el('button', { class: 'modetile ' + cls, onclick: go },
+    icon(ic), el('span', { class: 'mt-title' }, title), el('span', { class: 'mt-line' }, line), el('span', { class: 'mt-go' }, btn));
+  s.append(el('div', { class: 'modegrid' },
+    tile('training', 'Academy', W.run ? `Match ${W.run.played + 1} of ${CAMP.MATCHES} · ${CAMP.STAGES[W.run.stage]}v${CAMP.STAGES[W.run.stage]}` : 'Make a player. Five matches, 3v3 to 7v7.', W.run ? 'Continue' : 'Start a run', () => show('campaign'), 'hot'),
+    tile('kit', 'My team', mc ? `${mc.name} · ${n} player${n === 1 ? '' : 's'}` : 'Your kit, your crest, your graduates.', mc ? 'Open' : 'Create', () => show('clubs')),
+    tile('play', 'Friendly', 'Any two teams, full control. Nothing at stake.', 'Play', () => show('exhibition')),
+    W.myTeam != null ? tile('league', 'Franchise', `${me().name} · season ${W.season}`, 'Continue', () => show('hub'), 'hot')
+      : tile('league', 'Franchise', open ? 'Take your team into the league.' : `Unlocks at ${CAMP.FRANCHISE_MIN} players on your team (${n}/${CAMP.FRANCHISE_MIN}).`, open ? 'Start' : '🔒 Locked', () => show('clubs'), open ? 'hot' : 'locked')));
+  s.append(el('div', { class: 'row', style: 'justify-content:center;margin-top:10px' }, el('button', { class: 'small', onclick: () => show('guide') }, 'How to play')));
   s.append(el('div', { class: 'ver-home dim' }, `SoccerPros v${VERSION} · ${BUILD}`));
   s.append(el('div', { class: 'credits' }, 'Font: BoldPixels by YukiPixels (', el('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank' }, 'CC BY-SA 4.0'), ') · Sprites built on the NES Soccer asset pack'));
 }
@@ -207,23 +206,23 @@ function screenExhibition(s) {
     const box = el('div', { class: 'panel' }, el('h2', {}, label));
     box.append(el('div', { class: 'row', style: 'gap:10px' }, crest(t, 48), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, 'strength ', gradeEl(teamStrength(t)), ` ${teamStrength(t)}`))));
     const sel = el('select', { onchange: e => { exSel[key] = +e.target.value; exSel[fkey] = null; draw(); } }, ...T.map(x => el('option', x.id === exSel[key] ? { value: x.id, selected: '' } : { value: x.id }, `${x.name} (${teamStrength(x)})`)));
-    const shapes = formationsFor(exSel.size), cur = shapes.includes(exSel[fkey]) ? exSel[fkey] : shapes.includes(t.formation) ? t.formation : shapes[0];
+    const shapes = SEVEN, cur = shapes.includes(exSel[fkey]) ? exSel[fkey] : shapes.includes(t.seven) ? t.seven : shapes[0];
     const fsel = el('select', { onchange: e => { exSel[fkey] = e.target.value; } }, ...shapes.map(f => el('option', f === cur ? { selected: '' } : {}, f)));
     const msel = el('select', { onchange: e => { exSel[mkey] = e.target.value; } }, ...['defensive', 'balanced', 'attacking'].map(m => el('option', m === exSel[mkey] ? { selected: '' } : {}, m)));
-    box.append(el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap;gap:8px' }, el('span', { class: 'dim' }, 'Team'), sel), el('div', { class: 'row', style: 'margin-top:6px;gap:8px' }, el('span', { class: 'dim' }, 'Shape'), fsel, el('span', { class: 'dim' }, 'Mentality'), msel));
+    void msel;
+    box.append(el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap;gap:8px' }, el('span', { class: 'dim' }, 'Team'), sel), el('div', { class: 'row', style: 'margin-top:6px;gap:8px' }, el('span', { class: 'dim' }, 'Shape'), fsel));
     return box;
   };
   const draw = () => {
     s.innerHTML = '';
-    s.append(el('div', { class: 'panel' }, el('h2', {}, 'Friendly match'), el('p', { class: 'dim' }, 'You manage the home side from the touchline: change shape, mentality and subs live. Nothing here affects your career.')),
-      el('div', { class: 'row', style: 'justify-content:center;gap:6px;margin:6px 0' }, el('span', { class: 'dim' }, 'Format'),
-        ...[5, 8, 11].map(n => el('button', { class: 'small' + (exSel.size === n ? ' gold' : ''), onclick: () => { exSel.size = n; exSel.hf = exSel.af = null; draw(); } }, `${n}v${n}`)),
-        el('span', { class: 'dim', style: 'margin-left:10px' }, 'Arena'),
+    s.append(el('h1', { class: 'screentitle' }, 'Friendly'), el('p', { class: 'lede' }, 'Pick two teams. You give the orders for the home seven.'),
+      el('div', { class: 'row', style: 'justify-content:center;gap:6px;margin:6px 0' },
+        el('span', { class: 'dim' }, 'Arena'),
         el('select', { onchange: e => { exSel.arena = e.target.value; draw(); } }, el('option', { value: '' }, "Home team's"), ...Object.entries(ARENAS).map(([k, a]) => el('option', exSel.arena === k ? { value: k, selected: '' } : { value: k }, a.name))),
         el('span', { class: 'dim' }, 'Weather'),
         el('select', { onchange: e => { exSel.wx = e.target.value; } }, ...[['', 'Matchday'], ['clear', 'Clear'], ['rain', 'Rain'], ['snow', 'Snow'], ['heat', 'Heat'], ['cold', 'Freezing'], ['fog', 'Fog']].map(([k, l]) => el('option', exSel.wx === k ? { value: k, selected: '' } : { value: k }, l)))),
       exSel.arena ? el('div', { class: 'dim', style: 'text-align:center;font-size:11px' }, ARENAS[exSel.arena].desc) : '',
-      el('div', { class: 'grid2' }, pick('home', 'hf', 'hm', 'Home · you manage'), pick('away', 'af', 'am', 'Away')),
+      el('div', { class: 'grid2' }, pick('home', 'hf', 'hm', 'Home (you)'), pick('away', 'af', 'am', 'Away')),
       el('div', { class: 'row', style: 'justify-content:center;gap:12px;margin-top:8px' },
         el('button', { class: 'gold big', onclick: () => go(true) }, icon('play', 'sm'), ' Kick off'),
         el('button', { onclick: () => go(false) }, icon('skip', 'sm'), ' Quick sim')));
@@ -233,9 +232,9 @@ function screenExhibition(s) {
     const clone = (id, f, m) => {
       const src = allTeams().find(x => x.id === id), mine = (W.clubs || []).includes(src), t = JSON.parse(JSON.stringify(src));
       t.mentality = m;
-      const n = exSel.size, shapes = formationsFor(n);
-      t.formation = f && shapes.includes(f) ? f : shapes.includes(t.formation) ? t.formation : shapes[0];
-      if (mine) { CAMP.fitClub(t, n); t.players = t.players.filter(p => !(p.injured > 0)); }   // no subs, no rest: your club plays as it is
+      t.seven = f && SEVEN.includes(f) ? f : SEVEN.includes(t.seven) ? t.seven : SEVEN[0];
+      const t7 = as7({ ...t, formation: t.seven, lineup: [] }); t.formation = t7.formation; t.lineup = t7.lineup;
+      if (mine) { t.players = t.players.filter(p => !(p.injured > 0)); }   // no subs, no rest: your club plays as it is
       else { for (const p of t.players) { p.fitness = 100; p.injured = 0; } autoLineup(t); }
       return t;
     };
@@ -380,8 +379,12 @@ function campaignCreate(s) {
   const draw = () => {
     s.innerHTML = '';
     s.append(el('div', { class: 'panel campintro' }, el('h2', {}, 'The Academy'),
-      el('p', {}, 'Create one player. Every run is five matches on a ladder: 3v3, 4v4, 5v5, 6v6, 7v7. You control only your own player; your team-mates have minds of their own. ',
-        el('b', {}, 'Win'), ' and you go up a rung and sign one player from the team you beat. ', el('b', {}, 'Lose'), ' and you drop a rung and the winners take one of your team-mates. Lose your opening 3v3 and the run is over — unless the winners sign you, on your rating and the plays you made. Win all five, including the 7v7 at the end, and you are Academy champion. How far you go decides the rank you graduate at (champions reach A+ to S; a flawless run — five wins with a 7.5+ rating in every match — can make a 100) — anyone under B is never signed, and stats lock at graduation.')));
+      el('p', { class: 'lede' }, 'Make one player and take him up the ladder. You control only him; his team-mates have minds of their own.'),
+      el('ul', { class: 'rules' },
+        el('li', {}, el('b', {}, '5 matches'), ' from 3v3 up to 7v7'),
+        el('li', {}, el('b', { class: 'good' }, 'Win'), ': up a rung, sign one of theirs'),
+        el('li', {}, el('b', { class: 'bad' }, 'Lose'), ': down a rung, they take a team-mate (lose the first 3v3 and it is over)'),
+        el('li', {}, el('b', {}, 'Graduate at B (70)+'), ' and he joins your team. A flawless run can make a 100.'))));
     const roleRow = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Position'),
       ...CAMP.HERO_POS.map(([ro, lbl]) => el('button', { class: 'small' + (ROLE_GROUP[heroDraft.role] === ROLE_GROUP[ro] ? ' on' : ''), onclick: () => { const nm = heroDraft.name, lk = heroDraft.look; heroDraft = CAMP.newHero(ro); heroDraft.name = nm; heroDraft.look = lk; draw(); } }, lbl)));
     const labels = heroDraft.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
@@ -407,9 +410,11 @@ function campaignCreate(s) {
 }
 function campaignLobby(s) {
   const run = W.run, n = CAMP.STAGES[run.stage], t = CAMP.runTeam(run), opp = run.opp, hero = run.squad.find(p => p.hero);
-  s.append(el('div', { class: 'panel stagebar' }, ...CAMP.STAGES.map((k, i) => el('div', { class: 'stg' + (i === run.stage ? ' now' : i <= (run.top || 0) ? ' won' : '') }, `${k}v${k}`, el('small', {}, i === 4 ? ' top' : '')))));
-  s.append(el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin:4px 0' }, el('span', { class: 'dim' }, 'Your run:'),
-    ...Array.from({ length: CAMP.MATCHES }, (_, i) => { const r = run.record[i]; return el('span', { class: 'pill ' + (r ? (r.win ? 'pw' : 'pl') : i === run.played ? 'pnow' : '') }, r ? `${r.n}${r.n} ${r.gf}-${r.ga}` : i === run.played ? `${n}${n} ▶` : '··'); })));
+  s.append(el('div', { class: 'ladder' }, ...Array.from({ length: CAMP.MATCHES }, (_, i) => {
+    const r = run.record[i], now = i === run.played, k = r ? r.n : now ? n : null;
+    return el('div', { class: 'rung' + (r ? (r.win ? ' won' : ' lost') : now ? ' now' : '') },
+      el('span', { class: 'rk' }, k ? `${k}v${k}` : '?'), el('span', { class: 'rr' }, r ? `${r.win ? 'W' : 'L'} ${r.gf}-${r.ga}` : now ? 'next' : `match ${i + 1}`));
+  })));
   const top = el('div', { class: 'grid2' });
   const mine = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 26), ' ', run.name)),
     el('div', { class: 'dim' }, `Match ${run.played + 1}/${CAMP.MATCHES} · ${n}v${n}${run.played === CAMP.MATCHES - 1 ? ' · LAST MATCH' : ''}${run.played === CAMP.MATCHES - 1 && run.stage === 4 ? ' — win it to be champion' : ''} · ${run.record.filter(r => r.win).length}W-${run.record.filter(r => !r.win).length}L${run.squad.length < n ? ` — short-handed (${run.squad.length}v${n})!` : ''}`),
@@ -478,7 +483,7 @@ function screenClubs(s) {
       el('button', { onclick: () => show('kit', { club: mc.id }) }, icon('kit', 'sm'), ' Kit & crest'),
       mc.players.length >= 7 ? el('button', { class: 'gold', onclick: () => { exSel.home = mc.id; exSel.hf = null; show('exhibition'); } }, icon('play', 'sm'), ' Play a friendly') : '',
       el('button', { class: mc.players.length ? '' : 'gold', onclick: () => show('campaign') }, icon('training', 'sm'), W.run ? ' Academy run' : ' New Academy player')),
-    el('div', { class: 'dim', style: 'margin-top:6px' }, `${mc.players.length}/${CAMP.ROSTER_MAX} players`, mc.players.length ? [' · strength ', gradeEl(teamStrength(mc)), ` ${teamStrength(mc)}`] : '', ` · stats lock at graduation, so a player is what the Academy made him. Release a player to make room — he becomes a free agent, and league clubs can sign him.`)));
+    el('div', { class: 'dim', style: 'margin-top:6px' }, `${mc.players.length}/${CAMP.ROSTER_MAX} players`, mc.players.length ? [' · strength ', gradeEl(teamStrength(mc)), ` ${teamStrength(mc)}`] : '', '. Graduates join here automatically.')));
   const grid = el('div', { class: 'pgrid' });
   for (const p of mc.players.slice().sort((a, b) => (b.hero ? 1 : 0) - (a.hero ? 1 : 0) || overall(b) - overall(a)))
     grid.append(el('div', {}, pcard(p, mc), el('button', { class: 'small', style: 'width:100%', onclick: () => {
@@ -486,10 +491,9 @@ function screenClubs(s) {
       const msg = CAMP.releasePlayer(W, mc, p.id); save(); show('clubs'); if (msg) setTimeout(() => alert(msg), 50); } }, 'Release')));
   // franchise mode: locked until the squad has eight
   const n = mc.players.length, ready = n >= CAMP.FRANCHISE_MIN && W.myTeam == null;
-  s.append(el('div', { class: 'panel', style: ready ? 'border-color:#f2c230' : '' }, el('h2', {}, ready ? 'Franchise mode unlocked!' : '🔒 Franchise mode'),
-    el('p', { class: 'dim' }, W.myTeam != null ? 'You are already running a franchise.' : ready ? `${mc.name} take a place in the league: full control, the league, the cup, transfers.` : `Build a squad of ${CAMP.FRANCHISE_MIN} to take ${mc.name} into the league. Every player comes from the Academy or free agency.`),
-    !ready && W.myTeam == null ? el('div', { class: 'stam', style: 'width:200px' }, el('div', { style: `width:${Math.round(100 * n / CAMP.FRANCHISE_MIN)}%;background:#f2c230` })) : '',
-    !ready && W.myTeam == null ? el('div', { class: 'dim' }, `${n}/${CAMP.FRANCHISE_MIN} players`) : '',
+  s.append(el('div', { class: 'panel', style: ready ? 'border-color:#f2c230' : '' }, el('h2', {}, ready ? 'Franchise unlocked!' : '🔒 Franchise'),
+    el('p', { class: 'dim' }, W.myTeam != null ? 'You are already running a franchise.' : ready ? `${mc.name} take a place in the league: full control, the league, the cup, transfers.` : `Get ${CAMP.FRANCHISE_MIN} players to take ${mc.name} into the league.`),
+    !ready && W.myTeam == null ? el('div', { class: 'blocks' }, ...Array.from({ length: CAMP.FRANCHISE_MIN }, (_, i) => el('i', { class: i < n ? 'on' : '' })), el('span', {}, ` ${n}/${CAMP.FRANCHISE_MIN}`)) : '',
     ready ? el('button', { class: 'gold big', onclick: () => { if (confirm(`Start a franchise with ${mc.name}? You take the weakest club's place in the league.`) && CAMP.startFranchise(W)) { newBoard(W); save(); show('hub'); } } }, 'Start franchise ▶') : ''));
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'Squad'), n ? grid : el('p', { class: 'dim' }, 'No players yet. Take a player through the Academy: if he graduates at B (70) or better, he joins your team.')));
   for (const h of mc.players.filter(p => p.hero && (p.points || 0) > 0)) s.append(heroPanel(h, () => show('clubs')));
@@ -556,14 +560,11 @@ async function screenHub(s) {
   s.append(top);
   if (!W.seenGuide) {
     s.append(el('div', { class: 'panel guide' }, el('h2', {}, 'How to play'),
-      el('ul', {},
-        el('li', {}, el('b', {}, '▶ Watching'), ' a fixture plays it live: real ball physics, special-move cut-ins for players who unlock them, replays of every goal. Use the Touchline panel to change mentality or make up to 5 subs (they come on at the next stoppage).'),
-        el('li', {}, el('b', {}, '11-a-side'), ': keeper plus 10 on a full 105 x 68 pitch. No offside, so forwards can hang on the last defender.'),
-        el('li', {}, el('b', {}, 'Abilities'), ': B-tier players get a useful skill; A and S tiers get the flashy ones. Spirit fills during play; when a defensive ability meets an attacking one they clash, and the winner locks it down or breaks through.'),
-        el('li', {}, el('b', {}, 'Quick sim'), ' gives you the result straight away.'),
-        el('li', {}, el('b', {}, 'Tactics'), ': pick a formation, then tap a position and a player to swap your starting 11. ', el('b', {}, 'Training'), ' sets a weekly focus.'),
-        el('li', {}, el('b', {}, 'Transfers'), ': buy and sell with your budget. ', el('b', {}, 'Kit & crest'), ' and the player page ✂ ', el('b', {}, 'Edit look'), ' let you style everything.'),
-        el('li', {}, 'Keep the board happy (target on the Club panel), win the league and the ', el('b', {}, CUP_NAME), '.')),
+      el('ul', { class: 'rules' },
+        el('li', {}, el('b', {}, 'Play'), ' each fixture: plan your seven, then watch the phase play out. Quick sim gives the result straight away.'),
+        el('li', {}, el('b', {}, 'Tactics'), ': pick a shape and who starts. ', el('b', {}, 'Transfers'), ': buy, sell and sign free agents.'),
+        el('li', {}, el('b', {}, 'Academy'), ' graduates at B or better join your squad.'),
+        el('li', {}, 'Keep the board happy and chase the league and the ', el('b', {}, CUP_NAME), '.')),
       el('button', { class: 'small', onclick: e => { W.seenGuide = true; save(); e.target.closest('.panel').remove(); } }, 'Got it')));
   }
   if ((W.history || []).length || (t.trophies || []).length) {

@@ -448,3 +448,72 @@ select { max-width: 100%; }
 .tacbar button.ego { background: #5b3a8f; } .tacbar button.ego.on { outline: 2px solid #c9a6ff; }
 .stg small { font-weight: 400; opacity: 0.7; font-size: 10px; }
 .pill.pnow { background: #2b5fb4; color: #fff; }
+
+/* ====================================================================== polish pass (v0.42)
+   One rule for type: BoldPixels is only crisp at 16px (or 32), so nothing smaller. Gold = the one thing to press. */
+[style*="font-size:9px"], [style*="font-size:10px"], [style*="font-size:11px"], [style*="font-size:12px"], [style*="font-size:13px"],
+.slotname, .slotdesc, .startstats, .buildtag, .stagebar .stg, .stg small, .tacbar .tacinfo, .tactip, .faceoff *, .ver-home, #topbar .ver, button.small { font-size: 16px !important; }
+.slotdesc { padding-left: 0; }
+p, .lede, .panel > .dim { max-width: 64ch; line-height: 1.5; }
+.screentitle { font-size: 32px !important; margin: 4px 0 2px; color: var(--nes-gold); letter-spacing: 2px; }
+.lede { color: var(--nes-grey); margin: 0 0 12px; }
+b.good, .good { color: var(--nes-green) !important; } b.bad, .bad { color: #ff5a7a !important; }
+
+/* home: four big doors */
+.modegrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); gap: 12px; margin-top: 4px; }
+.modetile { display: flex !important; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; text-transform: none !important;
+  padding: 12px 12px 14px !important; min-height: 168px; border: 4px solid var(--nes-white) !important;
+  box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px var(--nes-blue), 4px 4px 0 0 var(--nes-dgrey) !important; }
+.modetile .ico { transform: scale(1.5); transform-origin: left top; margin-bottom: 14px; }
+.modetile .mt-title { color: var(--nes-gold); font-size: 32px; line-height: 1; }
+.modetile .mt-line { color: var(--nes-grey); line-height: 1.35; flex: 1; }
+.modetile .mt-go { background: var(--nes-white); color: #000; padding: 2px 8px; text-transform: uppercase; }
+.modetile.hot { border-color: var(--nes-gold) !important; }
+.modetile.hot .mt-go { background: var(--nes-gold); }
+.modetile.locked { opacity: 0.7; } .modetile.locked .mt-go { background: var(--nes-dgrey); }
+.modetile:hover, .modetile:focus-visible { background: #000 !important; box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px var(--nes-gold), 4px 4px 0 0 var(--nes-dgrey) !important; }
+.modetile:hover .mt-go { background: var(--nes-gold); }
+.modetile::before { display: none !important; }
+
+/* Academy: the rules at a glance, and the five-match ladder */
+ul.rules { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
+ul.rules li { padding-left: 22px; position: relative; line-height: 1.4; }
+ul.rules li::before { content: '▶'; position: absolute; left: 0; color: var(--nes-gold); }
+ul.rules b { color: var(--nes-gold); }
+.ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 0 12px; }
+.rung { border: 2px solid var(--nes-dgrey); background: #000; padding: 6px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.rung .rk { font-size: 32px; line-height: 1; color: var(--nes-grey); }
+.rung .rr { color: var(--nes-dgrey); }
+.rung.won { border-color: var(--nes-green); } .rung.won .rk { color: var(--nes-green); } .rung.won .rr { color: var(--nes-white); }
+.rung.lost { border-color: #ff5a7a; } .rung.lost .rk { color: #ff5a7a; } .rung.lost .rr { color: var(--nes-white); }
+.rung.now { border: 4px solid var(--nes-gold); box-shadow: 4px 4px 0 0 #a85000; } .rung.now .rk { color: var(--nes-gold); } .rung.now .rr { color: var(--nes-gold); animation: nescursor 0.8s steps(1) infinite; }
+
+/* in the match: the plan bar, tip, timer and face-off speak NES too (and stay hidden until kick-off) */
+body:not(.match-mode) .tacbar, body:not(.match-mode) .tactip, body:not(.match-mode) .tactimer, body:not(.match-mode) .faceoff { display: none !important; }
+.tacbar { background: #000 !important; border: 2px solid var(--nes-white) !important; border-radius: 0 !important; box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px var(--nes-blue); padding: 6px 8px !important; }
+.tacbar .tacinfo { color: var(--nes-gold) !important; }
+.tacbar button.hot { background: #a80020 !important; }
+.tacbar button.ego { background: var(--nes-purple) !important; }
+.tactip { top: max(40px, env(safe-area-inset-top)) !important; background: rgba(0,0,0,0.78); padding: 2px 8px; border: 2px solid var(--nes-white); text-shadow: none !important; }
+.tactimer { height: 8px !important; border-radius: 0 !important; border: 2px solid var(--nes-white); background: #000 !important; top: max(30px, env(safe-area-inset-top)) !important; }
+.tactimer > div { border-radius: 0 !important; background: var(--nes-green) !important; }
+.tactimer.low > div { background: #ff5a7a !important; }
+.faceoff { background: #000 !important; border: 4px solid var(--nes-gold) !important; border-radius: 0 !important; box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px var(--nes-blue), 4px 4px 0 0 #a85000; padding: 10px 12px !important; }
+.faceoff .facehead { color: var(--nes-gold) !important; }
+.faceoff .facebtn { min-width: 110px; }
+.faceoff .facebtn b { color: var(--nes-white); }
+.faceoff .facebtn i { font-style: normal; color: var(--nes-grey); opacity: 1 !important; } .faceoff .facebtn i.lose { color: #ff8aa0 !important; }
+.faceoff .facebase, .faceoff .faceab { color: var(--nes-grey) !important; }
+.faceoff .faceread { font-size: 32px !important; }
+.tactimer { top: auto !important; bottom: calc(max(6px, env(safe-area-inset-bottom)) + 52px) !important; width: 40vw !important; }
+.blocks { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.blocks i { width: 22px; height: 22px; border: 2px solid var(--nes-white); background: #000; }
+.blocks i.on { background: var(--nes-gold); box-shadow: inset 0 0 0 2px #000; }
+/* phones in landscape: the mode tiles sit in the first screen, the splash gives way */
+@media (max-height: 500px) {
+  .splashimg { max-height: 110px !important; }
+  .herotext { padding: 6px !important; } .herotext .logo.big { height: 24px !important; }
+  .modetile { min-height: 132px; padding: 8px 10px 10px !important; }
+  .modetile .ico { transform: none; margin-bottom: 0; }
+  .modetile .mt-title { font-size: 16px; }
+}
