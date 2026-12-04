@@ -1,6 +1,6 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
-  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, makePlayer, SQUAD_ROLES, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS, as7, liftToB, B_CUT } from './data.js';
+  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, makePlayer, SQUAD_ROLES, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS, as7, liftToB, B_CUT, posLabel } from './data.js';
 import { crestImage } from './sprites.js';
 import { keepAwake } from './awake.js';
 import { VERSION, BUILD } from './version.js';
@@ -362,7 +362,7 @@ let heroDraft = null;
 const pcard = (p, t, extra = []) => {
   const c = el('div', { class: 'pcard' + (p.hero ? ' hero' : '') });
   portrait(p, t, 1.6).then(cv => c.prepend(cv));
-  c.append(el('div', { class: 'pcname' }, p.hero ? '★ ' : '', p.name), el('div', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), ' ', gradeEl(overall(p)), ` ${overall(p)}`),
+  c.append(el('div', { class: 'pcname' }, p.hero ? '★ ' : '', p.name), el('div', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, posLabel(p.role)), ' ', gradeEl(overall(p)), ` ${overall(p)}`),
     el('div', { class: 'pcabs' }, sssChip(p), ...abilitiesOf(p).slice(0, p.sss ? 1 : 2).map(a => abChip(a))), ...extra);
   return c;
 };
@@ -383,7 +383,7 @@ function campaignCreate(s) {
       el('p', {}, 'Create one player. Every run is five matches on a ladder: 3v3, 4v4, 5v5, 6v6, 7v7. You control only your own player; your team-mates have minds of their own. ',
         el('b', {}, 'Win'), ' and you go up a rung and sign one player from the team you beat. ', el('b', {}, 'Lose'), ' and you drop a rung and the winners take one of your team-mates. Lose your opening 3v3 and the run is over — unless the winners sign you, on your rating and the plays you made. Win all five, including the 7v7 at the end, and you are Academy champion. How far you go decides the rank you graduate at (champions reach A+ to S; a flawless run — five wins with a 7.5+ rating in every match — can make a 100) — anyone under B is never signed, and stats lock at graduation.')));
     const roleRow = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Position'),
-      ...CAMP.ROLES.map(ro => el('button', { class: 'small' + (heroDraft.role === ro ? ' on' : ''), onclick: () => { const nm = heroDraft.name, lk = heroDraft.look; heroDraft = CAMP.newHero(ro); heroDraft.name = nm; heroDraft.look = lk; draw(); } }, ro)));
+      ...CAMP.HERO_POS.map(([ro, lbl]) => el('button', { class: 'small' + (ROLE_GROUP[heroDraft.role] === ROLE_GROUP[ro] ? ' on' : ''), onclick: () => { const nm = heroDraft.name, lk = heroDraft.look; heroDraft = CAMP.newHero(ro); heroDraft.name = nm; heroDraft.look = lk; draw(); } }, lbl)));
     const labels = heroDraft.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
     const buildRow = el('div', { class: 'buildgrid' }, ...buildsFor(heroDraft.role).map(b => el('div', { class: 'buildcard' + (heroDraft.build === b.id ? ' on' : ''), onclick: () => { CAMP.setBuild(heroDraft, b.id); draw(); } },
       el('div', { class: 'row', style: 'gap:6px' }, el('img', { class: 'buildicon', src: `assets/sprites_nes3/ui_builds/${b.id}.png`, alt: '' }), el('b', {}, b.name)), el('div', { class: 'dim', style: 'font-size:11px' }, 'Core: ', b.core.map(k => labels[k]).join(' + '), ` · grows ${labels[b.support]}`),
@@ -579,7 +579,7 @@ async function screenHub(s) {
   const row = el('div', { class: 'row' }); sp.append(row); s.append(sp);
   for (const p of stars) {
     const card = el('div', { class: 'panel', style: 'cursor:pointer;text-align:center', onclick: () => show('player', p.id) });
-    card.append(await portrait(p, t, 3), el('div', {}, el('b', {}, p.name)), el('div', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), ' ', gradeEl(overall(p)), ` ${overall(p)}`));
+    card.append(await portrait(p, t, 3), el('div', {}, el('b', {}, p.name)), el('div', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, posLabel(p.role)), ' ', gradeEl(overall(p)), ` ${overall(p)}`));
     row.append(card);
   }
 }
@@ -603,7 +603,7 @@ function screenSquad(s) {
   for (const p of t.players.slice().sort((a, b) => order[ROLE_GROUP[a.role]] - order[ROLE_GROUP[b.role]] || overall(b) - overall(a))) {
     const starting = t.lineup.includes(p.id);
     tb.append(el('tr', { class: 'click', onclick: () => show('player', p.id) },
-      el('td', {}, p.num), el('td', {}, p.name, p.look.armband ? ' (C)' : ''), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)),
+      el('td', {}, p.num), el('td', {}, p.name, p.look.armband ? ' (C)' : ''), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, posLabel(p.role))),
       el('td', {}, p.age), el('td', {}, gradeEl(overall(p)), ' ', overall(p)), el('td', {}, rating(p)),
       el('td', {}, ...abilitiesOf(p).map(a => abChip(a))),
       el('td', {}, p.injured > 0 ? el('span', { class: 'inj' }, `✚ ${p.injured}w`) : el('div', { class: 'bar', style: 'width:60px' }, el('i', { style: `width:${p.fitness}%` }))),
@@ -624,7 +624,7 @@ async function screenPlayer(s, id) {
   left.append(el('div', { style: 'text-align:center;margin-top:8px' }, el('div', { class: 'grade g-' + grade(overall(p)), style: 'font-size:28px;padding:4px 14px' }, grade(overall(p))),
     el('div', { class: 'dim' }, `TOTAL ${overall(p)}`)));
   right.append(el('h2', {}, `#${p.num} ${p.name}`),
-    el('div', { class: 'row' }, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), el('span', { class: 'dim' }, `Age ${p.age} · Potential `), gradeEl(p.potential),
+    el('div', { class: 'row' }, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, posLabel(p.role)), el('span', { class: 'dim' }, `Age ${p.age} · Potential `), gradeEl(p.potential),
       el('span', { class: 'dim' }, ` · Position rating ${rating(p)} · ${p.apps} apps, ${p.goals} goals, ${p.assists} assists`)),
     t.id === W.myTeam ? el('button', { class: 'small', style: 'margin:4px 0', onclick: () => show('look', p.id) }, '✂ Edit look') : '',
     el('div', { class: 'row', style: 'margin:4px 0' }, el('span', { class: 'dim' }, 'Value '), el('b', {}, money(value(p))),
@@ -676,14 +676,14 @@ function screenTactics(s) {
       const p = t.players.find(x => x.id === id);
       const land = matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
       const d = el('div', { class: 'dot' + (sel === i ? ' sel' : ''), style: land ? `left:${(0.06 + F[i][1] * 0.88) * 100}%;top:${(0.08 + (1 - F[i][0]) * 0.84) * 100}%` : `left:${F[i][0] * 100}%;top:${(1 - F[i][1]) * 100}%`, onclick: () => { sel = sel === i ? null : i; draw(); } },
-        el('div', { class: 'pos pos-' + ROLE_GROUP[roles[i]] }, roles[i]), el('div', {}, p.name.split(' ').slice(-1)[0]), gradeEl(rating({ ...p, role: roles[i] })));
+        el('div', { class: 'pos pos-' + ROLE_GROUP[roles[i]] }, posLabel(roles[i])), el('div', {}, p.name.split(' ').slice(-1)[0]), gradeEl(rating({ ...p, role: roles[i] })));
       pitch.append(d);
     });
     const ctrl = el('div', { class: 'panel' }, el('h2', {}, 'Tactics'),
       el('div', { class: 'row' }, 'Formation ', (() => { const sl = el('select', { onchange: e => { t.formation = e.target.value; autoLineup(t); save(); draw(); } }, ...formationsFor(FORMATIONS[t.formation] ? FORMATIONS[t.formation].length : 8).map(f => el('option', f === t.formation ? { selected: '' } : {}, f))); return sl; })()),
       el('div', { class: 'row', style: 'margin-top:8px' }, 'Mentality ', (() => el('select', { onchange: e => { t.mentality = e.target.value; save(); } }, ...['defensive', 'balanced', 'attacking'].map(m => el('option', m === t.mentality ? { selected: '' } : {}, m))))()),
       el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { onclick: () => { autoLineup(t); save(); draw(); } }, 'Auto-pick best 8')),
-      el('p', { class: 'dim' }, sel === null ? 'Tap a position on the pitch, then a player in the list to swap them in.' : `Choose a player for ${roles[sel]}.`));
+      el('p', { class: 'dim' }, sel === null ? 'Tap a position on the pitch, then a player in the list to swap them in.' : `Choose a player for ${posLabel(roles[sel])}.`));
     const list = el('table', {}, el('tr', {}, ...['', 'Name', 'Pos', 'OVR', 'Fit'].map(h => el('th', {}, h))));
     for (const p of t.players.slice().sort((a, b) => overall(b) - overall(a))) {
       const inXI = t.lineup.indexOf(p.id);
@@ -692,7 +692,7 @@ function screenTactics(s) {
         const j = t.lineup.indexOf(p.id);
         if (j >= 0) [t.lineup[j], t.lineup[sel]] = [t.lineup[sel], t.lineup[j]]; else t.lineup[sel] = p.id;
         sel = null; save(); draw();
-      } }, el('td', {}, inXI >= 0 ? 'Start' : ''), el('td', {}, p.name), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)),
+      } }, el('td', {}, inXI >= 0 ? 'Start' : ''), el('td', {}, p.name), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, posLabel(p.role))),
         el('td', {}, gradeEl(overall(p)), ' ', overall(p)), el('td', {}, el('div', { class: 'bar', style: 'width:50px' }, el('i', { style: `width:${p.fitness}%` })))));
     }
     s.append(el('div', { class: 'grid2' }, el('div', {}, ctrl, el('div', { class: 'panel' }, pitch)), el('div', { class: 'panel' }, el('h2', {}, 'Players'), list)));
@@ -951,7 +951,7 @@ async function screenMatch(s, { watch, fixture = null }) {
       const st = Math.round(pl.stamina * 100);
       const isQ = queued.some(q => q.outId === pl.p.id);
       tb.append(el('tr', { class: subOut === pl.p.id ? 'sel' : '' },
-        el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[pl.role] }, pl.role)),
+        el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[pl.role] }, posLabel(pl.role))),
         el('td', {}, pl.p.name, pl.yellow ? el('span', { class: 'ycard' }) : '', pl.injured ? el('span', { class: 'inj' }, ' ✚ hurt') : ''),
         el('td', {}, el('div', { class: 'stam' }, el('div', { style: `width:${st}%;background:${st > 70 ? '#3ecf6e' : st > 50 ? '#f2c230' : '#e5484d'}` })),
           pl.ab && pl.ab.length ? el('div', { class: 'stam spirit' }, el('div', { style: `width:${Math.round(pl.spirit)}%` })) : ''),
@@ -963,7 +963,7 @@ async function screenMatch(s, { watch, fixture = null }) {
       const outPl = mine.find(p => p.p.id === subOut);
       const bench = E.bench(mySide).filter(p => !queued.some(q => q.inId === p.id)).sort((a, b) => (ROLE_GROUP[b.role] === ROLE_GROUP[outPl.role]) - (ROLE_GROUP[a.role] === ROLE_GROUP[outPl.role]) || overall(b) - overall(a));
       mgr.append(el('h2', { style: 'margin-top:10px' }, `Bring on for ${outPl.p.name}`),
-        ...bench.slice(0, 8).map(p => el('div', { class: 'row benchrow' }, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role), el('span', {}, p.name), gradeEl(overall(p)), el('span', { class: 'dim' }, ` fit ${Math.round(p.fitness)}%`), el('div', { class: 'spacer' }),
+        ...bench.slice(0, 8).map(p => el('div', { class: 'row benchrow' }, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, posLabel(p.role)), el('span', {}, p.name), gradeEl(overall(p)), el('span', { class: 'dim' }, ` fit ${Math.round(p.fitness)}%`), el('div', { class: 'spacer' }),
           el('button', { class: 'small primary', onclick: async () => { const id = subOut; subOut = null; drawMgr(); await lm.requestSub(mySide, id, p.id); drawMgr(); } }, 'Bring on'))));
     }
   };
@@ -985,7 +985,7 @@ async function screenMatch(s, { watch, fixture = null }) {
     ids.forEach((id, i) => {
       const p = t.players.find(x => x.id === id), cell = el('div', { class: 'xip' });
       portrait(p, t, 1.4).then(c => cell.prepend(c));
-      cell.append(el('div', { class: 'xin' }, el('span', { class: 'pos pos-' + ROLE_GROUP[roles[i]] }, roles[i]), ' ', p.name.split(' ').slice(-1)[0]), el('div', {}, gradeEl(overall(p)), ' ', overall(p)));
+      cell.append(el('div', { class: 'xin' }, el('span', { class: 'pos pos-' + ROLE_GROUP[roles[i]] }, posLabel(roles[i])), ' ', p.name.split(' ').slice(-1)[0]), el('div', {}, gradeEl(overall(p)), ' ', overall(p)));
       grid.append(cell);
     });
     const star = ids.map(id => t.players.find(x => x.id === id)).sort((a, b) => overall(b) - overall(a))[0];
@@ -1023,7 +1023,7 @@ async function screenMoves(s, arg = {}) {
     el('p', { class: 'dim' }, 'Every special move in the game. Players unlock them by reaching the stat shown; unlocked moves can trigger anime cut-ins during live matches.'),
     el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...cats.map(c => el('button', { class: 'small' + (c === cat ? ' on' : ''), onclick: () => show('moves', { ...arg, cat: c, pid: null }) }, c))),
     el('div', { class: 'row', style: 'margin-top:6px;gap:6px;flex-wrap:wrap' }, el('span', { class: 'dim' }, 'Performed by'),
-      (() => el('select', { onchange: e => show('moves', { ...arg, cat, pid: +e.target.value }) }, ...t.players.filter(p => cat === 'keeper' ? p.role === 'GK' : p.role !== 'GK').map(p => el('option', { value: p.id, selected: p === perf ? '' : null }, `${p.name} (${p.role})`))))(),
+      (() => el('select', { onchange: e => show('moves', { ...arg, cat, pid: +e.target.value }) }, ...t.players.filter(p => cat === 'keeper' ? p.role === 'GK' : p.role !== 'GK').map(p => el('option', { value: p.id, selected: p === perf ? '' : null }, `${p.name} (${posLabel(p.role)})`))))(),
       el('span', { class: 'dim' }, 'View'), ...['SE', 'E', 'S', 'NE', 'N'].map(d => el('button', { class: 'small' + (d === dir ? ' on' : ''), onclick: () => show('moves', { ...arg, cat, pid: perf.id, dir: d }) }, d)))));
   const grid = el('div', { class: 'movegrid' });
   s.append(grid);
@@ -1131,7 +1131,7 @@ function screenTransfers(s, arg = {}) {
     const p = it.p;
     tb.append(el('tr', {},
       el('td', {}, el('a', { href: '#', onclick: e => { e.preventDefault(); show('player', p.id); } }, p.name)),
-      el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)), el('td', {}, p.age), el('td', {}, gradeEl(overall(p)), ' ', overall(p)),
+      el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, posLabel(p.role))), el('td', {}, p.age), el('td', {}, gradeEl(overall(p)), ' ', overall(p)),
       el('td', { class: 'dim' }, p.potential), el('td', {}, el('span', { class: 'row' }, crest(it.t, 16), ' ', it.t.short, it.starter ? el('span', { class: 'dim' }, ' · starter') : '')),
       el('td', {}, money(it.fee)),
       el('td', {}, el('button', { class: 'small primary', disabled: t.budget < it.fee ? '' : null, onclick: () => {
@@ -1142,7 +1142,7 @@ function screenTransfers(s, arg = {}) {
   // selling
   const mine = el('table', {}, el('tr', {}, ...['Player', 'Pos', 'Age', 'OVR', 'Value', ''].map(h => el('th', {}, h))));
   for (const p of t.players.slice().sort((a, b) => overall(b) - overall(a))) {
-    mine.append(el('tr', {}, el('td', {}, p.name), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, p.role)), el('td', {}, p.age),
+    mine.append(el('tr', {}, el('td', {}, p.name), el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[p.role] }, posLabel(p.role))), el('td', {}, p.age),
       el('td', {}, gradeEl(overall(p)), ' ', overall(p)), el('td', {}, money(value(p))),
       el('td', {}, el('button', { class: 'small', onclick: () => {
         const off = sellOffer(W, t.id, p);
@@ -1215,7 +1215,7 @@ function showResult(s, nf, res) {
     const motm = all.sort((a, b) => R[b] - R[a])[0];
     const col = (t, ids) => el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 20), ' ', t.name)),
       el('table', {}, ...ids.map(id => { const pl = t.players.find(p => p.id === id); const r = R[id];
-        return el('tr', {}, el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[pl.role] }, pl.role)), el('td', {}, pl.name, id === motm ? el('span', { class: 'motm' }, ' ★ MOTM') : '',
+        return el('tr', {}, el('td', {}, el('span', { class: 'pos pos-' + ROLE_GROUP[pl.role] }, posLabel(pl.role))), el('td', {}, pl.name, id === motm ? el('span', { class: 'motm' }, ' ★ MOTM') : '',
           ...(res.cards || []).filter(c => c.id === id).map(c => el('span', { class: c.kind === 'red' ? 'rcard' : 'ycard' }))),
           el('td', { class: 'rating r' + Math.floor(r) }, r.toFixed(1))); })));
     s.append(el('div', { class: 'grid2' }, col(nf.home, res.lineups[0]), col(nf.away, res.lineups[1])));

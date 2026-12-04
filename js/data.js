@@ -30,6 +30,10 @@ export const ROLE_WEIGHTS = {
   GK: { save: 1.6, block: 1.2, catch: 1.0, position: 1.3, reaction: 1.4, coaching: 0.6 },
 };
 export const ROLE_GROUP = { GK: 'GK', CB: 'DF', FB: 'DF', DM: 'MF', CM: 'MF', AM: 'MF', W: 'FW', ST: 'FW' };
+// four positions is all a player shows: keeper, defender, midfielder, striker. (Inside, a slot in a shape still
+// knows if it is a centre-back or a wing; the player's build is his style.)
+export const POS_LABEL = { GK: 'GK', DF: 'DEF', MF: 'MID', FW: 'ST' };
+export const posLabel = role => POS_LABEL[ROLE_GROUP[role] || role] || role;
 
 // a competitive league: nobody under B (70). Lifts a player's stats evenly (his best stay his best) to B or a bit more.
 export const B_CUT = 70;
@@ -277,7 +281,7 @@ export function autoLineup(t) {
     if (!pool.some(p => (role === 'GK') === (p.role === 'GK'))) pool = t.players.filter(p => !taken.has(p.id));
     let best = null, bs = -Infinity;
     for (const p of pool) {
-      const fit = (p.role === role ? 6 : ROLE_GROUP[p.role] === ROLE_GROUP[role] ? 0 : -25) + (role === 'GK' ? (p.role === 'GK' ? 0 : -99) : (p.role === 'GK' ? -99 : 0));
+      const fit = (ROLE_GROUP[p.role] === ROLE_GROUP[role] ? 6 : -25) + (role === 'GK' ? (p.role === 'GK' ? 0 : -99) : (p.role === 'GK' ? -99 : 0));
       let s = rating({ ...p, role }) + fit + ((p.fitness ?? 100) - 100) * 0.2;
       if (!isFinite(s)) s = -500 + overall(p) * 0.1;              // out of position with no stats for it: last resort
       if (s > bs) { bs = s; best = p; }

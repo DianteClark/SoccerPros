@@ -14,6 +14,7 @@ export const PHASES = [6, 7, 8, 9, 10];          // phases per half on each rung
 export const TEAMS_LEFT = [32, 16, 8, 4, 2];
 export const FINISH = ['Never got out of 3v3', 'Reached 4v4', 'Reached 5v5', 'Reached 6v6', 'Reached the 7v7', 'Academy champion'];
 export const ROLES = ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'];
+export const HERO_POS = [['GK', 'Keeper'], ['CB', 'Defender'], ['CM', 'Midfielder'], ['ST', 'Striker']];   // the four you can pick
 const ACADEMY = ['Premier Academy', 'Elite Academy', 'Prospects', 'Youth Elite', 'High Performance', 'Select', 'Future Stars', 'Next Gen'];
 const SQUAD_NAMES = ['Blue Rebels', 'Last Light', 'Zero Hour', 'Wildcards', 'Underdogs', 'Night Owls', 'Iron Kids', 'Free Agents'];
 const rnd = () => RNG((Math.random() * 1e9) >>> 0);
