@@ -447,3 +447,4 @@ select { max-width: 100%; }
 .tacbar button.small { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .tacbar button.ego { background: #5b3a8f; } .tacbar button.ego.on { outline: 2px solid #c9a6ff; }
 .stg small { font-weight: 400; opacity: 0.7; font-size: 10px; }
+.pill.pnow { background: #2b5fb4; color: #fff; }

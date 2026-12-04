@@ -1,18 +1,18 @@
-// The Academy: a 96-player knockout. 32 teams of three in a 3v3 cage; every round halves the field and adds a man
-// (4v4 16 teams, 5v5 8, 6v6 4, the 7v7 final 2). Beat a team and you sign one of its players. Lose and the winners
-// may sign YOU (on your rating and key plays) -- otherwise they take one of your team-mates; from 4v4 up you drop a
-// rung into a second-chance match, and a win there brings you back as a wildcard. At 3v3, or in a second chance,
-// a loss nobody signs you from ends the run. You only control your own player; the rest have personalities.
+// The Academy: five matches on a ladder from 3v3 to 7v7. Win and you go up a rung and sign one player from the
+// team you beat; lose and you drop a rung and the winners take one of your team-mates. Lose your opening 3v3 and
+// the run is over -- unless the winners sign YOU (on your rating and key plays). A perfect run is
+// 3v3 / 4v4 / 5v5 / 6v6 / 7v7, and winning that last 7v7 makes you Academy champion.
+// You only control your own player; the rest have personalities.
 import { sssFor, SSS_CHANCE } from './ego.js';
 import { BUILDS, defaultBuild, pointCost, USE_CAP, shapeHero, fixLoadout, isCore } from './builds.js';
 import { PERSONA_KEYS } from './personas.js';
 import { RNG, B_CUT, liftToB, makePlayer, makeTeam, autoLineup, formationsFor, overall, OUTFIELD_STATS, GK_STATS, ROLE_BOOST, CITY_NAMES, KIT_COLOURS, PATTERNS } from './data.js';
 
 export const STAGES = [3, 4, 5, 6, 7];
-export const MATCHES = 7;                        // a fixed run: five rounds, room for one stumble and a wildcard
+export const MATCHES = 5;                        // every run is exactly five matches
 export const PHASES = [6, 7, 8, 9, 10];          // phases per half on each rung
 export const TEAMS_LEFT = [32, 16, 8, 4, 2];
-export const FINISH = ['Out in the 3v3 cage', 'Lost at 4v4', 'Lost at 5v5', 'Lost at 6v6', 'Lost the final', 'Academy champion'];
+export const FINISH = ['Never got out of 3v3', 'Reached 4v4', 'Reached 5v5', 'Reached 6v6', 'Reached the 7v7', 'Academy champion'];
 export const ROLES = ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'];
 const ACADEMY = ['Premier Academy', 'Elite Academy', 'Prospects', 'Youth Elite', 'High Performance', 'Select', 'Future Stars', 'Next Gen'];
 const SQUAD_NAMES = ['Blue Rebels', 'Last Light', 'Zero Hour', 'Wildcards', 'Underdogs', 'Night Owls', 'Iron Kids', 'Free Agents'];
@@ -21,7 +21,7 @@ const rnd = () => RNG((Math.random() * 1e9) >>> 0);
 // ---------------------------------------------------------------- experience and levels
 // your player's growth: a win pays 8, a loss 4, a big performance up to 3 more -- worth more the further you go.
 // One growth point = 3 stat points to spend. Tuned so the finish decides the rank you graduate at (see FINISH).
-export const RUNG_K = [1, 1.3, 1.6, 1.7, 2.6];
+export const RUNG_K = [0.75, 1, 1.55, 1.8, 2.6];
 export function heroGrowth(rung, win, rating = 6.4) {
   const perf = rating >= 7.5 ? 3 : rating >= 7 ? 2 : rating >= 6.5 ? 1 : 0;
   return { g: ((win ? 8 : 4) + perf) * RUNG_K[Math.min(rung, RUNG_K.length - 1)], perf };
@@ -112,10 +112,12 @@ export function startRun(W, hero) {
   hero.persona = hero.persona || 'team';
   const c1 = r.int(0, KIT_COLOURS.length - 1); let c2 = r.int(0, KIT_COLOURS.length - 1); if (c2 === c1) c2 = (c1 + 3) % KIT_COLOURS.length;
   W.run = {
-    v: 3, stage: 0, top: 0, played: 0, hero: hero.id, squad: [hero, ...need.map(ro => withPersona(rookie(ro, 50, r), r))], record: [], name: r.pick(SQUAD_NAMES), second: false, lostAt: null,
+    v: 4, stage: 0, top: 0, played: 0, hero: hero.id, squad: [hero, ...need.map(ro => withPersona(rookie(ro, 50, r), r))], record: [], name: r.pick(SQUAD_NAMES),
     kit: { jersey: c1, trim: c2, pattern: r.pick(PATTERNS.slice(0, 8)), shorts: r.pick([c1, c2, 2, 3]), sock: r.pick([c1, c2, 2]) },
     crest: { shape: r.int(0, 4), c1, c2, initial: 'A' }, points: 0, phase: 'lobby', opp: null, seed: (Math.random() * 1e9) >>> 0,
   };
+  // your team's colours and name, if you have made one
+  const mc = myClub(W); if (mc) { W.run.name = mc.name; W.run.kit = { ...mc.kit }; W.run.crest = { ...mc.crest }; }
   W.run.opp = makeOpponent(W, 0);
 }
 function withPersona(p, r) { p.persona = p.persona || r.pick(PERSONA_KEYS); return p; }
@@ -125,11 +127,12 @@ export function migrateRun(run) {
   const h = run.squad.find(p => p.hero);
   if (h && !h.build) { h.build = defaultBuild(h.role); h.points = (h.points || 0) + (run.points || 0); run.points = 0; fixLoadout(h, overall(h)); }
   for (const p of run.squad) { if (!p.build) p.build = defaultBuild(p.role); p.level = p.level || 1; p.xp = p.xp || 0; }
-  if (run.v === 3) return;
-  // the old 9-rung ladder: carry on in the bracket with this squad
-  run.v = 3; run.stage = Math.min(run.stage || 0, STAGES.length - 1); run.top = Math.min(run.top || 0, STAGES.length - 1);
-  run.played = Math.min(run.played ?? run.record.length, MATCHES - 1); run.second = false; run.lostAt = null;
-  if (run.phase === 'draft' || run.phase === 'graduation') run.phase = 'lobby';
+  if (run.v === 4) return;
+  // older Academy rules: carry on in the five-match ladder with this squad
+  run.v = 4; run.stage = Math.min(run.stage || 0, STAGES.length - 1); run.top = Math.min(run.top || 0, STAGES.length - 1);
+  run.played = Math.min(run.played ?? run.record.length, MATCHES - 1); delete run.second; delete run.lostAt; delete run.usedSecond;
+  if (run.phase === 'draft') run.phase = 'lobby';
+  if (run.phase === 'graduation') run.finish = run.finish ?? run.top ?? 0;
   const r = rnd(); for (const p of run.squad) if (!p.hero) withPersona(p, r);
   run.squad = [h, ...run.squad.filter(p => p !== h)].filter(Boolean).slice(0, STAGES[run.stage]);
 }
@@ -212,43 +215,52 @@ export function afterMatch(W, res, ourSide) {
     if (overall(p) > before) out.grew.push({ p, d: overall(p) - before });
   }
   out.sss = awaken(run.squad, res, us, win, out.levels, r);
-  run.record.push({ stage: rung, n: STAGES[rung], opp: run.opp.name, gf, ga, win, pens: out.pens, second: run.second });
+  run.record.push({ stage: rung, n: STAGES[rung], opp: run.opp.name, gf, ga, win, pens: out.pens });
   run.played++;
   const hero = run.squad.find(p => p.hero), opp = run.opp, oppXI = opp.lineup.map(id => opp.players.find(p => p.id === id)).filter(Boolean);
-  const final = rung === STAGES.length - 1;
-  out.bracket = null;
+  const last = run.played >= MATCHES;
+  run.top = Math.max(run.top || 0, rung);
   if (win) {
-    if (final) { run.finish = 5; run.phase = 'graduation'; out.bracket = 'champion'; return out; }
-    // sign one of the team you beat; then up a rung (or, from a second chance, back where you fell as a wildcard)
-    run.draft = oppXI.filter(p => p.role !== 'GK' || !run.squad.some(q => q.role === 'GK')).slice(0, 7);
-    run.next = run.second ? run.lostAt : rung + 1; out.bracket = run.second ? 'wildcard' : 'up';
-    run.second = false; run.lostAt = null; run.phase = 'draft';
+    if (rung === STAGES.length - 1 && last) { run.champion = true; hero.points = (hero.points || 0) + 30; out.heroPts = (out.heroPts || 0) + 30; }   // the title is worth a final push
+    out.bracket = rung === STAGES.length - 1 ? (last ? 'champion' : 'hold') : 'up';
+    run.next = Math.min(STAGES.length - 1, rung + 1);
+    // sign one of the team you beat (not on the last day: there is no next match)
+    if (!last) { run.draft = oppXI.filter(p => p.role !== 'GK' || !run.squad.some(q => q.role === 'GK')).slice(0, 7); run.phase = 'draft'; }
+    else run.stage = run.next;
   } else {
-    // would the winners sign you? your rating and the plays you made
-    const rt = ratings[hero.id] ?? 6.2, key = (res.events || []).filter(e => e.player === hero.id && ['goal', 'save', 'tackle', 'intercept', 'dribble', 'block'].includes(e.type)).length;
-    const assists = (res.scorers || []).filter(g => g.assist === hero.id).length;
-    out.pickChance = Math.max(0.03, Math.min(0.8, 0.08 + (rt - 6.2) * 0.22 + (key + assists * 2) * 0.05));
-    if (!final && r() < out.pickChance) {
-      // you go with them: their side plus you, one rung up
-      run.name = opp.name; run.kit = opp.kit; run.crest = opp.crest;
-      run.squad = [hero, ...oppXI.slice(0, STAGES[rung])].slice(0, STAGES[rung + 1]);
-      for (const p of run.squad) if (!p.hero) { p.persona = p.persona || 'team'; p.rookie = true; }
-      run.stage = rung + 1; run.second = false; run.lostAt = null; out.bracket = 'signed';
+    const opening = run.played === 1;
+    if (opening) {
+      // lost the opening 3v3: would the winners sign you? your rating and the plays you made
+      const rt = ratings[hero.id] ?? 6.2, key = (res.events || []).filter(e => e.player === hero.id && ['goal', 'save', 'tackle', 'intercept', 'dribble', 'block'].includes(e.type)).length;
+      const assists = (res.scorers || []).filter(g => g.assist === hero.id).length;
+      out.pickChance = Math.max(0.03, Math.min(0.8, 0.08 + (rt - 6.2) * 0.22 + (key + assists * 2) * 0.05));
+      if (r() < out.pickChance) {
+        // you go with them, up to 4v4
+        run.name = opp.name; run.kit = opp.kit; run.crest = opp.crest;
+        run.squad = [hero, ...oppXI].slice(0, STAGES[1]);
+        for (const p of run.squad) if (!p.hero) { p.persona = p.persona || 'team'; p.rookie = true; }
+        run.stage = 1; out.bracket = 'signed';
+      } else { run.phase = 'graduation'; out.bracket = 'out'; }
     } else {
-      // they take one of your team-mates instead
+      // the winners take one of your team-mates; you drop a rung
       const mates = run.squad.filter(p => !p.hero).sort((a, b) => overall(b) - overall(a));
       if (mates.length) { const gone = mates[r() < 0.6 ? 0 : r.int(0, mates.length - 1)]; run.squad = run.squad.filter(p => p !== gone); out.taken = gone; }
-      if (final) { run.finish = 4; run.phase = 'graduation'; out.bracket = 'runner-up'; return out; }
-      if (rung === 0 || run.second || run.usedSecond) { run.finish = run.second ? run.lostAt : rung; run.phase = 'graduation'; out.bracket = 'out'; return out; }
-      run.lostAt = rung; run.second = true; run.usedSecond = true; run.stage = rung - 1; out.bracket = 'second';
+      run.stage = Math.max(0, rung - 1); out.bracket = 'down';
     }
-    run.phase = 'lobby';
+    if (run.phase !== 'graduation') run.phase = 'lobby';
   }
-  run.top = Math.max(run.top || 0, run.stage, run.next ?? 0);
   out.next = run.next ?? run.stage; out.moved = out.next - rung;
-  if (run.played >= MATCHES) { run.finish = run.finish ?? Math.max(0, (run.top || 0)); run.phase = 'graduation'; return out; }
-  if (run.phase === 'lobby') run.opp = makeOpponent(W, run.stage);
+  if (last || run.phase === 'graduation') { run.finish = run.champion ? 5 : run.top; run.phase = 'graduation'; return out; }
+  if (run.phase === 'lobby') { padSquad(run); run.opp = makeOpponent(W, run.stage); }
   return out;
+}
+// short of bodies for this rung (a team-mate was taken, or you came down): an Academy walk-on fills in
+function padSquad(run) {
+  const r = rnd(), n = STAGES[run.stage];
+  while (run.squad.length < n) {
+    const roles = run.squad.some(p => p.role === 'GK') ? ['CB', 'CM', 'ST', 'W', 'FB'] : ['GK'];
+    run.squad.push(withPersona(rookie(r.pick(roles), 50 + run.played * 2, r), r));
+  }
 }
 // the old rookie draft (kept for saves mid-draft): three rookies
 export function draftPool(run) {
@@ -261,6 +273,7 @@ export function draftPick(run, p, W) {
   p.rookie = true; p.persona = p.persona || 'team'; run.squad.push(p); run.draft = null; run.phase = 'lobby';
   if (run.next != null) { run.stage = run.next; run.next = null; }
   run.top = Math.max(run.top || 0, run.stage);
+  padSquad(run);
   if (W) run.opp = makeOpponent(W, run.stage);
 }
 
@@ -273,29 +286,66 @@ export function spendPoint(p, stat) {
 }
 
 // graduation: survivors found a club, join one, or wait in the pool
-export function graduate(W, how, { name, clubId } = {}) {
+// ---- your team: made from the main menu (name, kit, crest); every Academy graduate of yours lands here
+export const ROSTER_MAX = 12;
+export function myClub(W) { return (W.clubs || []).find(c => c.primary) || null; }
+const WALKON_ROLES = ['GK', 'CB', 'CB', 'FB', 'CM', 'CM', 'W', 'ST', 'AM'];
+export function createMyClub(W, name = 'My Club') {
+  W.clubs = W.clubs || [];
+  const r = RNG((Math.random() * 1e9) >>> 0), c1 = r.int(0, KIT_COLOURS.length - 1); let c2 = r.int(0, KIT_COLOURS.length - 1); if (c2 === c1) c2 = (c1 + 3) % KIT_COLOURS.length;
+  const id = 1000 + W.clubs.length + 700 + r.int(0, 199);
+  const kit = { jersey: c1, trim: c2, pattern: 'plain', shorts: c2, sock: c1 };
+  const t = { id, name, short: name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'MYC', kit, crest: { shape: 0, c1, c2, initial: name[0] || 'M', art: r.int(0, 191) },
+    formation: '2-3-1', mentality: 'balanced', players: [], lineup: [], budget: 0, mine: true, primary: true };
+  // a squad to start with: B-rank signings (the Academy's graduates take their places as they come)
+  for (const ro of WALKON_ROLES) { const q = makePlayer(r, ro, 71, kit, 22); liftToB(q, r); q.locked = true; q.walkon = true; t.players.push(q); }
+  autoLineup(t); W.clubs.unshift(t);
+  return t;
+}
+// anyone in the free pool can be picked up by a league club
+export function poolPickups(W, chance = 0.5) {
+  const r = rnd(), out = [];
+  W.pool = (W.pool || []).filter(p => {
+    if (overall(p) < B_CUT || r() > chance || !W.teams.length) return true;
+    const t = r.pick(W.teams); t.players.push(p); out.push(`${p.name} signs for ${t.name}.`); return false;
+  });
+  (W.news = W.news || []).push(...out);
+  return out;
+}
+export function releasePlayer(W, club, id) {
+  const p = club.players.find(q => q.id === id); if (!p || club.players.length <= 7) return null;
+  club.players = club.players.filter(q => q !== p); club.lineup = club.lineup.filter(x => x !== id);
+  W.pool = W.pool || []; W.pool.push(p); autoLineup(club);
+  const picked = poolPickups(W, 0.35).find(t => t.startsWith(p.name));        // he may be snapped up straight away
+  return picked || `${p.name} is in the free pool.`;
+}
+export function signFromPool(W, club, id) {
+  const p = (W.pool || []).find(q => q.id === id); if (!p || club.players.length >= ROSTER_MAX) return false;
+  W.pool = W.pool.filter(q => q !== p); club.players.push(p); autoLineup(club); return true;
+}
+// graduation: your player goes straight to your team (if he made B); team-mates who made B enter the free pool,
+// where league clubs pick them up. Under B (70) nobody signs, your player included. Stats lock here.
+export function graduate(W) {
   const run = W.run, all = run.squad.map(p => ({ ...p, rookie: false, locked: true, points: 0 }));
-  // the B cut: nobody under B (70) is signed -- your own player included
-  const players = all.filter(p => overall(p) >= B_CUT);
-  (W.released = W.released || []).push(...all.filter(p => overall(p) < B_CUT).map(p => p.name));
+  const ok = all.filter(p => overall(p) >= B_CUT), hero = ok.find(p => p.hero);
+  W.released = all.filter(p => overall(p) < B_CUT).map(p => p.name);
   W.clubs = W.clubs || []; W.pool = W.pool || [];
-  // graduation day: every S-rank graduate gets one last, slim chance to awaken
   const r = rnd(); W.news = W.news || [];
-  for (const p of players) if (!p.sss && overall(p) >= 90 && r() < SSS_CHANCE * 1.7) { p.sss = sssFor(p); W.news.push(`AWAKENING! ${p.name} graduated with an SSS skill.`); (W.lastAwaken = W.lastAwaken || []).push(p.id); }
-  (W.runs = W.runs || []).push({ name: run.name, record: run.record, hero: all.find(p => p.hero)?.name, survivors: players.length, finish: run.finish });
-  if (!players.length) how = 'none';
-  if (how === 'club') {
-    // a new club: the graduates plus B-rank signings to make up a squad of ten
-    const fill = RNG(run.seed + 5), kit = run.kit;
-    while (players.length < 10) { const ro = ['GK', 'CB', 'CB', 'FB', 'CM', 'CM', 'W', 'ST', 'AM', 'DM'][players.length]; const q = makePlayer(fill, players.some(x => x.role === 'GK') && ro === 'GK' ? 'CB' : ro, 72, kit, 20 + players.length); liftToB(q, fill); q.locked = true; players.push(q); }
-    const id = 1000 + W.clubs.length + (W.runs.length * 10);
-    const t = { id, name: name || run.name, short: (name || run.name).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(), kit: run.kit, crest: run.crest,
-      formation: formationsFor(Math.min(11, Math.max(2, players.length)))[0], mentality: 'balanced', players, lineup: [], budget: 0, mine: true };
-    autoLineup(t); t.lineup = t.lineup.slice(0, 11); W.clubs.push(t);
-  } else if (how === 'join') {
-    const t = W.clubs.find(c => c.id === clubId) || (W.teams || []).find(c => c.id === clubId);
-    if (t) { t.players.push(...players); if (W.clubs.includes(t)) fitClub(t); else autoLineup(t); }
-  } else if (how === 'pool') W.pool.push(...players);
+  for (const p of ok) if (!p.sss && overall(p) >= 90 && r() < SSS_CHANCE * 1.7) { p.sss = sssFor(p); W.news.push(`AWAKENING! ${p.name} graduated with an SSS skill.`); (W.lastAwaken = W.lastAwaken || []).push(p.id); }
+  (W.runs = W.runs || []).push({ name: run.name, record: run.record, hero: all.find(p => p.hero)?.name, survivors: ok.length, finish: run.finish });
+  const note = [];
+  if (hero) {
+    const club = myClub(W) || createMyClub(W, run.name);
+    club.players.push(hero);
+    if (club.players.length > ROSTER_MAX) {                         // full: the weakest walk-on makes way
+      const out = club.players.filter(p => p.walkon).sort((a, b) => overall(a) - overall(b))[0] || club.players.filter(p => !p.hero).sort((a, b) => overall(a) - overall(b))[0];
+      if (out) { club.players = club.players.filter(p => p !== out); W.pool.push(out); note.push(`${out.name} was released to make room.`); }
+    }
+    autoLineup(club); note.unshift(`${hero.name} joins ${club.name}.`);
+  }
+  W.pool.push(...ok.filter(p => !p.hero));
+  note.push(...poolPickups(W, 0.5));
+  W.gradNote = note;
   W.run = null;
 }
 // a club picks the biggest shape it can field (up to the format, 11 by default) from fit, uninjured players
