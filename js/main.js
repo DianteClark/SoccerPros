@@ -870,7 +870,7 @@ async function screenMatch(s, { watch, fixture = null }) {
     save();
   };
   const h7 = as7(nf.home), a7 = as7(nf.away);
-  if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true, engine: nf.academy ? { academy: true, phasesHalf: nf.academy.phasesHalf } : null }); commit(res); return showResult(s, nf, res); }
+  if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true, engine: nf.academy ? { academy: true, knockout: true, phasesHalf: nf.academy.phasesHalf } : nf.cup ? { knockout: true } : null }); commit(res); return showResult(s, nf, res); }
   const cv = el('canvas', { id: 'matchcanvas', onclick: () => {
     if (mgrid.classList.contains('open')) { setDrawer(false); return; }        // tap the pitch to close the drawer
     view && view.skipReplay && view.skipReplay();
@@ -905,7 +905,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   const ticker = el('div', { class: 'ticker' });
   mgrid.prepend(el('button', { class: 'small drawerclose', onclick: () => setDrawer(false) }, '✕ Close'));
   s.append(cv, bar, mgrid, ticker, pauseBadge);
-  const SHOW = new Set(['vision', 'link', 'solo', 'gauntlet', 'beaten', 'zone', 'ego', 'sss', 'sss_chain', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
+  const SHOW = new Set(['overtime', 'goldengoal', 'shootout', 'pengoal', 'call', 'overtake', 'sss_end', 'vision', 'link', 'solo', 'gauntlet', 'beaten', 'zone', 'ego', 'sss', 'sss_chain', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, h7, a7, seed, {
     wego: true, academy: nf.academy || null,
     weatherSeed: fixtureSeed, arena: nf.arena || null, wx: nf.wx || null,

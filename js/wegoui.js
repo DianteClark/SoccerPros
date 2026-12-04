@@ -2,7 +2,7 @@
 // each with his options; tap a square / team-mate / opponent to give the order, or Skip (his default job).
 // A timer runs; Go plays the phase. In a clash, pick Dribble / Shield / Release (or Tackle / Jockey / Block).
 import { LEN, WID } from './engine.js';
-import { RPS, ATT_MOVES, DEF_MOVES } from './wego.js';
+import { RPS, ATT_MOVES, DEF_MOVES, PEN } from './wego.js';
 import { TIERS } from './abilities.js';
 
 const PX = 16, PY = 12, M = 70;
@@ -128,7 +128,7 @@ export class WegoUI {
     this.bMark.classList.toggle('on', this.mode === 'mark'); this.bZone.classList.toggle('on', this.mode === 'zone');
     if (carrier) this.bShoot.textContent = `Shoot ${pct(E.shotOdds(p).p)}`;
     const n = E.phasesPerHalf(), k = (E.phaseNo % n) + 1, done = this.mine().filter(q => E.plans[this.side].has(q)).length;
-    this.info.textContent = E.done ? 'Full-time' : plan ? `${E.half === 1 ? 'H1' : 'H2'} ${k}/${n} · ${done}/${this.mine().length}` : E.state === 'clash' ? 'Clash!' : 'Playing…';
+    this.info.textContent = E.done ? 'Full-time' : E.state === 'pens' || E.so && !E.done ? `Penalties ${E.so.score[0]}-${E.so.score[1]}` : E.extra ? (plan ? `GOLDEN GOAL ${E.extra}/${E.K.GG_PHASES}` : 'Golden goal…') : plan ? `${E.half === 1 ? 'H1' : 'H2'} ${k}/${n} · ${done}/${this.mine().length}` : E.state === 'clash' ? 'Clash!' : 'Playing…';
     this.tip.textContent = !plan ? '' : !p ? 'Everyone has orders — Go ▶' : this.mode === 'pass' || this.mode === 'long' ? `${p.p.name}: tap a team-mate`
       : this.mode === 'call' ? `${p.p.name}: tap the square to run into — he'll shout for the ball`
       : this.mode === 'mark' ? `${p.p.name}: tap the man to mark` : this.mode === 'zone' ? `${p.p.name}: tap the square to cover`
@@ -146,6 +146,20 @@ export class WegoUI {
   // the face-off: both men named, your three options with what each beats and the stat odds before the read
   drawFace() {
     const E = this.E, C = E.fo, lm = this.lm;
+    // a penalty: you are the taker (pick a corner) or the keeper (pick where to dive)
+    const P = E.state === 'pens' && E.pen && !E.pen.done ? E.pen : null;
+    const shoot = P && E.ctl(P.taker) && !P.tPick, save = P && P.gk && E.ctl(P.gk) && !P.kPick;
+    if (shoot || save) {
+      if (this.penFor === P) return;
+      this.penFor = P; this.face.innerHTML = ''; this.face.style.display = '';
+      lm.freeCam = true; lm.planZoom = 1; lm.camAim = { x: (P.taker.x + (P.gk ? P.gk.x : P.taker.x)) / 2, y: P.taker.y };
+      this.face.append(div('facehead', shoot ? `🎯 ${P.taker.p.name} vs ${P.gk ? P.gk.p.name : 'an empty net'}` : `🧤 ${P.gk.p.name} vs ${P.taker.p.name}`),
+        div('facebase', `Penalties ${E.so.score[0]}-${E.so.score[1]} · ${shoot ? 'beat his guess: a wrong guess and it is almost always in' : 'guess his corner: get it right and you will probably save it'}`));
+      const row = div('facerow', '');
+      for (const m of PEN) { const b = document.createElement('button'); b.className = 'facebtn'; b.innerHTML = `<b>${m === 'left' ? '◀ Left' : m === 'right' ? 'Right ▶' : '▲ Centre'}</b><i>${shoot ? 'shoot' : 'dive'}</i>`; b.onclick = () => { this.face.style.display = 'none'; shoot ? E.pickPen(m, null) : E.pickPen(null, m); }; row.append(b); }
+      this.face.append(row); return;
+    }
+    if (this.penFor) { this.penFor = null; this.face.style.display = 'none'; }
     // the result of the last face-off you were in: both picks, the read, the odds and who won
     const F = this.faceFor;
     if (F && F.resolved && !F.shown) {

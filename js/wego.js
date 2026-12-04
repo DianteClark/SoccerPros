@@ -23,6 +23,7 @@ export const KNOBS = {
   AI_READ: 0.6,         // how often the AI reads you right
   WINDUP: 0.3,
   CLASH_T: 8,           // seconds to pick in a face-off
+  GG_PHASES: 4,         // golden-goal phases before a shootout
   SSS_P: 0.03,          // SSS awakening chance per big moment (Academy, S rank)          // seconds before a pass / shot leaves the boot
 };
 // attacker: dribble / shield / release; defender: tackle / jockey / block -> +1 attacker read right, -1 defender did
@@ -32,6 +33,7 @@ export const RPS = {
   release: { tackle: 1, block: -1, jockey: 0 },
 };
 export const ATT_MOVES = ['dribble', 'shield', 'release'], DEF_MOVES = ['tackle', 'jockey', 'block'];
+export const PEN = ['left', 'centre', 'right'];
 
 export class WegoEngine extends TacticsEngine {
   constructor(home, away, seed, opts = {}) {
@@ -98,7 +100,7 @@ export class WegoEngine extends TacticsEngine {
     this.plans = [new Map(), new Map()];
     for (const p of this.players) { p.order = null; p.clashed = -1; p.tried = false; }
     const k = this.phaseNo % this.phasesPerHalf();
-    this.clock = (this.half === 1 ? 0 : 2700) + k * (2700 / this.phasesPerHalf());
+    this.clock = this.extra ? 5400 + (this.extra - 1) * 225 : (this.half === 1 ? 0 : 2700) + k * (2700 / this.phasesPerHalf());
     if (this.hold) this.stats.poss[this.hold.side] += 1;
     for (const p of this.players) p.spirit = Math.min(100, p.spirit + 1);              // spirit comes from being involved: a trickle here
     this.planStart = this.rt || 0;
@@ -528,7 +530,14 @@ export class WegoEngine extends TacticsEngine {
     void afterGoal;
     this.phaseNo++;
     const per = this.phasesPerHalf();
-    if (this.phaseNo >= per * 2) { this.finish(); return; }
+    if (this.extra && this.score[0] !== this.score[1]) { this.log('goldengoal', 0, null, 'GOLDEN GOAL! It\'s over.'); this.finish(); return; }
+    if (this.phaseNo >= per * 2) {
+      if (!this.knockout || this.score[0] !== this.score[1]) { this.finish(); return; }
+      // a knockout level at the end: golden goal for a few phases, then keeper against taker
+      if (!this.extra) { this.extra = 1; this.log('overtime', 0, null, `${this.score[0]}-${this.score[1]}. Golden goal: next goal wins!`); this.applySubs(); this.kickoff(this.r() < 0.5 ? 0 : 1, false); this.walkAll(); this.queue({ k: 'call', fn: () => this.beginPlan() }); return; }
+      if (this.phaseNo < per * 2 + this.K.GG_PHASES) { this.extra++; this.beginPlan(); return; }
+      this.startShootout(); return;
+    }
     if (this.phaseNo === per && this.half === 1) {
       this.half = 2; this.swap = true;
       this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`);
@@ -538,6 +547,56 @@ export class WegoEngine extends TacticsEngine {
       return;
     }
     this.beginPlan();
+  }
+
+  // ------------------------------------------------------------------ shootout: keeper against taker
+  // A coin flip decides who goes first. Each kick the taker picks a corner (Left / Centre / Right) and the keeper
+  // picks where to go: guess right and he probably saves it; guess wrong and it's probably in. Five each, then
+  // sudden death.
+  startShootout() {
+    this.state = 'pens'; this.extra = 0;
+    const first = this.r() < 0.5 ? 0 : 1;
+    this.so = { first, n: 0, score: [0, 0], taken: [0, 0], kicks: [[], []], order: [0, 1].map(sd => this.players.filter(p => p.side === sd && !p.gk).sort((a, b) => (b.s.shoot || 60) - (a.s.shoot || 60))) };
+    this.log('shootout', first, null, `Penalties! The coin falls for ${this.teams[first].name}: they go first.`);
+    this.nextKick();
+  }
+  nextKick() {
+    const S = this.so, side = S.n % 2 === 0 ? S.first : 1 - S.first;
+    const ord = S.order[side], taker = ord[S.taken[side] % ord.length], gk = this.keeper(1 - side);
+    const gx = this.goalX(side), d = this.dirOf(side), spot = Math.min(11, LEN / 6);
+    for (const p of this.players) { if (p === taker || p === gk) continue; p.tx = LEN / 2 + (p.side ? 1 : -1) * 2; p.ty = WID / 2 + ((this.players.indexOf(p) % 7) - 3) * 1.6; p.urg = 0.7; }
+    taker.x = taker.tx = gx - d * (spot + 1.2); taker.y = taker.ty = WID / 2; taker.face = [d, 0];
+    if (gk) { gk.x = gk.tx = gx - d * 0.6; gk.y = gk.ty = WID / 2; gk.face = [-d, 0]; }
+    const b = this.ball; b.fly = null; b.owner = taker; b.last = taker; this.hold = taker; b.x = gx - d * spot; b.y = WID / 2;
+    this.pen = { side, taker, gk, tPick: this.ctl(taker) ? null : PEN[Math.floor(this.r() * 3)], kPick: gk && this.ctl(gk) ? null : PEN[Math.floor(this.r() * 3)], t0: this.rt || 0 };
+    this.state = 'pens';
+    if (this.pen.tPick && this.pen.kPick) this.queue({ k: 'wait', wait: 0.9, fn: null }), this.queue({ k: 'call', fn: () => this.resolveKick() });
+  }
+  pickPen(tPick, kPick) {
+    const P = this.pen; if (!P || P.done) return;
+    if (!P.tPick && tPick) P.tPick = tPick; if (!P.kPick && kPick) P.kPick = kPick;
+    if (P.tPick && P.kPick) this.resolveKick();
+  }
+  resolveKick() {
+    const P = this.pen, S = this.so; if (!P || P.done) return; P.done = true;
+    const sh = P.taker.s.shoot || 60, sv = P.gk ? (P.gk.s.save || 60) * 0.5 + (P.gk.s.reaction || 60) * 0.5 : 40;
+    const right = P.tPick === P.kPick, ice = P.taker.p.persona === 'ice' ? 0.05 : 0;
+    const pIn = right ? clamp(0.3 + (sh - sv) / 150 + ice, 0.1, 0.55) : clamp(0.9 + (sh - 70) / 300 + ice, 0.75, 0.97);
+    const roll = this.r(), result = roll < pIn ? 'goal' : right ? 'save' : 'miss';
+    S.taken[P.side]++; S.n++;
+    if (result === 'goal') S.score[P.side]++;
+    S.kicks[P.side].push(result === 'goal');
+    P.result = result;
+    this.log(result === 'goal' ? 'pengoal' : 'pen', P.side, P.taker, result === 'goal' ? `${P.taker.p.name} scores. ${S.score[0]}-${S.score[1]} on penalties.` : result === 'save' ? `${P.gk.p.name} guesses right and SAVES from ${P.taker.p.name}!` : `${P.taker.p.name} misses!`, { pens: [...S.score] });
+    this.state = 'shot';
+    this.queue({ k: 'shot', from: P.taker, result, by: P.gk });
+    this.queue({ k: 'wait', wait: 0.6, fn: null });
+    this.queue({ k: 'call', fn: () => { this.pen = null; if (this.penDecided()) { this.pens = [...S.score]; const w = S.score[0] > S.score[1] ? 0 : 1; this.log('fulltime', w, null, `${this.teams[w].name} win ${Math.max(...S.score)}-${Math.min(...S.score)} on penalties!`); this.done = true; this.clock = 5400; } else this.nextKick(); } });
+  }
+  penDecided() {
+    const S = this.so, [a, b] = S.taken, [ga, gb] = S.score;
+    if (a <= 5 && b <= 5) { const leftA = 5 - a, leftB = 5 - b; return ga > gb + leftB || gb > ga + leftA || (a === 5 && b === 5 && ga !== gb); }
+    return a === b && ga !== gb;
   }
 
   // ------------------------------------------------------------------ the frame
@@ -557,7 +616,8 @@ export class WegoEngine extends TacticsEngine {
       this.pickClash(ATT_MOVES[Math.floor(this.r() * 3)], DEF_MOVES[Math.floor(this.r() * 3)]);
     const scripted = this.scripts.length > 0;
     if (this.state === 'play' && !scripted) this.playStep(dt);
-    if (this.state === 'play' || this.state === 'plan' || scripted || this.state === 'settle' || this.state === 'shot')
+    if (this.state === 'pens' && this.pen && !this.pen.done && (this.rt || 0) - this.pen.t0 > this.K.CLASH_T) this.pickPen(PEN[Math.floor(this.r() * 3)], PEN[Math.floor(this.r() * 3)]);
+    if (this.state === 'play' || this.state === 'plan' || scripted || this.state === 'settle' || this.state === 'shot' || this.state === 'pens')
       for (const pl of this.players) {
         if (this.state === 'clash' && !scripted) continue;
         if (this.state === 'play' && pl.order && pl.order.kind && !scripted) this.drainStamina(pl, dt);
@@ -592,7 +652,7 @@ export class WegoEngine extends TacticsEngine {
     if (this.state === 'plan') this.submit();
     if (this.state === 'clash' && this.fo) this.pickClash(this.aiPick(this.fo.att, ATT_MOVES, 'def'), this.aiPick(this.fo.def, DEF_MOVES, 'att'));
     let guard = 0;
-    while (!this.done && guard++ < 200000) { if (this.highlight) this.highlight = null; this.step(1 / 20); }
+    while (!this.done && guard++ < 200000) { if (this.highlight) this.highlight = null; if (this.pen && !this.pen.done && this.state === 'pens') this.pickPen(PEN[Math.floor(this.r() * 3)], PEN[Math.floor(this.r() * 3)]); this.step(1 / 20); }
     if (!this.done) this.finish();
   }
 }
