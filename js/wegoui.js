@@ -152,7 +152,7 @@ export class WegoUI {
     if (p && p.gk) show(this.bPress, false); show(this.bGo, plan);
     this.bPass.classList.toggle('on', this.mode === 'pass'); this.bLong.classList.toggle('on', this.mode === 'long');
     this.bMark.classList.toggle('on', this.mode === 'mark'); this.bZone.classList.toggle('on', this.mode === 'zone');
-    if (carrier) { const sp = E.shotOdds(p).p; this.bShoot.textContent = `Shoot ${pct(sp)}`; this.bShoot.style.background = sp >= 0.3 ? '#00a800' : sp >= 0.15 ? '#b88800' : '#a80020'; }
+    if (carrier) { const sp = E.shotOdds(p).p; this.bShoot.textContent = `Shoot ${pct(sp)}`; this.bShoot.style.setProperty('background', sp >= 0.3 ? '#00a800' : sp >= 0.15 ? '#b88800' : '#a80020', 'important'); }
     const n = E.phasesPerHalf(), k = (E.phaseNo % n) + 1, done = this.mine().filter(q => E.plans[this.side].has(q)).length;
     this.info.textContent = E.done ? 'Full-time' : E.state === 'pens' || E.so && !E.done ? `Penalties ${E.so.score[0]}-${E.so.score[1]}` : E.extra ? (plan ? `GOLDEN GOAL ${E.extra}/${E.K.GG_PHASES}` : 'Golden goal…') : plan ? `${E.half === 1 ? 'H1' : 'H2'} ${k}/${n} · ${done}/${this.mine().length}` : E.state === 'clash' ? 'Clash!' : 'Playing…';
     this.tip.textContent = !plan ? '' : !p ? 'All set — Go ▶' : this.mode === 'pass' || this.mode === 'long' ? `${p.p.name}: tap a team-mate`
@@ -161,7 +161,7 @@ export class WegoUI {
       : p.gk && !carrier ? `${p.p.name} (keeper): Hold his line, Come for the ball, or Narrow the angle`
       : this.thenFor === p ? `EGO: ${p.p.name} carries it there — now Pass, Long or Shoot from the end of the run`
       : this.egoMode && carrier ? `EGO: tap the square he carries it to (then he gets a second action)`
-      : carrier ? `${p.p.name} has the ball (${this.sugText(p)}): tap a square to dribble, or pass / shoot` : `${p.p.name}: ${this.sugText(p)} — tap a square to move, an opponent to mark, or Keep`;
+      : carrier ? `${p.p.name} has the ball (${this.sugText(p)}). Tap a square to carry it, or pass / shoot` : `${p.p.name}: ${this.sugText(p)} — tap a square to move, an opponent to mark, or Keep`;
     // the timer
     const left = plan ? E.planLeft() / E.K.PLAN_T : 0;
     this.timer.style.display = plan && E.human >= 0 ? '' : 'none';
@@ -292,7 +292,7 @@ export class WegoUI {
     if (p && E.hold === p && (this.mode === 'pass' || this.mode === 'long')) {
       for (const m of E.mates(p)) { const lo = this.mode === 'long'; if (!E.inPassRange(p, m, lo)) { label('too far', sx(m.x) - ox, sy(m.y) - oy - 52, '#8a94a6'); continue; } const od = E.passOdds(p, m, lo); label(pct(od.p), sx(m.x) - ox, sy(m.y) - oy - 52, col(od.p)); }
     } else if (p && E.hold === p && !this.mode) {
-      for (const [c, r] of E.reach(p)) { const n = E.threats(p, c, r); if (!n) continue; const [cx, cy, cw, ch] = this.cellRect(c, r, ox, oy); label(n === 1 ? '1 clash' : `${Math.min(n, 2)} clashes`, cx + cw / 2, cy + ch / 2, n === 1 ? '#f2c230' : '#e5484d'); }
+      for (const [c, r] of E.reach(p)) { const n = E.threats(p, c, r); if (!n) continue; const [cx, cy, cw, ch] = this.cellRect(c, r, ox, oy); label(n === 1 ? 'x1' : 'x2', cx + cw / 2, cy + ch / 2, n === 1 ? '#f2c230' : '#e5484d'); }
     }
     // who still needs an order
     for (const q of this.mine()) if (!E.plans[this.side].has(q) && q !== p) { g.fillStyle = q.skip ? 'rgba(200,200,200,0.6)' : '#ffe14d'; g.beginPath(); g.arc(sx(q.x) - ox, sy(q.y) - oy - 40, 2.5 * zf, 0, Math.PI * 2); g.fill(); }

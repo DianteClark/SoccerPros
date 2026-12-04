@@ -122,6 +122,7 @@ export class WegoEngine extends TacticsEngine {
     for (const p of this.players) { p.order = null; p.clashed = -1; p.tried = false; }
     const k = this.phaseNo % this.phasesPerHalf();
     this.clock = this.extra ? 5400 + (this.extra - 1) * 225 : (this.half === 1 ? 0 : 2700) + k * (2700 / this.phasesPerHalf());
+    this.clock0 = this.clock;
     if (this.hold) this.stats.poss[this.hold.side] += 1;
     for (const p of this.players) p.spirit = Math.min(100, p.spirit + 1);              // spirit comes from being involved: a trickle here
     this.planStart = this.rt || 0;
@@ -729,6 +730,8 @@ export class WegoEngine extends TacticsEngine {
       this.pickClash(ATT_MOVES[Math.floor(this.r() * 3)], DEF_MOVES[Math.floor(this.r() * 3)]);
     const scripted = this.scripts.length > 0;
     if (this.state === 'play' && !scripted) this.playStep(dt);
+    // the match clock runs through a phase (not in jumps between them)
+    if (this.state === 'play' && this.clock0 != null && !this.extra) this.clock = this.clock0 + Math.min(1, (this.playT || 0) / this.K.PLAY) * (2700 / this.phasesPerHalf()) * 0.98;
     if (this.state === 'pens' && this.pen && !this.pen.done && (this.rt || 0) - this.pen.t0 > this.K.CLASH_T) this.pickPen(PEN[Math.floor(this.r() * 3)], PEN[Math.floor(this.r() * 3)]);
     if (this.state === 'play' || this.state === 'plan' || scripted || this.state === 'settle' || this.state === 'shot' || this.state === 'pens')
       for (const pl of this.players) {
