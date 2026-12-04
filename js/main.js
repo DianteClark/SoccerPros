@@ -1,6 +1,6 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
-  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, makePlayer, SQUAD_ROLES, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS, as7, SEVEN, liftToB, B_CUT, posLabel } from './data.js';
+  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, makePlayer, SQUAD_ROLES, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS, as7, SEVEN, liftToB, B_CUT, posLabel, POS_LABEL } from './data.js';
 import { crestImage } from './sprites.js';
 import { keepAwake } from './awake.js';
 import { VERSION, BUILD } from './version.js';
@@ -296,7 +296,7 @@ function screenGuide(s) {
         el('li', {}, el('b', {}, 'Point costs'), ': core stats of your build cost 1 point up to 95, then 2. Other stats cost 1 up to 85, 2 up to 95, then 3. A perfect Academy run ends around overall 90; a perfect 100 means carrying on at your club to max level.'))),
     el('div', { class: 'panel' }, el('h2', {}, 'Builds'),
       el('p', { class: 'dim' }, 'Picked when you create your player. A build sets your starting spread, which stats are core (cheap to max), what grows on its own and which traits you unlock.'),
-      ...['GK', 'DF', 'MF', 'FW'].map(g => el('div', { class: 'guiderow' }, el('b', {}, { GK: 'Goalkeepers', DF: 'Defenders', MF: 'Midfielders', FW: 'Forwards' }[g]),
+      ...['GK', 'DF', 'MF', 'FW'].map(g => el('div', { class: 'guiderow' }, el('b', {}, { GK: 'Keepers (GK)', DF: 'Defenders (DEF)', MF: 'Midfielders (MID)', FW: 'Strikers (ST)' }[g]),
         ...Object.values(BUILDS).filter(b => b.group === g).map(b => el('div', {}, el('span', { class: 'buildtag' }, b.name), ' ', el('span', { class: 'dim' }, `${b.core.map(k => (OUTFIELD_LABELS[k] || GK_LABELS[k])).join(' + ')}: `), b.desc))))),
     el('div', { class: 'panel' }, el('h2', {}, 'Ability slots'),
       el('ul', {},
@@ -683,7 +683,7 @@ function screenTactics(s) {
     const ctrl = el('div', { class: 'panel' }, el('h2', {}, 'Tactics'),
       el('div', { class: 'row' }, 'Formation ', (() => { const sl = el('select', { onchange: e => { t.formation = e.target.value; autoLineup(t); save(); draw(); } }, ...formationsFor(FORMATIONS[t.formation] ? FORMATIONS[t.formation].length : 8).map(f => el('option', f === t.formation ? { selected: '' } : {}, f))); return sl; })()),
       el('div', { class: 'row', style: 'margin-top:8px' }, 'Mentality ', (() => el('select', { onchange: e => { t.mentality = e.target.value; save(); } }, ...['defensive', 'balanced', 'attacking'].map(m => el('option', m === t.mentality ? { selected: '' } : {}, m))))()),
-      el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { onclick: () => { autoLineup(t); save(); draw(); } }, 'Auto-pick best 8')),
+      el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { onclick: () => { autoLineup(t); save(); draw(); } }, `Auto-pick best ${formationRoles(t.formation).length}`)),
       el('p', { class: 'dim' }, sel === null ? 'Tap a position on the pitch, then a player in the list to swap them in.' : `Choose a player for ${posLabel(roles[sel])}.`));
     const list = el('table', {}, el('tr', {}, ...['', 'Name', 'Pos', 'OVR', 'Fit'].map(h => el('th', {}, h))));
     for (const p of t.players.slice().sort((a, b) => overall(b) - overall(a))) {
@@ -1021,8 +1021,8 @@ async function screenMoves(s, arg = {}) {
   const perf = t.players.find(p => p.id === arg.pid) || t.players.slice().sort((a, b) => overall(b) - overall(a)).find(p => cat === 'keeper' ? p.role === 'GK' : p.role !== 'GK');
   const dir = arg.dir || 'SE';
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'Special moves'),
-    el('p', { class: 'dim' }, 'Every special move in the game. Players unlock them by reaching the stat shown; unlocked moves can trigger anime cut-ins during live matches.'),
-    el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...cats.map(c => el('button', { class: 'small' + (c === cat ? ' on' : ''), onclick: () => show('moves', { ...arg, cat: c, pid: null }) }, c))),
+    el('p', { class: 'dim' }, 'Every special move in the game. A player unlocks one by reaching the stat shown, and it can fire as a cut-in in a match.'),
+    el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...cats.map(c => el('button', { class: 'small' + (c === cat ? ' on' : ''), onclick: () => show('moves', { ...arg, cat: c, pid: null }) }, c.replace(/_/g, ' ')))),
     el('div', { class: 'row', style: 'margin-top:6px;gap:6px;flex-wrap:wrap' }, el('span', { class: 'dim' }, 'Performed by'),
       (() => el('select', { onchange: e => show('moves', { ...arg, cat, pid: +e.target.value }) }, ...t.players.filter(p => cat === 'keeper' ? p.role === 'GK' : p.role !== 'GK').map(p => el('option', { value: p.id, selected: p === perf ? '' : null }, `${p.name} (${posLabel(p.role)})`))))(),
       el('span', { class: 'dim' }, 'View'), ...['SE', 'E', 'S', 'NE', 'N'].map(d => el('button', { class: 'small' + (d === dir ? ' on' : ''), onclick: () => show('moves', { ...arg, cat, pid: perf.id, dir: d }) }, d)))));
@@ -1124,7 +1124,7 @@ function screenTransfers(s, arg = {}) {
   const f = { group: arg.group || '', max: arg.max || 0 };
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'Transfer market'),
     el('div', { class: 'row' }, el('b', {}, `Budget ${money(t.budget)}`), el('span', { class: 'dim' }, ` · squad ${t.players.length}/30`), el('div', { class: 'spacer' }),
-      el('span', { class: 'dim' }, 'Position'), ...['', 'GK', 'DF', 'MF', 'FW'].map(g => el('button', { class: 'small' + (f.group === g ? ' on' : ''), onclick: () => show('transfers', { ...f, group: g }) }, g || 'All')),
+      el('span', { class: 'dim' }, 'Position'), ...['', 'GK', 'DF', 'MF', 'FW'].map(g => el('button', { class: 'small' + (f.group === g ? ' on' : ''), onclick: () => show('transfers', { ...f, group: g }) }, g ? POS_LABEL[g] : 'All')),
       el('span', { class: 'dim' }, 'Affordable'), el('button', { class: 'small' + (f.max ? ' on' : ''), onclick: () => show('transfers', { ...f, max: f.max ? 0 : t.budget }) }, f.max ? 'on' : 'off'))));
   const list = market(W, t.id, f).slice(0, 40);
   const tb = el('table', {}, el('tr', {}, ...['Player', 'Pos', 'Age', 'OVR', 'Pot', 'Club', 'Fee', ''].map(h => el('th', {}, h))));

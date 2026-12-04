@@ -518,6 +518,7 @@ export class TacticsEngine extends Engine {
     if (!S.started) { S.started = true; this.begin(S); }
     if (S.wait != null) { S.wait -= dt; if (S.wait > 0) return; }
     if (S.until && !S.until() && S.t < (S.max || 6)) return;
+    if (S.bail) S.bail();
     if (S.end) S.end();
     this.scripts.shift();
   }
@@ -602,11 +603,14 @@ export class TacticsEngine extends Engine {
         P.pendingKick = { t: lead, t0: lead, fn: () => {
           b.shot = { by: P }; b.last = P;
           const end = () => {
+            if (S.onArrive) { const f = S.onArrive; S.onArrive = null; f(); }   // the moment it gets there: announce it
             if (S.result === 'goal') {
               // into the net: the celebration (no scoring here: the rules already counted it)
               b.fly = null; b.vx = d * 6; b.vy = 0; b.z = 0.5; b.vz = 0; b.dead = true; b.inNet = P.side; b.shot = null;
-              this.pendingGoal = { side: P.side, t: 3.8, t0: 3.8, scorer: P };
-              if (!this.instant) this.highlight = this.highlight || { kind: 'celebrate', player: P };
+              if (!S.pen) {                                   // a penalty in a shootout: no full celebration every kick
+                this.pendingGoal = { side: P.side, t: 3.8, t0: 3.8, scorer: P };
+                if (!this.instant) this.highlight = this.highlight || { kind: 'celebrate', player: P };
+              }
             } else if (S.result === 'save' || S.result === 'block') {
               const who = S.by; b.owner = who; b.last = who; b.shot = null;
               who.face = [P.x - who.x, P.y - who.y];
@@ -618,6 +622,7 @@ export class TacticsEngine extends Engine {
         } };
         S.until = () => done && (S.result !== 'goal' || !this.pendingGoal);
         S.max = 8;
+        S.bail = () => { if (S.onArrive) { const f = S.onArrive; S.onArrive = null; f(); } };
         S.end = () => {
           if (S.result === 'miss' && gk) { b.owner = gk; b.last = gk; }
           b.dead = false; b.inNet = null;

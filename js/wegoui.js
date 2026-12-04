@@ -69,7 +69,10 @@ export class WegoUI {
   // the cycle: man on the ball first, then furthest forward to deepest, keeper last
   cycle() {
     const E = this.E, H = E.hold;
-    return this.mine().sort((a, b) => (b === H) - (a === H) || (a.gk ? 1 : 0) - (b.gk ? 1 : 0) || E.fwd(this.side, b.c) - E.fwd(this.side, a.c));
+    // with the ball: the man on it, then front to back. Without it: whoever is nearest the ball first
+    const theirs = H && H.side !== this.side, bx = H ? H.x : E.ball.x, by = H ? H.y : E.ball.y;
+    return this.mine().sort((a, b) => (b === H) - (a === H) || (a.gk ? 1 : 0) - (b.gk ? 1 : 0)
+      || (theirs ? Math.hypot(a.x - bx, a.y - by) - Math.hypot(b.x - bx, b.y - by) : E.fwd(this.side, b.c) - E.fwd(this.side, a.c)));
   }
   next() {
     this.mode = null;

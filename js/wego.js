@@ -24,7 +24,7 @@ export const KNOBS = {
   WINDUP: 0.3,
   DRIB_THREAT: 1.1,     // how likely a defender within reach of a carry is to get to it
   CLASH_T: 8,           // seconds to pick in a face-off
-  SAVE_EDGE: 0.09,      // keeper save odds trimmed (goal rate dial)
+  SAVE_EDGE: 0.05,      // keeper save odds trimmed (goal rate dial)
   GG_PHASES: 4,         // golden-goal phases before a shootout
   SSS_P: 0.03,          // SSS awakening chance per big moment (Academy, S rank)          // seconds before a pass / shot leaves the boot
 };
@@ -127,6 +127,10 @@ export class WegoEngine extends TacticsEngine {
     this.planStart = this.rt || 0;
     this.rollSSS();
     // the AI writes its plan now (hidden); a human side plans through the UI and calls submit()
+    for (const side of [0, 1]) if (side !== this.human && this.ment) {
+      const left = this.phasesPerHalf() * 2 - this.phaseNo, diff = this.score[side] - this.score[1 - side];
+      this.ment[side] = left <= 6 && diff < 0 ? 1 : left <= 4 && diff > 0 ? -1 : 0;   // chase it late; shut up shop late
+    }
     for (const side of [0, 1]) if (side !== this.human) this.aiPlan(side);
     // your side gets suggested orders up front (drawn faint): change the ones you care about, then Go
     this.suggest = this.human >= 0 ? new Map([...this.aiOrders(this.human)].filter(([p, o]) => this.ctl(p) && !o.ego && o.kind !== 'overtake')) : null;
@@ -195,10 +199,11 @@ export class WegoEngine extends TacticsEngine {
     if (H && H.side === side) {
       // runs first (into space ahead; the rest support at an angle), so the man on the ball can play into them
       const others = mine.filter(p => p !== H && !p.gk).sort((a, b) => this.fwd(side, b.c) - this.fwd(side, a.c));
+      const ment = (this.ment && this.ment[side]) || 0, runners = 2 + ment;     // mentality: how many go beyond the ball
       claim(H.c, H.r);
       others.forEach((p, i) => {
         const cells = this.reach(p).filter(([c, r]) => freeFor(c, r));
-        const score = ([c, r]) => (i < 2 ? -this.fwd(side, c) * 1.2 : hyp(c - H.c - this.dirOf(side) * 1, r - (H.r + (p.r < H.r ? -1 : 1) * 1.5)))
+        const score = ([c, r]) => (i < runners ? -this.fwd(side, c) * 1.2 : hyp(c - H.c - this.dirOf(side) * 1, r - (H.r + (p.r < H.r ? -1 : 1) * 1.5)))
           + this.opps(p).filter(o => Math.max(Math.abs(o.c - c), Math.abs(o.r - r)) <= 1).length * 1.5 + this.r() * 0.6;
         cells.sort((a, b) => score(a) - score(b));
         if (cells[0]) { claim(...cells[0]); out.set(p, { kind: 'move', c: cells[0][0], r: cells[0][1] }); } else out.set(p, { kind: 'hold' });
@@ -206,7 +211,7 @@ export class WegoEngine extends TacticsEngine {
       // the man on the ball: shoot, pass (to where his man is running) or carry it, whichever is worth most
       const so = this.shotOdds(H), cur = this.value(side, H.c, H.r), dg = 0.45 + this.danger(side, H.c, H.r);
       const P = this.pers(H) || { shoot: 1, pass: 0, dribble: 0 };
-      let best = { ev: so.p * 1.6 * P.shoot - (1 - so.p) * 0.12 - (so.p < 0.08 ? 1 : 0), o: { kind: 'shoot' } };
+      let best = { ev: so.p * 2.1 * P.shoot * (1 + 0.15 * (((this.ment && this.ment[side]) || 0))) - (1 - so.p) * 0.1 - (so.p < 0.07 ? 1 : 0), o: { kind: 'shoot' } };
       for (const m of this.mates(H)) for (const lofted of [false, true]) {
         if (!this.inPassRange(H, m, lofted) || (lofted && this.cdist(H, m) < 3)) continue;
         const run = out.get(m), [mc, mr] = run && run.kind === 'move' ? [run.c, run.r] : [m.c, m.r];
@@ -235,7 +240,9 @@ export class WegoEngine extends TacticsEngine {
       // out of possession: the nearest presses, the next screens the lane, the rest mark the most dangerous men
       const ds = mine.filter(p => !p.gk).sort((a, b) => this.cdist(a, H) - this.cdist(b, H));
       if (ds[0]) out.set(ds[0], { kind: 'press' });
-      if (ds[1] && ['hothead', 'workhorse'].includes(ds[1].p.persona) && this.cdist(ds[1], H) <= 2) out.set(ds[1], { kind: 'press' });
+      const mt = (this.ment && this.ment[side]) || 0;
+      if (ds[1] && (mt > 0 || ['hothead', 'workhorse'].includes(ds[1].p.persona)) && this.cdist(ds[1], H) <= 2) out.set(ds[1], { kind: 'press' });   // attacking: two hunt the ball
+      if (mt < 0 && ds[2]) { const c = clamp(H.c - this.dirOf(H.side) * 2, 0, this.C - 1); out.set(ds[2], { kind: 'zone', c, r: clamp(H.r, 1, this.R - 2) }); }   // defensive: a second screen
       if (ds[1] && !out.has(ds[1])) { const c = clamp(H.c - this.dirOf(H.side), 0, this.C - 1); out.set(ds[1], { kind: 'zone', c, r: H.r }); }
       const threats = this.players.filter(o => o.side !== side && !o.gk && o !== H).sort((a, b) => this.toGoal(a.side, a.c, a.r) - this.toGoal(b.side, b.c, b.r));
       for (const d of ds.slice(2)) {
@@ -580,16 +587,22 @@ export class WegoEngine extends TacticsEngine {
     if (result === 'goal' && this.r() > od.on) result = 'miss';
     if (result === 'goal' && gk && this.r() < od.save) result = 'save';
     this.state = 'shot';
-    if (result === 'block') { this.log('block', by.side, by, this.say(`${by.p.name} throws himself in the way!`, `Blocked by ${by.p.name}!`)); this.hold = by; }
-    else if (result === 'miss') { this.log('shot', pl.side, pl, this.say(`${pl.p.name} lets fly... wide.`, `Over the bar from ${pl.p.name}.`)); this.hold = gk; }
-    else if (result === 'save') { this.log('save', gk.side, gk, this.say(`${gk.p.name} saves!`, `What a stop from ${gk.p.name}!`)); this.hold = gk; if (od.kab) { this.spend(gk, od.kab); this.fire2(gk, od.kab, pl); } }
-    else {
-      this.score[pl.side]++;
-      for (const p of this.players) if (p.side === pl.side) this.gainSpirit(p, 8);
-      this.scorers.push({ side: pl.side, id: pl.p.id, assist: assist ? assist.p.id : null, t: this.clock });
-      this.log('goal', pl.side, pl, `GOAL! ${pl.p.name}${this.say(' — what a finish!', ' — clinical!', ' — the crowd erupts!', '')} — ${this.score[0]}-${this.score[1]}`, { score: [...this.score], assist: assist ? assist.p.id : null });
-    }
-    this.queue({ k: 'shot', from: pl, result, by });
+    this.hold = result === 'block' ? by : gk;
+    // the result is decided now, but nothing is announced (score, commentary, callouts) until the ball gets there
+    const onArrive = () => {
+      if (result === 'block') this.log('block', by.side, by, this.say(`${by.p.name} throws himself in the way!`, `Blocked by ${by.p.name}!`));
+      else if (result === 'miss') this.log('shot', pl.side, pl, this.say(`${pl.p.name} lets fly... wide.`, `Over the bar from ${pl.p.name}.`));
+      else if (result === 'save') { this.log('save', gk.side, gk, this.say(`${gk.p.name} saves!`, `What a stop from ${gk.p.name}!`)); if (od.kab) { this.spend(gk, od.kab); this.fire2(gk, od.kab, pl); } }
+      else {
+        this.score[pl.side]++;
+        for (const p of this.players) if (p.side === pl.side) this.gainSpirit(p, 8);
+        this.scorers.push({ side: pl.side, id: pl.p.id, assist: assist ? assist.p.id : null, t: this.clock });
+        this.log('goal', pl.side, pl, `GOAL! ${pl.p.name}${this.say(' — what a finish!', ' — clinical!', ' — the crowd erupts!', '')} — ${this.score[0]}-${this.score[1]}`, { score: [...this.score], assist: assist ? assist.p.id : null });
+      }
+      if (result !== 'goal') this.hitStop = 0.08;
+    };
+    if (this.instant) onArrive();
+    this.queue({ k: 'shot', from: pl, result, by, onArrive: this.instant ? null : onArrive });
     if (result === 'goal') {
       const conceding = 1 - pl.side;
       this.queue({ k: 'call', fn: () => { this.applySubs(); this.kickoff(conceding, false); this.walkAll(); } });
@@ -680,12 +693,15 @@ export class WegoEngine extends TacticsEngine {
     const pIn = right ? clamp(0.3 + (sh - sv) / 150 + ice, 0.1, 0.55) : clamp(0.9 + (sh - 70) / 300 + ice, 0.75, 0.97);
     const roll = this.r(), result = roll < pIn ? 'goal' : right ? 'save' : 'miss';
     S.taken[P.side]++; S.n++;
-    if (result === 'goal') S.score[P.side]++;
-    S.kicks[P.side].push(result === 'goal');
     P.result = result;
-    this.log(result === 'goal' ? 'pengoal' : 'pen', P.side, P.taker, result === 'goal' ? `${P.taker.p.name} scores. ${S.score[0]}-${S.score[1]} on penalties.` : result === 'save' ? `${P.gk.p.name} guesses right and SAVES from ${P.taker.p.name}!` : `${P.taker.p.name} misses!`, { pens: [...S.score] });
+    const onArrive = () => {
+      if (result === 'goal') S.score[P.side]++;
+      S.kicks[P.side].push(result === 'goal');
+      this.log(result === 'goal' ? 'pengoal' : 'pen', P.side, P.taker, result === 'goal' ? `${P.taker.p.name} scores. ${S.score[0]}-${S.score[1]} on penalties.` : result === 'save' ? `${P.gk.p.name} guesses right and SAVES from ${P.taker.p.name}!` : `${P.taker.p.name} misses!`, { pens: [...S.score] });
+    };
     this.state = 'shot';
-    this.queue({ k: 'shot', from: P.taker, result, by: P.gk });
+    if (this.instant) onArrive();
+    this.queue({ k: 'shot', from: P.taker, result, by: P.gk, pen: true, onArrive: this.instant ? null : onArrive });
     this.queue({ k: 'wait', wait: 0.6, fn: null });
     this.queue({ k: 'call', fn: () => { this.pen = null; if (this.penDecided()) { this.pens = [...S.score]; const w = S.score[0] > S.score[1] ? 0 : 1; this.log('fulltime', w, null, `${this.teams[w].name} win ${Math.max(...S.score)}-${Math.min(...S.score)} on penalties!`); this.done = true; this.clock = 5400; } else this.nextKick(); } });
   }
