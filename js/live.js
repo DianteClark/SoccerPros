@@ -8,7 +8,6 @@ import { EGO, SSS } from './ego.js';
 import { ARENAS } from './engine.js';
 import { TacticsEngine } from './tactics.js';
 import { WegoEngine } from './wego.js';
-import { ZoneEngine } from './zones.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
 import { nesReady, nesAtlas, nesRef, nesLook, nesPrefetch, NES_BASE, NES_LIVE, setTint, nesTrim, nesTick, nesTouch, nesTouchAll, nesMemory, nesFlats } from './nes3.js';
@@ -321,7 +320,7 @@ export class LiveMatch {
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
     nesTrim();                                                     // last match's recoloured sheets are not needed any more
     const eo = { human, knockout, week, deferCuts: true, weatherSeed, arena, wx, onTurn: opts.onTurn, ...(opts.academy ? { academy: true, phasesHalf: opts.academy.phasesHalf, only: opts.academy.only } : {}) };
-    this.E = opts.wego ? new (opts.grid ? WegoEngine : ZoneEngine)(home, away, seed, eo) : opts.tactics ? new TacticsEngine(home, away, seed, eo) : new Engine(home, away, seed, eo);
+    this.E = opts.wego ? new WegoEngine(home, away, seed, eo) : opts.tactics ? new TacticsEngine(home, away, seed, eo) : new Engine(home, away, seed, eo);
     this.week = week;
     setPitch(sizeOf(home, away));
     this.pitch = drawPitch(home, away);
@@ -696,7 +695,7 @@ export class LiveMatch {
       else if (e.type === 'penalty' && this.speed <= 2) this.showCard('penalty', e.team, { dur: 2 });
       else if (e.type === 'offside' && this.speed <= 2) this.showCard('offside', null, { scale: 1, dur: 1.6, y: 60 });
       else if (e.type === 'save' && e.move && !e.routine && this.speed <= 2) this.showCard('save', e.team, { scale: 1, dur: 1.5, y: 60 });
-      if ((e.type === 'halftime' || e.type === 'fulltime') && !this.E.so) this.statCard = { t: 0, dur: e.type === 'halftime' ? 4 : 5, title: '' };   // the HALF TIME / FULL TIME art card is the title
+      if ((e.type === 'halftime' || e.type === 'fulltime') && !this.E.so) this.statCard = { t: 0, dur: e.type === 'halftime' ? 4 : 5, title: e.type === 'halftime' ? 'HALF-TIME' : 'FULL-TIME' };
       if (['halftime', 'fulltime', 'kickoff'].includes(e.type) && this.statCard && e.type !== 'kickoff') { /* card shows instead of banner */ }
       if (e.type === 'kickoff') this.showCard('kick_off', null, { scale: 1, dur: 1.8, y: 96 });
       if (e.type === 'halftime' || e.type === 'fulltime') this.showCard(e.type === 'halftime' ? 'half_time' : 'full_time', null, { scale: 1, dur: this.statCard ? this.statCard.dur : 3, y: 20 });
@@ -774,7 +773,7 @@ export class LiveMatch {
     if (this.goalClip && this.t >= this.replayAt) {
       const clip = this.goalClip; this.goalClip = null;
       const b0 = clip[0].b;
-      this.replay = { clip: clip.slice(Math.max(0, clip.length - Math.round(clip.length * 0.65))), i: 0, t: 0, rate: 0.9, base: 0.8 };   // the build-up and the strike, not the whole history
+      this.replay = { clip, i: 0, t: 0, rate: 0.72, base: 0.8 };
       this.rcam = { x: b0[0], y: b0[1], vx: 0, vy: 0 };
       return;
     }
@@ -814,7 +813,7 @@ export class LiveMatch {
   snapshot() {
     const E = this.E, b = E.ball, R = E.restart;
     const lk = L => [L.dir, L.phase, L.speed, L.act ? { a: L.act.a, f: L.act.f, dir: L.act.dir } : null, L.cyc || 0];
-    const hidden = b.dead && !E.pendingGoal && R && R.kind === 'kickoff' && R.wait < 1.2 && b.inNet != null || !!b.hidden;
+    const hidden = b.dead && !E.pendingGoal && R && R.kind === 'kickoff' && R.wait < 1.2 && b.inNet != null;
     return {
       ps: E.players.map(pl => [pl, pl.x, pl.y, ...lk(this.lookOf(pl))]),
       rs: this.refs.map(o => [o, o.x, o.y, ...lk(o.look)]),
@@ -1967,7 +1966,7 @@ export class LiveMatch {
     const R = E.restart;
     const ownerL = b.owner && this.look.get(b.owner);
     const sheetBall = ownerL && ownerL.act && ((ownerL.act.hideBall && ownerL.act.f >= 3) || (ownerL.act.a.ball_vanish && ownerL.act.a.ball_vanish.includes(ownerL.act.f)));
-    const ballHidden = sheetBall ? true : this.replayHide != null ? this.replayHide : b.dead && !E.pendingGoal && R && R.kind === 'kickoff' && R.wait < 1.2 && b.inNet != null || !!b.hidden;   // ball boys: never show it snapping
+    const ballHidden = sheetBall ? true : this.replayHide != null ? this.replayHide : b.dead && !E.pendingGoal && R && R.kind === 'kickoff' && R.wait < 1.2 && b.inNet != null;   // ball boys: never show it snapping
     // ball shadow shrinks as it rises
     if (!ballHidden && this.ballArt) {
       const BA = this.ballArt, a = Math.max(0.25, 1 - b.z * 0.18);
@@ -2016,11 +2015,9 @@ export class LiveMatch {
         if (this.ballArt) {
           const BA = this.ballArt, f = Math.floor(this.ballRoll * 2) % BA.frames;
           // a dark rim so the ball reads against grass, lines and kits on a phone
-          // a high ball is drawn bigger (it's nearer the camera): lofted and ground balls read differently at a glance
-          const up = BD.z > 34 ? 2 : BD.z > 16 ? 1 : 0, S2 = BA.frame + up * 2;
           { const cx = Math.round(BD.x - ox - BA.centre[0]) + BA.frame / 2, cy = Math.round(BD.y - oy - BA.frame + 1 - BD.z) + BA.frame / 2;
-            g.fillStyle = 'rgba(8,12,10,0.55)'; g.beginPath(); g.arc(cx, cy, S2 / 2 + 1, 0, Math.PI * 2); g.fill(); }
-          g.drawImage(BA.img, f * BA.frame, 0, BA.frame, BA.frame, Math.round(BD.x - ox - BA.centre[0]) - up, Math.round(BD.y - oy - BA.frame + 1 - BD.z) - up, S2, S2);
+            g.fillStyle = 'rgba(8,12,10,0.55)'; g.beginPath(); g.arc(cx, cy, BA.frame / 2 + 1, 0, Math.PI * 2); g.fill(); }
+          g.drawImage(BA.img, f * BA.frame, 0, BA.frame, BA.frame, Math.round(BD.x - ox - BA.centre[0]), Math.round(BD.y - oy - BA.frame + 1 - BD.z), BA.frame, BA.frame);
         } else {
           const f = Math.floor(this.ballRoll) % 4;
           g.drawImage(this.ballF[f], Math.round(BD.x - ox - 4), Math.round(BD.y - oy - 7 - BD.z));
@@ -2188,14 +2185,14 @@ export class LiveMatch {
     g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[0].kit.jersey]); g.fillRect(x, y, 6, H);
     g.fillStyle = rgb(KIT_COLOURS[this.kitTeam[1].kit.jersey]); g.fillRect(x + W - 6, y, 6, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (C.title) { g.font = '16px BoldPixels, ui-monospace, monospace'; g.fillStyle = '#f2c230'; g.fillText(C.title, x + W / 2, y + 20); }
+    g.font = '13px BoldPixels, ui-monospace, monospace'; g.fillStyle = '#f2c230'; g.fillText(C.title, x + W / 2, y + 20);
     g.font = '26px BoldPixels, ui-monospace, monospace'; g.fillStyle = '#fff';
     g.fillText(`${this.home.short}  ${E.score[0]} - ${E.score[1]}  ${this.away.short}`, x + W / 2, y + 50);
     const tp = E.stats.poss[0] + E.stats.poss[1] || 1;
     const onT = side => E.events.filter(e => (e.type === 'goal' && e.team === side) || (e.type === 'save' && e.team === 1 - side)).length;
     const rows = [['Possession', Math.round(100 * E.stats.poss[0] / tp) + '%', Math.round(100 * E.stats.poss[1] / tp) + '%'], ['Shots', E.stats.shots[0], E.stats.shots[1]],
-      ['On target', onT(0), onT(1)], ['Fouls', E.stats.fouls[0], E.stats.fouls[1]]];
-    g.font = '16px BoldPixels, ui-monospace, monospace';
+      ['On target', onT(0), onT(1)], ['Corners', E.stats.corners[0], E.stats.corners[1]], ['Fouls', E.stats.fouls[0], E.stats.fouls[1]]];
+    g.font = '12px BoldPixels, ui-monospace, monospace';
     rows.forEach(([lbl, a, b], i) => {
       const yy = y + 82 + i * 22;
       g.fillStyle = '#9fb0c4'; g.fillText(lbl, x + W / 2, yy);
