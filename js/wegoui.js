@@ -109,7 +109,7 @@ export class WegoUI {
     this.bMark.classList.toggle('on', this.mode === 'mark'); this.bZone.classList.toggle('on', this.mode === 'zone');
     if (carrier) this.bShoot.textContent = `Shoot ${pct(E.shotOdds(p).p)}`;
     const n = E.phasesPerHalf(), k = (E.phaseNo % n) + 1, done = this.mine().filter(q => E.plans[this.side].has(q)).length;
-    this.info.textContent = E.done ? 'Full-time' : plan ? `${E.half === 1 ? '1st' : '2nd'} half ${k}/${n} · orders ${done}/7` : E.state === 'clash' ? 'Clash!' : 'Playing…';
+    this.info.textContent = E.done ? 'Full-time' : plan ? `${E.half === 1 ? 'H1' : 'H2'} ${k}/${n} · ${done}/${this.mine().length}` : E.state === 'clash' ? 'Clash!' : 'Playing…';
     this.tip.textContent = !plan ? '' : !p ? 'Everyone has orders — Go ▶' : this.mode === 'pass' || this.mode === 'long' ? `${p.p.name}: tap a team-mate`
       : this.mode === 'mark' ? `${p.p.name}: tap the man to mark` : this.mode === 'zone' ? `${p.p.name}: tap the square to cover`
       : p.gk && !carrier ? `${p.p.name} (keeper): Hold his line, Come for the ball, or Narrow the angle`
@@ -206,11 +206,11 @@ export class WegoUI {
   drawOver(g, ox, oy) {
     const E = this.E; if (!this.planning()) return;
     const p = this.cur; g.save();
-    const zf = 1 / (this.lm.zoOut || 1);
-    g.font = Math.round(8 * zf) + 'px BoldPixels, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const label = (text, x, y, c) => { const w = g.measureText(text).width + 6; g.fillStyle = 'rgba(8,12,20,0.8)'; g.fillRect(Math.round(x - w / 2), Math.round(y - 6 * zf), w, Math.round(12 * zf)); g.fillStyle = c; g.fillText(text, Math.round(x), Math.round(y) + 1); };
+    const zf = this.lm._inZo ? 1 / this.lm.planZoom : 1;            // labels keep their size in the pulled-back view
+    g.font = Math.round(11 * zf) + 'px BoldPixels, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const label = (text, x, y, c) => { const w = g.measureText(text).width + 6; g.fillStyle = 'rgba(8,12,20,0.85)'; g.fillRect(Math.round(x - w / 2), Math.round(y - 8 * zf), w, Math.round(16 * zf)); g.fillStyle = c; g.fillText(text, Math.round(x), Math.round(y) + 1); };
     if (p && E.hold === p && (this.mode === 'pass' || this.mode === 'long')) {
-      for (const m of E.mates(p)) { const od = E.passOdds(p, m, this.mode === 'long'); label(pct(od.p), sx(m.x) - ox, sy(m.y) - oy - 34, col(od.p)); }
+      for (const m of E.mates(p)) { const lo = this.mode === 'long'; if (!E.inPassRange(p, m, lo)) { label('too far', sx(m.x) - ox, sy(m.y) - oy - 52, '#8a94a6'); continue; } const od = E.passOdds(p, m, lo); label(pct(od.p), sx(m.x) - ox, sy(m.y) - oy - 52, col(od.p)); }
     } else if (p && E.hold === p && !this.mode) {
       for (const [c, r] of E.reach(p)) { const k = E.dribbleRisk(p, E.pathTo(p, c, r)).keep; if (k > 0.99) continue; const [cx, cy, cw, ch] = this.cellRect(c, r, ox, oy); label(pct(k), cx + cw / 2, cy + ch / 2, col(k)); }
     }

@@ -443,3 +443,5 @@ select { max-width: 100%; }
 .faceoff .facetimer { height: 3px; background: rgba(255,255,255,0.15); margin-top: 6px; } .faceoff .facetimer > div { height: 100%; background: #ffe14d; }
 .faceoff { top: auto; bottom: 62px; transform: translateX(-50%); }
 .faceoff .facebase { font-size: 10px; color: #cfd8e3; margin-bottom: 6px; } .faceoff .facebtn i.lose { color: #e88; }
+.tacbar { flex-wrap: nowrap; max-width: 96vw; }
+.tacbar button.small { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
