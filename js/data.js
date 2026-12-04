@@ -31,6 +31,15 @@ export const ROLE_WEIGHTS = {
 };
 export const ROLE_GROUP = { GK: 'GK', CB: 'DF', FB: 'DF', DM: 'MF', CM: 'MF', AM: 'MF', W: 'FW', ST: 'FW' };
 
+// a competitive league: nobody under B (70). Lifts a player's stats evenly (his best stay his best) to B or a bit more.
+export const B_CUT = 70;
+export function liftToB(p, r = Math.random) {
+  const ov = overall(p); if (ov >= B_CUT) return false;
+  const keys = p.role === 'GK' ? GK_STATS : OUTFIELD_STATS, add = B_CUT - ov + Math.floor(r() * 4);
+  for (const k of keys) p.stats[k] = Math.min(99, p.stats[k] + add);
+  if (p.potential != null) p.potential = Math.max(p.potential, overall(p));
+  return true;
+}
 export function overall(p) {
   const keys = p.role === 'GK' ? GK_STATS : OUTFIELD_STATS;
   return Math.round(keys.reduce((a, k) => a + p.stats[k], 0) / keys.length);
@@ -287,7 +296,8 @@ export function newWorld(seed) {
   const r = RNG(seed);
   PID = 1;
   const teams = [];
-  for (let i = 0; i < 16; i++) teams.push(makeTeam(r, i, r.int(52, 74)));
+  for (let i = 0; i < 16; i++) teams.push(makeTeam(r, i, r.int(70, 82)));
+  for (const t of teams) for (const p of t.players) liftToB(p, r);
   const fixtures = roundRobin(teams.map(t => t.id), r);
   return { seed, season: 1, week: 0, teams, fixtures, results: [], myTeam: null, news: [] };
 }

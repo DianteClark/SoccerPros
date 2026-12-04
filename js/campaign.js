@@ -6,7 +6,7 @@
 import { sssFor, SSS_CHANCE } from './ego.js';
 import { BUILDS, defaultBuild, pointCost, USE_CAP, shapeHero, fixLoadout, isCore } from './builds.js';
 import { PERSONA_KEYS } from './personas.js';
-import { RNG, makePlayer, makeTeam, autoLineup, formationsFor, overall, OUTFIELD_STATS, GK_STATS, ROLE_BOOST, CITY_NAMES, KIT_COLOURS, PATTERNS } from './data.js';
+import { RNG, B_CUT, liftToB, makePlayer, makeTeam, autoLineup, formationsFor, overall, OUTFIELD_STATS, GK_STATS, ROLE_BOOST, CITY_NAMES, KIT_COLOURS, PATTERNS } from './data.js';
 
 export const STAGES = [3, 4, 5, 6, 7];
 export const MATCHES = 7;                        // a fixed run: five rounds, room for one stumble and a wildcard
@@ -19,6 +19,13 @@ const SQUAD_NAMES = ['Blue Rebels', 'Last Light', 'Zero Hour', 'Wildcards', 'Und
 const rnd = () => RNG((Math.random() * 1e9) >>> 0);
 
 // ---------------------------------------------------------------- experience and levels
+// your player's growth: a win pays 8, a loss 4, a big performance up to 3 more -- worth more the further you go.
+// One growth point = 3 stat points to spend. Tuned so the finish decides the rank you graduate at (see FINISH).
+export const RUNG_K = [1, 1.3, 1.6, 1.7, 2.6];
+export function heroGrowth(rung, win, rating = 6.4) {
+  const perf = rating >= 7.5 ? 3 : rating >= 7 ? 2 : rating >= 6.5 ? 1 : 0;
+  return { g: ((win ? 8 : 4) + perf) * RUNG_K[Math.min(rung, RUNG_K.length - 1)], perf };
+}
 export const XP_NEED = lv => 60 + 8 * lv;          // experience from level lv to lv + 1
 export const POINTS_PER_LEVEL = 8;
 export const BREAKTHROUGH_EVERY = 5, BREAKTHROUGH_POINTS = 5;
@@ -43,6 +50,7 @@ const USE = {
   save: ['save', 'reaction'], catch: ['catch'], punch: ['block'], smother: ['position'], claim: ['catch', 'position'],
 };
 function usageGrowth(p, events) {
+  if (p.locked) return {};                                 // stats lock at graduation
   const keys = p.role === 'GK' ? GK_STATS : OUTFIELD_STATS, n = {};
   for (const e of events || []) {
     if (e.player !== p.id) continue;
@@ -154,7 +162,7 @@ function levelRewards(p, ups, log, r) {
   for (const lv of ups) {
     const brk = lv % BREAKTHROUGH_EVERY === 0;
     const pts = POINTS_PER_LEVEL + (brk ? BREAKTHROUGH_POINTS : 0);
-    if (p.hero) p.points = (p.points || 0) + pts; else grow(p, pts - 1, r);
+    if (!p.hero && !p.locked) grow(p, pts - 1, r);                  // the hero's points come from results (afterMatch)
     log.push({ p, lv, breakthrough: brk });
   }
 }
@@ -198,6 +206,7 @@ export function afterMatch(W, res, ourSide) {
     out.xp[p.id] = Math.round(xp);
     const ups = addXP(p, Math.round(xp));
     if (played.has(p.id)) { const u = usageGrowth(p, res.events); if (p.hero) out.usage = u; }
+    if (p.hero) { const hg = heroGrowth(rung, win, rt); const pts = Math.round(hg.g * 3); p.points = (p.points || 0) + pts; out.heroPts = pts; out.perf = hg.perf; }
     levelRewards(p, ups, out.levels, r);
     if (p.hero) fixLoadout(p, overall(p));
     if (overall(p) > before) out.grew.push({ p, d: overall(p) - before });
@@ -230,8 +239,8 @@ export function afterMatch(W, res, ourSide) {
       const mates = run.squad.filter(p => !p.hero).sort((a, b) => overall(b) - overall(a));
       if (mates.length) { const gone = mates[r() < 0.6 ? 0 : r.int(0, mates.length - 1)]; run.squad = run.squad.filter(p => p !== gone); out.taken = gone; }
       if (final) { run.finish = 4; run.phase = 'graduation'; out.bracket = 'runner-up'; return out; }
-      if (rung === 0 || run.second) { run.finish = run.second ? run.lostAt : 0; run.phase = 'graduation'; out.bracket = 'out'; return out; }
-      run.lostAt = rung; run.second = true; run.stage = rung - 1; out.bracket = 'second';
+      if (rung === 0 || run.second || run.usedSecond) { run.finish = run.second ? run.lostAt : rung; run.phase = 'graduation'; out.bracket = 'out'; return out; }
+      run.lostAt = rung; run.second = true; run.usedSecond = true; run.stage = rung - 1; out.bracket = 'second';
     }
     run.phase = 'lobby';
   }
@@ -257,7 +266,7 @@ export function draftPick(run, p, W) {
 
 // spend a hero's points on a stat: cost depends on the build (see builds.js)
 export function spendPoint(p, stat) {
-  if (!p) return false;
+  if (!p || p.locked) return false;
   const c = pointCost(p, stat);
   if (!isFinite(c) || (p.points || 0) < c) return false;
   p.stats[stat] = (p.stats[stat] || 50) + 1; p.points -= c; fixLoadout(p, overall(p)); return true;
@@ -265,20 +274,28 @@ export function spendPoint(p, stat) {
 
 // graduation: survivors found a club, join one, or wait in the pool
 export function graduate(W, how, { name, clubId } = {}) {
-  const run = W.run, players = run.squad.map(p => ({ ...p, rookie: false }));
+  const run = W.run, all = run.squad.map(p => ({ ...p, rookie: false, locked: true, points: 0 }));
+  // the B cut: nobody under B (70) is signed -- your own player included
+  const players = all.filter(p => overall(p) >= B_CUT);
+  (W.released = W.released || []).push(...all.filter(p => overall(p) < B_CUT).map(p => p.name));
   W.clubs = W.clubs || []; W.pool = W.pool || [];
   // graduation day: every S-rank graduate gets one last, slim chance to awaken
   const r = rnd(); W.news = W.news || [];
   for (const p of players) if (!p.sss && overall(p) >= 90 && r() < SSS_CHANCE * 1.7) { p.sss = sssFor(p); W.news.push(`AWAKENING! ${p.name} graduated with an SSS skill.`); (W.lastAwaken = W.lastAwaken || []).push(p.id); }
-  (W.runs = W.runs || []).push({ name: run.name, record: run.record, hero: players.find(p => p.hero)?.name, survivors: players.length });
+  (W.runs = W.runs || []).push({ name: run.name, record: run.record, hero: all.find(p => p.hero)?.name, survivors: players.length, finish: run.finish });
+  if (!players.length) how = 'none';
   if (how === 'club') {
+    // a new club: the graduates plus B-rank signings to make up a squad of ten
+    const fill = RNG(run.seed + 5), kit = run.kit;
+    while (players.length < 10) { const ro = ['GK', 'CB', 'CB', 'FB', 'CM', 'CM', 'W', 'ST', 'AM', 'DM'][players.length]; const q = makePlayer(fill, players.some(x => x.role === 'GK') && ro === 'GK' ? 'CB' : ro, 72, kit, 20 + players.length); liftToB(q, fill); q.locked = true; players.push(q); }
     const id = 1000 + W.clubs.length + (W.runs.length * 10);
     const t = { id, name: name || run.name, short: (name || run.name).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(), kit: run.kit, crest: run.crest,
       formation: formationsFor(Math.min(11, Math.max(2, players.length)))[0], mentality: 'balanced', players, lineup: [], budget: 0, mine: true };
     autoLineup(t); t.lineup = t.lineup.slice(0, 11); W.clubs.push(t);
   } else if (how === 'join') {
-    const t = W.clubs.find(c => c.id === clubId); if (t) { t.players.push(...players); fitClub(t); }
-  } else W.pool.push(...players);
+    const t = W.clubs.find(c => c.id === clubId) || (W.teams || []).find(c => c.id === clubId);
+    if (t) { t.players.push(...players); if (W.clubs.includes(t)) fitClub(t); else autoLineup(t); }
+  } else if (how === 'pool') W.pool.push(...players);
   W.run = null;
 }
 // a club picks the biggest shape it can field (up to the format, 11 by default) from fit, uninjured players

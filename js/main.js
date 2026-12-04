@@ -1,6 +1,6 @@
 // SoccerPros — app shell, screens, saving.
 import { RNG, newWorld, table, autoLineup, overall, rating, grade, OUTFIELD_STATS, OUTFIELD_LABELS, GK_STATS, GK_LABELS,
-  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, makePlayer, SQUAD_ROLES, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS, as7 } from './data.js';
+  FORMATIONS, LEGACY_FORMATION, formationRoles, formationsFor, ROLE_GROUP, unlockedMoves, prettyMove, KIT_COLOURS, PATTERNS, teamStrength, syncPID, makePlayer, SQUAD_ROLES, HAIR_COL, BOOTS, SKIN, MOVE_UNLOCKS, as7, liftToB, B_CUT } from './data.js';
 import { crestImage } from './sprites.js';
 import { keepAwake } from './awake.js';
 import { VERSION, BUILD } from './version.js';
@@ -386,7 +386,7 @@ function campaignCreate(s) {
     s.innerHTML = '';
     s.append(el('div', { class: 'panel campintro' }, el('h2', {}, 'The Academy'),
       el('p', {}, 'Create one player. 96 hopefuls, 32 teams of three in a 3v3 cage — every round halves the field and adds a man: 4v4, 5v5, 6v6 and a 7v7 final. You control only your own player; your team-mates have minds of their own. ',
-        el('b', {}, 'Win'), ' and you sign one player from the team you beat. ', el('b', {}, 'Lose'), ' and the winners might sign you — on your rating and the plays you made. If not, they take a team-mate: from 4v4 up you drop a rung into a second chance (win it and you are back as a wildcard); at 3v3 the run is over. How far you go decides the rank you graduate at — and anyone under B is never signed.')));
+        el('b', {}, 'Win'), ' and you sign one player from the team you beat. ', el('b', {}, 'Lose'), ' and the winners might sign you — on your rating and the plays you made. If not, they take a team-mate: from 4v4 up you drop a rung into a second chance (win it and you are back as a wildcard); at 3v3 the run is over. How far you go decides the rank you graduate at (champions reach A+ to S, and a perfect run can hit 100) — anyone under B is never signed, and stats lock at graduation.')));
     const roleRow = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Position'),
       ...CAMP.ROLES.map(ro => el('button', { class: 'small' + (heroDraft.role === ro ? ' on' : ''), onclick: () => { const nm = heroDraft.name, lk = heroDraft.look; heroDraft = CAMP.newHero(ro); heroDraft.name = nm; heroDraft.look = lk; draw(); } }, ro)));
     const labels = heroDraft.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
@@ -448,19 +448,26 @@ function campaignGraduate(s) {
     el('h3', {}, CAMP.FINISH[run.finish ?? run.top ?? 0]),
     el('p', {}, `${run.name}: ${wins} win${wins === 1 ? '' : 's'} from ${run.record.length}, furthest ${CAMP.STAGES[run.top || 0]}v${CAMP.STAGES[run.top || 0]}. ${run.squad.length} player${run.squad.length === 1 ? '' : 's'} graduate.`),
     el('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, ...run.record.map(r => el('span', { class: 'pill ' + (r.win ? 'pw' : 'pl') }, `${r.n}v${r.n} ${r.gf}-${r.ga}${r.pens ? ' (p)' : ''}`)))));
-  const grid = el('div', { class: 'pgrid' }); for (const p of run.squad) grid.append(pcard(p, t)); s.append(el('div', { class: 'panel' }, grid));
+  const hero = run.squad.find(p => p.hero), ok = run.squad.filter(p => overall(p) >= B_CUT), cut = run.squad.filter(p => overall(p) < B_CUT);
+  if (hero && (hero.points || 0) > 0) s.append(el('div', { class: 'panel', style: 'border-color:#f2c230' }, el('b', {}, 'Spend your last points now: '), 'stats lock at graduation.', heroPanel(hero, () => show('campaign'))));
+  const grid = el('div', { class: 'pgrid' }); for (const p of run.squad) grid.append(el('div', { style: overall(p) < B_CUT ? 'opacity:0.45' : '' }, pcard(p, t), overall(p) < B_CUT ? el('div', { class: 'dim', style: 'text-align:center' }, 'under B: not signed') : ''));
+  s.append(el('div', { class: 'panel' }, el('h2', {}, 'The class'), el('p', { class: 'dim' }, `Only B (${B_CUT}) and above get signed. Stats lock at graduation.`), grid));
+  if (hero && overall(hero) < B_CUT) s.append(el('div', { class: 'panel', style: 'border-color:#e5484d' }, el('h2', {}, 'No club signs you'),
+    el('p', {}, `${hero.name} graduates at ${overall(hero)} — under B. It's a competitive league: nobody signs a player under ${B_CUT}. Go again and go further.`)));
+  if (!ok.length) { s.append(el('div', { class: 'row', style: 'justify-content:center;margin:10px 0' }, el('button', { class: 'gold big', onclick: () => { CAMP.graduate(W, 'none'); save(); show('campaign'); } }, 'Start a new Academy run'))); return; }
   const nm = el('input', { class: 'rename', value: run.name, maxlength: 24 });
-  const opts = el('div', { class: 'panel' }, el('h2', {}, 'Where do they go?'),
+  const opts = el('div', { class: 'panel' }, el('h2', {}, `Where do the ${ok.length} go?`), cut.length ? el('p', { class: 'dim' }, `${cut.map(p => p.name).join(', ')} ${cut.length === 1 ? 'is' : 'are'} released.`) : '',
     el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, el('span', { class: 'dim' }, 'New club name'), nm,
       el('button', { class: 'gold', onclick: () => { CAMP.graduate(W, 'club', { name: nm.value.trim() || run.name }); save(); show('clubs'); } }, 'Found a new club')));
-  if ((W.clubs || []).length) opts.append(el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin-top:8px' }, el('span', { class: 'dim' }, 'Or join'),
-    ...W.clubs.map(c => el('button', { onclick: () => { CAMP.graduate(W, 'join', { clubId: c.id }); save(); show('clubs'); } }, c.name))));
+  const joinable = [...(W.clubs || []), ...W.teams];
+  opts.append(el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:8px' }, el('span', { class: 'dim' }, 'Or sign for'),
+    ...joinable.map(c => el('button', { class: 'small', onclick: () => { CAMP.graduate(W, 'join', { clubId: c.id }); save(); show(W.clubs.some(x => x.id === c.id) ? 'clubs' : 'home'); } }, c.name))));
   opts.append(el('div', { style: 'margin-top:8px' }, el('button', { class: 'small', onclick: () => { CAMP.graduate(W, 'pool'); save(); show('clubs'); } }, 'Send them to the free pool')));
   s.append(opts);
 }
 function screenClubs(s) {
   const clubs = W.clubs || [], pool = W.pool || [];
-  s.append(el('div', { class: 'panel' }, el('h2', {}, 'My clubs'), el('p', { class: 'dim' }, 'Clubs built from Academy graduates. Your players keep earning experience here (full-size matches pay the most), so this is where a star becomes a 100. No subs and no rest days: players only recover when they sit a match out. Run the Academy again to add players.')));
+  s.append(el('div', { class: 'panel' }, el('h2', {}, 'My clubs'), el('p', { class: 'dim' }, 'Clubs built from Academy graduates. Graduates are what the Academy made them: stats lock at graduation, so a 100 has to be earned in the Academy. You control the whole team here. Run the Academy again to add players.')));
   if (W.lastAwaken && W.lastAwaken.length) {
     const ps = (W.clubs || []).flatMap(c => c.players).concat(W.pool || []).filter(p => W.lastAwaken.includes(p.id));
     s.append(el('div', { class: 'panel sssawake' }, ...ps.map(p => el('div', {}, el('b', {}, 'AWAKENING! '), `${p.name} graduated with an SSS skill: `, sssChip(p, true)))));
@@ -1234,6 +1241,8 @@ async function boot(fresh = false) {
   const raw = !fresh && localStorage.getItem(SAVE);
   W = raw ? JSON.parse(raw) : newWorld((Math.random() * 1e9) >>> 0);
   syncPID(W); migrate11(W);
+  // one-time: every league and club squad is B (70) or better
+  if (!W.bCut) { W.bCut = true; let n = 0; for (const t of [...(W.teams || []), ...(W.clubs || [])]) for (const p of t.players) if (liftToB(p)) n++; if (n && W.myTeam != null) (W.news = W.news || []).push(`The league is B-rank and up now: ${n} players were brought up to standard.`); }
   // a league with a legend or two: at most two S-rank players across the league hold an SSS skill
   if (!W.sssSeeded) {
     W.sssSeeded = true;
