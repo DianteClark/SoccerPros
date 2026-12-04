@@ -8,6 +8,7 @@ import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, HAIR_SHAPES } from '
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
 import { ARENAS } from './engine.js';
+import { TacticsUI } from './tacticsui.js';
 import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions, ABILITY_BY_ID } from './abilities.js';
 import { EGO, SSS, egoKind, sssFor, egoStatFor } from './ego.js';
 import { BUILDS, buildsFor, buildOf, pointCost, isCore, TRAITS, activeOptions, passiveOptions, fixLoadout, slotCount, slotDesc, lockedTraits } from './builds.js';
@@ -272,7 +273,16 @@ function screenGuide(s) {
   const bands = GRADES_INFO.map(([g, lo, hi]) => el('div', { class: 'row', style: 'gap:8px' }, gradeEl(lo), el('span', {}, `${g}: ${lo}–${hi}`)));
   const sec = (title, rows) => el('div', { class: 'panel' }, el('h2', {}, title),
     ...rows.map(([k, name, what, who]) => el('div', { class: 'guiderow' }, el('b', {}, name), el('div', {}, what), el('div', { class: 'dim' }, 'Key for: ', who))));
+  const how = [
+    ['Turns', 'The sides take turns. In yours, every player can get one order; anyone you leave alone keeps the team shape when you press End turn. A half is 16 turns each.'],
+    ['Moving', 'Tap a player, then a highlighted square. Speed decides how far he goes (1–3 squares; tired players go less far). Keepers stay in their box.'],
+    ['On the ball', 'The man on the ball can dribble (tap a square), then pass, play a long ball or shoot. A team-mate who receives a pass can play it on in the same turn — up to three passes.'],
+    ['Odds', 'Every option shows its chance first: green is safe, yellow a risk, red a gamble. Dribbles are challenged by the best defender next to the path; passes can be cut out by anyone near the line; long balls are contested where they land.'],
+    ['Defending', 'A defender next to the ball carrier can Tackle. Beaten defenders sit out the next turn. Losing the ball ends your turn at once.'],
+    ['Stats & abilities', 'Dribble and Speed beat Defense; Pass decides how far and how safely the ball travels; Shoot against the keeper\'s Save and Reaction decides a shot. Abilities fire when a player has the spirit for them and swing the odds; SSS players get one awakened shot a match.'],
+  ];
   s.append(
+    el('div', { class: 'panel' }, el('h2', {}, 'How a match works'), ...how.map(([k, t]) => el('div', { class: 'guiderow' }, el('b', {}, k), el('div', {}, t)))),
     el('div', { class: 'panel' }, el('h2', {}, 'Stats guide'),
       el('p', {}, 'Every player has six stats shown on their hexagon. Outfield players and goalkeepers use completely different sets. Each stat gets a rank, and so does the overall (the average of all six).'),
       el('div', { class: 'grid2' }, el('div', {}, ...bands.slice(0, 4)), el('div', {}, ...bands.slice(4)))),
@@ -846,8 +856,9 @@ async function screenMatch(s, { watch, fixture = null }) {
   } });
   const feed = el('div', { class: 'feed' });
   let finished = false;
+  let tui = null;
   const finish = res => {
-    if (finished) return; finished = true;
+    if (finished) return; finished = true; if (tui) { tui.destroy(); tui = null; }
     if (!nf.exhibition && !nf.campaign) applyLive(res, nf.home, nf.away); commit(res); res.reel = lm; lm.keepAfterStop = true; showResult(s, nf, res);
   };
   const speedBtns = [1, 2, 4].map(k => el('button', { class: 'small' + (k === 1 ? ' on' : ''), onclick: e => {
@@ -875,6 +886,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   s.append(cv, bar, mgrid, ticker, pauseBadge);
   const SHOW = new Set(['vision', 'link', 'solo', 'gauntlet', 'beaten', 'zone', 'ego', 'sss', 'sss_chain', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, nf.home, nf.away, seed, {
+    tactics: true,
     weatherSeed: fixtureSeed, arena: nf.arena || null, wx: nf.wx || null,
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
@@ -929,6 +941,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   const mgrTimer = setInterval(() => { if (subOut == null) drawMgr(); }, 1500);
   drawMgr();
   view = lm; window.__lm = lm;
+  tui = new TacticsUI(lm, mySide, s); window.__tui = tui;
   // ---- pre-match: line-ups, conditions and key men while the players are dressed
   cv.style.display = 'none'; bar.style.display = 'none';
   const Wx = lm.E.weather;

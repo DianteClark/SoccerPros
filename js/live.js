@@ -6,6 +6,7 @@ import { dirFromVec, toneRGB } from './sprites.js';
 import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { EGO, SSS } from './ego.js';
 import { ARENAS } from './engine.js';
+import { TacticsEngine } from './tactics.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
 import { nesReady, nesAtlas, nesRef, nesLook, nesPrefetch, NES_BASE, NES_LIVE, setTint, nesTrim, nesTick, nesTouch, nesTouchAll, nesMemory, nesFlats } from './nes3.js';
@@ -306,7 +307,8 @@ function official(id, skin, kitCol = 3) {
 
 // ---------------------------------------------------------------- the view
 export class LiveMatch {
-  constructor(canvas, home, away, seed, { onEvent, onDone, crests, human = -1, knockout = false, week = null, weatherSeed = null, arena = null, wx = null } = {}) {
+  constructor(canvas, home, away, seed, opts = {}) {
+    const { onEvent, onDone, crests, human = -1, knockout = false, week = null, weatherSeed = null, arena = null, wx = null } = opts;
     this.crests = crests || [];
     this.audio = new MatchAudio();
     // phones get a closer camera (fewer metres on screen, bigger players)
@@ -316,7 +318,8 @@ export class LiveMatch {
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
     nesTrim();                                                     // last match's recoloured sheets are not needed any more
-    this.E = new Engine(home, away, seed, { human, knockout, week, deferCuts: true, weatherSeed, arena, wx });
+    const eo = { human, knockout, week, deferCuts: true, weatherSeed, arena, wx, onTurn: opts.onTurn };
+    this.E = opts.tactics ? new TacticsEngine(home, away, seed, eo) : new Engine(home, away, seed, eo);
     this.week = week;
     setPitch(sizeOf(home, away));
     this.pitch = drawPitch(home, away);
@@ -593,6 +596,7 @@ export class LiveMatch {
   skip() {
     this.stop();
     const E = this.E;
+    if (E.tactics) { E.finishInstant(); this.flushEvents(); return E.result(); }
     let guard = 0;
     while (!E.done && guard++ < 500000) { E.clearHighlight(); E.step(STEP * 2); }
     this.flushEvents();
@@ -1232,6 +1236,11 @@ export class LiveMatch {
 
   updateCamera(dt) {
     const E = this.E, b = E.ball, c = this.cam;
+    // turn-based planning: the player drives the camera (drag to pan); it eases to where he points it
+    if (this.freeCam && this.camAim) {
+      const k = Math.min(1, dt * 10); c.x += (this.camAim.x - c.x) * k; c.y += (this.camAim.y - c.y) * k; c.vx = c.vy = 0;
+      this.zoomK = (this.zoomK || 1) + (1 - (this.zoomK || 1)) * k; return;
+    }
     // ---- where the ball will be: its spot, led a little along its flight (the ball is the subject, always)
     const k = 1 - Math.exp(-dt / 0.3);
     this.cvx = (this.cvx || 0) + (b.vx - (this.cvx || 0)) * k; this.cvy = (this.cvy || 0) + (b.vy - (this.cvy || 0)) * k;
@@ -1846,7 +1855,7 @@ export class LiveMatch {
   viewOffsetRaw() {
     const sl = this.slack || [0, 0], sf = this.safe || { l: 0, r: 0 };
     // the pitch image bounds the camera, except when the ball itself is beyond it: then it pans as far as needed
-    const b = this.E.ball, W = this.VW - (this.padR || 0), bx = sx(b.x), byy = sy(b.y) - zpx(b.z), m = 40;
+    const b = this.E.ball, W = this.VW - (this.padR || 0), m = 40, fc = this.freeCam, bx = fc ? sx(this.cam.x) : sx(b.x), byy = fc ? sy(this.cam.y) : sy(b.y) - zpx(b.z);
     const xmin = Math.min(-Math.max(sl[0], sf.l), bx - m), xmax = Math.max(this.pitch.width - this.VW + Math.max(sl[0], sf.r), bx - W + m);
     const ymin = Math.min(-sl[1], byy - m), ymax = Math.max(this.pitch.height - this.VH + sl[1], byy - this.VH + m);
     const ox = Math.round(Math.max(xmin, Math.min(xmax, sx(this.cam.x) - W / 2)));
@@ -1856,7 +1865,7 @@ export class LiveMatch {
   viewOffset() {
     const sl = this.slack || [0, 0], sf = this.safe || { l: 0, r: 0 };
     // the pitch image bounds the camera, except when the ball itself is beyond it: then it pans as far as needed
-    const b = this.E.ball, W = this.VW - (this.padR || 0), bx = sx(b.x), byy = sy(b.y) - zpx(b.z), m = 40;
+    const b = this.E.ball, W = this.VW - (this.padR || 0), m = 40, fc = this.freeCam, bx = fc ? sx(this.cam.x) : sx(b.x), byy = fc ? sy(this.cam.y) : sy(b.y) - zpx(b.z);
     const xmin = Math.min(-Math.max(sl[0], sf.l), bx - m), xmax = Math.max(this.pitch.width - this.VW + Math.max(sl[0], sf.r), bx - W + m);
     const ymin = Math.min(-sl[1], byy - m), ymax = Math.max(this.pitch.height - this.VH + sl[1], byy - this.VH + m);
     const ox = Math.round(Math.max(xmin, Math.min(xmax, sx(this.cam.x) - W / 2)));
@@ -1867,6 +1876,18 @@ export class LiveMatch {
   drawScene() {
     const main = this.g, E = this.E, b = E.ball, zk = this.replay ? (this.replay.zk || 1) : (this.zoomK || 1);
     let g = main;
+    // planning view (turn-based): pulled back to see the shape -- the world is drawn on a bigger canvas and scaled down
+    const zo = !this.replay && !this._inZo && this.freeCam && this.planZoom && this.planZoom < 0.999 ? this.planZoom : 0;
+    if (zo) {
+      const W2 = Math.ceil(this.VW / zo), H2 = Math.ceil(this.VH / zo);
+      if (!this.wo || this.wo.width !== W2 || this.wo.height !== H2) { this.wo = document.createElement('canvas'); this.wo.width = W2; this.wo.height = H2; this.wog = this.wo.getContext('2d'); this.wog.imageSmoothingEnabled = false; }
+      const vw = this.VW, vh = this.VH; this.VW = W2; this.VH = H2; this.g = this.wog; this._inZo = true;
+      try { this.drawScene(); } finally { this.VW = vw; this.VH = vh; this.g = main; this._inZo = false; }
+      main.imageSmoothingEnabled = true; main.drawImage(this.wo, 0, 0, W2, H2, 0, 0, this.VW, this.VH); main.imageSmoothingEnabled = false;
+      this.zoOut = zo; this.drawHudTail(main, main);
+      return;
+    }
+    this.zoOut = 0;
     if (zk > 1.004) {                    // action zoom: draw the world off-screen, then blow up the middle of it
       if (!this.wc || this.wc.width !== this.VW || this.wc.height !== this.VH) { this.wc = document.createElement('canvas'); this.wc.width = this.VW; this.wc.height = this.VH; this.wcg = this.wc.getContext('2d'); this.wcg.imageSmoothingEnabled = false; }
       g = this.wcg;
@@ -1876,6 +1897,8 @@ export class LiveMatch {
     g.drawImage(this.pitch, -ox, -oy);
     const cf = this.excite > 0 ? (Math.floor(this.t * 8) & 1) : Math.floor(this.t * 1.3 + 0.5) % 7 === 0 ? 1 : 0;
     this.drawStands(g, ox, oy, cf);
+    this.lastO = [ox, oy];
+    if (this.overlayUnder) this.overlayUnder(g, ox, oy);
     // depth-sorted scene: players, officials, ball, near goal frames
     const items = [];
     for (const pl of E.players) items.push({ y: pl.y, pl });
@@ -1966,12 +1989,17 @@ export class LiveMatch {
     this.drawFX(g, ox, oy);
     this.drawAbilityFX(g, ox, oy);
     this.drawAtmosphere(g, ox, oy);
+    if (this.overlayOver) this.overlayOver(g, ox, oy);
     if (g !== main) {
       const w = this.VW / zk, h = this.VH / zk, fx = !this.replay && this.zoomF ? this.zoomF[0] : this.VW / 2, fy = !this.replay && this.zoomF ? this.zoomF[1] : this.VH / 2;
       const x0 = Math.max(0, Math.min(this.VW - w, fx - w / 2)), y0 = Math.max(0, Math.min(this.VH - h, fy - h / 2));
       main.drawImage(this.wc, x0, y0, w, h, 0, 0, this.VW, this.VH);
       g = main;
     }
+    if (this._inZo) return;
+    this.drawHudTail(main, g);
+  }
+  drawHudTail(main, g) {
     const H = this.hudG;
     if (H) {
       H.clearRect(0, 0, this.hudW, this.hudH);
