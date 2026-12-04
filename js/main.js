@@ -279,6 +279,9 @@ function screenGuide(s) {
     ['Real time', 'Who gets where first decides it: a pass can be cut out by anyone who reaches its path, a ball lands with whoever gets there, a presser who catches the carrier forces a clash.'],
     ['Clashes', 'Carrier meets defender: a face-off. Attack with Dribble, Shield or Release; defend with Tackle, Jockey or Block. Dribble beats Jockey, Shield beats Tackle, Release beats Tackle, Tackle beats Dribble, Jockey beats Shield, Block beats Release. A right read is worth +20% on top of the stats.'],
     ['Odds', 'Every option shows its chance first: green is safe, yellow a risk, red a gamble.'],
+    ['Ego', 'B rank and up: once a match, Ego ⚡ lets the man on the ball act twice — carry it to a square, then pass or shoot from there.'],
+    ['Overtake', 'An Egoist next to the ball can take it off his own team-mate and go himself. It costs team chemistry (passing suffers). Opponents do it too.'],
+    ['SSS', 'Academy only: an S-rank player can awaken in a big moment, once in his career — Flow (two actions, skips the first clash, unblockable shot), Domain (a huge zone, wins the close ones) or the Wall. It lasts three phases, then he is spent.'],
     ['Stats & abilities', 'Dribble and Speed against Defense decide clashes; Pass decides how far and how safely the ball travels; Shoot against the keeper\'s Save and Reaction decides a shot. Abilities fire by themselves when their moment comes and the player has the spirit for them.'],
   ];
   s.append(
