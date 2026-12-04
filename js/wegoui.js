@@ -4,6 +4,8 @@
 import { LEN, WID } from './engine.js';
 import { RPS, ATT_MOVES, DEF_MOVES, PEN } from './wego.js';
 import { TIERS } from './abilities.js';
+import { PERSONAS } from './personas.js';
+const PERSONA_ICON = Object.fromEntries(Object.entries(PERSONAS).map(([k, v]) => [k, v.icon + ' ']));
 
 const PX = 16, PY = 12, M = 70;
 const sx = x => M + x * PX, sy = y => M + y * PY;
@@ -33,7 +35,7 @@ export class WegoUI {
     this.bHold = mk('Hold', '', () => this.order({ kind: 'hold' }));
     this.bCome = mk('Come', 'hot', () => this.order({ kind: 'come' }));
     this.bNarrow = mk('Narrow', '', () => this.order({ kind: 'narrow' }));
-    this.bSkip = mk('Skip', '', () => { this.E.setOrder(this.cur, null); this.cur.skip = true; this.next(); });
+    this.bSkip = mk('Keep', '', () => { this.E.setOrder(this.cur, null); this.cur.skip = true; this.next(); });
     this.bZoom = mk('🔍', '', () => { lm.planZoom = lm.planZoom < 0.999 ? 1 : 0.62; this.bZoom.classList.toggle('on', lm.planZoom < 1); });
     this.bGo = mk('Go ▶', 'primary', () => { this.E.submit(); });
     lm.planZoom = 0.62; this.bZoom.classList.add('on');
@@ -56,10 +58,12 @@ export class WegoUI {
       const r = cv.getBoundingClientRect(), k = lm.VW / r.width / (lm.zoOut || 1), [ox, oy] = lm.lastO || [0, 0];
       this.tap(((e.clientX - r.left) * k + ox - M) / PX, ((e.clientY - r.top) * k + oy - M) / PY);
     });
+    this.banner = document.createElement('div'); this.banner.className = 'banner'; host.append(this.banner);
+    this.seenEv = this.E.events.length;
     this.wasPlanning = false;
     this.tick = setInterval(() => this.refresh(), 100);
   }
-  destroy() { clearInterval(this.tick); for (const n of [this.bar, this.tip, this.timer, this.face]) n.remove(); this.lm.overlayUnder = this.lm.overlayOver = null; }
+  destroy() { clearInterval(this.tick); for (const n of [this.bar, this.tip, this.timer, this.face, this.banner]) n.remove(); this.lm.overlayUnder = this.lm.overlayOver = null; }
   planning() { const E = this.E; return !E.done && E.state === 'plan' && !E.busy(); }
   mine() { return this.E.players.filter(p => p.side === this.side && this.E.ctl(p)); }        // the players you give orders to
   // the cycle: man on the ball first, then furthest forward to deepest, keeper last
@@ -74,6 +78,10 @@ export class WegoUI {
     for (let k = 1; k <= list.length; k++) { const p = list[(i + k) % list.length]; if (!plans.has(p) && !p.skip) { this.cur = p; this.focus(p); return this.refresh(); } }
     this.cur = null; this.refresh();                               // everyone has orders: Go
     if (this.E.only) setTimeout(() => { if (this.planning() && this.mine().every(q => this.E.plans[this.side].has(q))) this.E.submit(); }, 350);   // just you: go straight away
+  }
+  sugText(p) {
+    const o = this.E.suggest && this.E.suggest.get(p); if (!o) return 'no plan';
+    return { move: 'runs', dribble: 'carries it', pass: `passes to ${o.to && o.to.p.name.split(' ').pop()}`, long: `long ball to ${o.to && o.to.p.name.split(' ').pop()}`, shoot: 'shoots', press: 'presses', mark: `marks ${o.who && o.who.p.name.split(' ').pop()}`, zone: 'covers his zone', hold: 'holds', come: 'comes out', narrow: 'narrows the angle' }[o.kind] || o.kind;
   }
   focus(p) { if (this.lm.freeCam) this.lm.camAim = { x: p.x, y: p.y }; }
   setMode(m) { this.mode = this.mode === m ? null : m; this.refresh(); }
@@ -103,7 +111,22 @@ export class WegoUI {
     if (E.reach(p).some(q => q[0] === c && q[1] === r)) this.order({ kind: E.hold === p ? 'dribble' : 'move', c, r });
   }
 
+  // big moments, called out: one word, the side's colour, a pop
+  callouts() {
+    const E = this.E, evs = E.events;
+    for (; this.seenEv < evs.length; this.seenEv++) {
+      const e = evs[this.seenEv], mine = e.team === this.side;
+      const txt = { intercept: 'CUT OUT!', tackle: 'TACKLE!', block: 'BLOCKED!', save: 'SAVED!', overtake: 'OVERTAKE!', ego: 'EGO!', sss: 'AWAKENING!', call: null, goldengoal: 'GOLDEN GOAL!', overtime: 'GOLDEN GOAL TIME', shootout: 'PENALTIES!',
+        dribble: e.text && /past|dead|flows/.test(e.text) ? 'SKINNED HIM!' : e.text && /shields|holds him/.test(e.text) ? 'SHIELDED!' : null, shot: 'WIDE!', pen: e.text && /SAVES/.test(e.text) ? 'SAVED!' : 'MISSED!' }[e.type];
+      if (!txt) continue;
+      this.banner.textContent = txt; this.banner.className = 'banner show ' + (mine ? 'good' : 'bad');
+      clearTimeout(this.bannerT); this.bannerT = setTimeout(() => { this.banner.className = 'banner'; }, 1100);
+      if (['tackle', 'block', 'save', 'intercept'].includes(e.type) && this.lm.speed <= 2) this.lm.shake = Math.max(this.lm.shake || 0, 0.18);
+      try { if (e.type === 'save' || e.type === 'shot') this.lm.audio.ooh(); else if (e.type === 'tackle' || e.type === 'block') this.lm.audio.kick(0.6); } catch (er) { /* no audio */ }
+    }
+  }
   refresh() {
+    this.callouts();
     const E = this.E, lm = this.lm, plan = this.planning();
     const was = this.wasPlanning; this.wasPlanning = plan;
     if (plan && !was) {                                            // a new plan phase: start the cycle at the man on the ball
@@ -126,16 +149,16 @@ export class WegoUI {
     if (p && p.gk) show(this.bPress, false); show(this.bGo, plan);
     this.bPass.classList.toggle('on', this.mode === 'pass'); this.bLong.classList.toggle('on', this.mode === 'long');
     this.bMark.classList.toggle('on', this.mode === 'mark'); this.bZone.classList.toggle('on', this.mode === 'zone');
-    if (carrier) this.bShoot.textContent = `Shoot ${pct(E.shotOdds(p).p)}`;
+    if (carrier) { const sp = E.shotOdds(p).p; this.bShoot.textContent = `Shoot ${pct(sp)}`; this.bShoot.style.background = sp >= 0.3 ? '#00a800' : sp >= 0.15 ? '#b88800' : '#a80020'; }
     const n = E.phasesPerHalf(), k = (E.phaseNo % n) + 1, done = this.mine().filter(q => E.plans[this.side].has(q)).length;
     this.info.textContent = E.done ? 'Full-time' : E.state === 'pens' || E.so && !E.done ? `Penalties ${E.so.score[0]}-${E.so.score[1]}` : E.extra ? (plan ? `GOLDEN GOAL ${E.extra}/${E.K.GG_PHASES}` : 'Golden goal…') : plan ? `${E.half === 1 ? 'H1' : 'H2'} ${k}/${n} · ${done}/${this.mine().length}` : E.state === 'clash' ? 'Clash!' : 'Playing…';
-    this.tip.textContent = !plan ? '' : !p ? 'Everyone has orders — Go ▶' : this.mode === 'pass' || this.mode === 'long' ? `${p.p.name}: tap a team-mate`
+    this.tip.textContent = !plan ? '' : !p ? 'All set — Go ▶' : this.mode === 'pass' || this.mode === 'long' ? `${p.p.name}: tap a team-mate`
       : this.mode === 'call' ? `${p.p.name}: tap the square to run into — he'll shout for the ball`
       : this.mode === 'mark' ? `${p.p.name}: tap the man to mark` : this.mode === 'zone' ? `${p.p.name}: tap the square to cover`
       : p.gk && !carrier ? `${p.p.name} (keeper): Hold his line, Come for the ball, or Narrow the angle`
       : this.thenFor === p ? `EGO: ${p.p.name} carries it there — now Pass, Long or Shoot from the end of the run`
       : this.egoMode && carrier ? `EGO: tap the square he carries it to (then he gets a second action)`
-      : carrier ? `${p.p.name} has the ball: tap a square to dribble, or pass / shoot` : `${p.p.name}: tap a square to move, an opponent to mark — or Skip`;
+      : carrier ? `${p.p.name} has the ball (${this.sugText(p)}): tap a square to dribble, or pass / shoot` : `${p.p.name}: ${this.sugText(p)} — tap a square to move, an opponent to mark, or Keep`;
     // the timer
     const left = plan ? E.planLeft() / E.K.PLAN_T : 0;
     this.timer.style.display = plan && E.human >= 0 ? '' : 'none';
@@ -169,7 +192,7 @@ export class WegoUI {
       const iWon = (F.att.side === this.side) === F.won;
       this.face.innerHTML = '';
       this.face.append(div('facehead', `${NAMES[mine]} vs ${NAMES[his]}`),
-        div('faceread ' + (rd > 0 ? 'good' : rd < 0 ? 'bad' : ''), rd > 0 ? 'READ IT! +20%' : rd < 0 ? 'READ WRONG −20%' : 'No read'),
+        div('faceread stamp ' + (rd > 0 ? 'good' : rd < 0 ? 'bad' : ''), rd > 0 ? 'READ IT!' : rd < 0 ? 'READ WRONG' : 'NO READ'),
         div('faceres ' + (iWon ? 'good' : 'bad'), `${pct(F.att.side === this.side ? F.p : 1 - F.p)} → ${iWon ? 'WON' : 'LOST'}`));
       this.face.style.display = '';
     }
@@ -187,13 +210,15 @@ export class WegoUI {
     this.face.append(div('facehead', `${mineAtt ? '⚡' : '🛡'} ${me.p.name}  vs  ${him.p.name}`));
     const tags = [C.att, C.def].map(q => (q.ab || []).filter(a => a.cat === (q === C.att ? 'dribble' : 'defend') && q.spirit >= (TIERS[a.tier] || {}).cost).map(a => `${q.p.name.split(' ').pop()}: ${a.name} (${a.tier})`)).flat();
     if (tags.length) this.face.append(div('faceab', '✦ ' + tags.join(' · ')));
+    { const [fav, w] = E.favourite(him, !mineAtt), P = (PERSONA_ICON[him.p.persona] || '');
+      this.face.append(div('facelean', `${P}${him.p.name.split(' ').pop()} leans ${NAMES[fav]} (${Math.round(w * 100)}%)`)); }
     const theirs = mineAtt ? DEF_MOVES : ATT_MOVES;
     const base = theirs.reduce((t, o) => t + (mineAtt ? E.clashOdds(C.att, C.def, 'dribble', o).p : 1 - E.clashOdds(C.att, C.def, o, 'tackle').p), 0) / 3;
     const bl = div('facebase', ''); bl.innerHTML = `Before the read: <span style="color:${col(base)}">${pct(base)}</span> · right read +20%, wrong −20%`; this.face.append(bl);
     const row = div('facerow', '');
     for (const m of moves) {
       const b = document.createElement('button'); b.className = 'facebtn';
-      b.innerHTML = `<b>${NAMES[m]}</b><i>${HINT[m]}</i><i class="lose">${LOSE[m]}</i>`;
+      b.innerHTML = `<b>${NAMES[m]}</b><i>${HINT[m]}</i>`;
       b.onclick = () => { mineAtt ? E.pickClash(m, null) : E.pickClash(null, m); };
       row.append(b);
     }
@@ -217,19 +242,21 @@ export class WegoUI {
       if (!this.mode || this.mode === 'zone' || this.mode === 'call') for (const [c, r] of (this.mode === 'zone' ? allCells(E) : E.reach(p))) {
         const [cx, cy, cw, ch] = this.cellRect(c, r, ox, oy);
         let fill = 'rgba(90,170,255,0.24)';
-        if (E.hold === p && !this.mode) fill = hexA(col(E.dribbleRisk(p, E.pathTo(p, c, r)).keep), 0.28);
+        if (E.hold === p && !this.mode) { const n = E.threats(p, c, r); fill = hexA(n === 0 ? '#3ecf6e' : n === 1 ? '#f2c230' : '#e5484d', 0.28); }
         if (this.mode === 'zone') fill = 'rgba(255,255,255,0.06)';
         g.fillStyle = fill; g.fillRect(cx + 2, cy + 2, cw - 4, ch - 4);
       }
     }
     // the plan so far: arrows for runs, lines for passes and marks, rings for zones
+    // suggested orders (what he does if you leave him) faint; your own orders bright
+    if (E.suggest) { g.globalAlpha = 0.4; for (const [q, o] of E.suggest) if (!E.plans[this.side].has(q)) this.drawOrder(g, q, o, ox, oy, q === p); g.globalAlpha = 1; }
     for (const [q, o] of this.E.plans[this.side]) this.drawOrder(g, q, o, ox, oy, q === p);
     g.restore();
   }
-  drawOrder(g, q, o, ox, oy, hot) {
+  drawOrder(g, q, o, ox, oy, hot, tint = null) {
     const E = this.E, x0 = sx(q.x) - ox, y0 = sy(q.y) - oy - 4;
     g.lineWidth = hot ? 2 : 1.25; g.setLineDash([]);
-    const arrow = (x1, y1, colr, dash) => { g.strokeStyle = colr; g.setLineDash(dash || []); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]);
+    const arrow = (x1, y1, colr, dash) => { colr = tint || colr; g.strokeStyle = colr; g.setLineDash(dash || []); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]);
       const a = Math.atan2(y1 - y0, x1 - x0); g.fillStyle = colr; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - Math.cos(a - 0.4) * 6, y1 - Math.sin(a - 0.4) * 6); g.lineTo(x1 - Math.cos(a + 0.4) * 6, y1 - Math.sin(a + 0.4) * 6); g.fill(); };
     if (o.kind === 'call') { const [x, y] = E.centre(o.c, o.r); arrow(sx(x) - ox, sy(y) - oy - 4, '#3ecf6e'); g.fillStyle = '#3ecf6e'; g.font = '8px BoldPixels, monospace'; g.textAlign = 'center'; g.fillText('CALL!', sx(x) - ox, sy(y) - oy - 14); }
     else if (o.kind === 'move' || o.kind === 'dribble') {
@@ -245,7 +272,16 @@ export class WegoUI {
     else if (o.kind === 'shoot') { const gx = E.goalX(q.side); arrow(sx(gx) - ox, sy(WID / 2) - oy, '#ff8a3d'); }
   }
   drawOver(g, ox, oy) {
-    const E = this.E; if (!this.planning()) return;
+    const E = this.E;
+    if (!this.planning()) {
+      const R = E.reveal, age = R ? (E.rt || 0) - R.t : 9;
+      if (R && age < 1.4 && E.state !== 'plan') {
+        g.save(); g.globalAlpha = 1 - age / 1.4;
+        for (const [q, o] of R.orders) if (o.kind !== 'hold' && o.kind !== 'zone' && o.kind !== 'mark') this.drawOrder(g, q, o, ox, oy, false, '#ff5a7a');
+        g.restore();
+      }
+      return;
+    }
     const p = this.cur; g.save();
     const zf = this.lm._inZo ? 1 / this.lm.planZoom : 1;            // labels keep their size in the pulled-back view
     g.font = Math.round(11 * zf) + 'px BoldPixels, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -253,7 +289,7 @@ export class WegoUI {
     if (p && E.hold === p && (this.mode === 'pass' || this.mode === 'long')) {
       for (const m of E.mates(p)) { const lo = this.mode === 'long'; if (!E.inPassRange(p, m, lo)) { label('too far', sx(m.x) - ox, sy(m.y) - oy - 52, '#8a94a6'); continue; } const od = E.passOdds(p, m, lo); label(pct(od.p), sx(m.x) - ox, sy(m.y) - oy - 52, col(od.p)); }
     } else if (p && E.hold === p && !this.mode) {
-      for (const [c, r] of E.reach(p)) { const k = E.dribbleRisk(p, E.pathTo(p, c, r)).keep; if (k > 0.99) continue; const [cx, cy, cw, ch] = this.cellRect(c, r, ox, oy); label(pct(k), cx + cw / 2, cy + ch / 2, col(k)); }
+      for (const [c, r] of E.reach(p)) { const n = E.threats(p, c, r); if (!n) continue; const [cx, cy, cw, ch] = this.cellRect(c, r, ox, oy); label(n === 1 ? '1 clash' : `${Math.min(n, 2)} clashes`, cx + cw / 2, cy + ch / 2, n === 1 ? '#f2c230' : '#e5484d'); }
     }
     // who still needs an order
     for (const q of this.mine()) if (!E.plans[this.side].has(q) && q !== p) { g.fillStyle = q.skip ? 'rgba(200,200,200,0.6)' : '#ffe14d'; g.beginPath(); g.arc(sx(q.x) - ox, sy(q.y) - oy - 40, 2.5 * zf, 0, Math.PI * 2); g.fill(); }

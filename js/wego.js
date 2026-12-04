@@ -14,7 +14,7 @@ const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // ---- tuning knobs (the design spec's table): one place to change numbers after a playtest
 export const KNOBS = {
   PLAY: 3.0,            // seconds of real-time play per phase
-  PHASES: 12,           // phases per half (club 7v7)
+  PHASES: 10,           // phases per half (club 7v7)
   PLAN_T: 30,           // plan timer, seconds (full team)
   CLASH_R: 1.6,         // metres: carrier and defender this close = a clash
   MAX_CLASH: 2,         // clashes per phase
@@ -22,7 +22,9 @@ export const KNOBS = {
   STAT_K: 0.01,         // clash odds per stat point
   AI_READ: 0.6,         // how often the AI reads you right
   WINDUP: 0.3,
+  DRIB_THREAT: 1.1,     // how likely a defender within reach of a carry is to get to it
   CLASH_T: 8,           // seconds to pick in a face-off
+  SAVE_EDGE: 0.09,      // keeper save odds trimmed (goal rate dial)
   GG_PHASES: 4,         // golden-goal phases before a shootout
   SSS_P: 0.03,          // SSS awakening chance per big moment (Academy, S rank)          // seconds before a pass / shot leaves the boot
 };
@@ -62,6 +64,25 @@ export class WegoEngine extends TacticsEngine {
   // Pass: a ground pass reaches 3-7 squares; a long ball 3 more
   passRange(pl, lofted) { const r = clamp(Math.round(3 + ((pl.s.pass || 60) - 50) / 12.5), 3, 7); return lofted ? r + 3 : r; }
   inPassRange(pl, to, lofted) { return this.cdist(pl, to) <= this.passRange(pl, lofted) && (!lofted || this.cdist(pl, to) >= 2); }
+
+  // a carry's real risk: the defenders who can get to his path in a phase, each a clash he might lose
+  dribbleRisk(pl, path) {
+    const pts = [[pl.x, pl.y], ...path.map(([c, r]) => this.centre(c, r))], duels = [];
+    const distToPath = o => { let best = 1e9; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], vx = x1 - x0, vy = y1 - y0, L2 = vx * vx + vy * vy || 1;
+      const t = clamp(((o.x - x0) * vx + (o.y - y0) * vy) / L2, 0, 1); best = Math.min(best, hyp(o.x - x0 - vx * t, o.y - y0 - vy * t)); } return best; };
+    for (const o of this.opps(pl)) {
+      const end = path[path.length - 1] || [pl.c, pl.r];
+      if (o.gk && !this.inBox(o.side, end[0], end[1])) continue;
+      const reach = this.moveRange(o) * Math.min(this.cw, this.ch) * 1.0 + this.K.CLASH_R, d = distToPath(o);
+      const pc = clamp((1 - d / reach) * this.K.DRIB_THREAT, 0, 0.92);
+      if (pc <= 0.02) continue;
+      let pw = 0; for (const a of ATT_MOVES) for (const dd of DEF_MOVES) pw += this.clashOdds(pl, o, a, dd).p; pw /= 9;
+      duels.push([o, pc, pw]);
+    }
+    duels.sort((a, b) => b[1] * (1 - b[2]) - a[1] * (1 - a[2]));
+    let keep = 1; for (const [, pc, pw] of duels.slice(0, this.K.MAX_CLASH)) keep *= 1 - pc * (1 - pw);
+    return { keep, duels: duels.map(d => [d[0]]), likely: duels.filter(d => d[1] >= 0.45).length };
+  }
 
   // ---- Ego (B rank and up: once a match he acts twice), Overtake (an Egoist takes the ball off a team-mate),
   // SSS (Academy only: an S-rank player awakens in a big moment, once in his career)
@@ -107,6 +128,8 @@ export class WegoEngine extends TacticsEngine {
     this.rollSSS();
     // the AI writes its plan now (hidden); a human side plans through the UI and calls submit()
     for (const side of [0, 1]) if (side !== this.human) this.aiPlan(side);
+    // your side gets suggested orders up front (drawn faint): change the ones you care about, then Go
+    this.suggest = this.human >= 0 ? new Map([...this.aiOrders(this.human)].filter(([p, o]) => this.ctl(p) && !o.ego && o.kind !== 'overtake')) : null;
     if (this.human < 0 || this.instant) this.startPlay();
   }
   // a human side's order for one player (validated); null clears it (back to his default job)
@@ -139,7 +162,7 @@ export class WegoEngine extends TacticsEngine {
     if (this.state !== 'plan') return;
     const side = this.human;
     if (side >= 0) {
-      const def = this.aiOrders(side);
+      const def = this.suggest && this.suggest.size ? new Map([...this.aiOrders(side)].map(([p, o]) => [p, this.suggest.get(p) || o])) : this.aiOrders(side);
       for (const [p, o] of def) if (!this.plans[side].has(p) && !(o.ego && this.ctl(p)) && !(o.kind === 'overtake' && !this.only)) this.plans[side].set(p, o);
       this.answerCall(side);
     }
@@ -233,6 +256,7 @@ export class WegoEngine extends TacticsEngine {
   startPlay() {
     this.state = 'play'; this.playT = 0; this.clashN = 0; this.act = null;
     for (const side of [0, 1]) for (const [p, o] of this.plans[side]) p.order = o;
+    this.reveal = this.human >= 0 ? { t: this.rt || 0, orders: [...this.plans[1 - this.human]] } : null;
     // the squares a man was given are the squares he covers this phase: pace him to get there in time
     for (const p of this.players) {
       p.boost = null; const o = p.order;
@@ -265,6 +289,8 @@ export class WegoEngine extends TacticsEngine {
     if (this.onPlay) this.onPlay();
   }
   reachOf(o) { return 0.75 + (o.s.defense || 60) / 220 + (o.order && o.order.kind === 'zone' ? 0.45 : 0); }
+  // how many men can reach this carry (honest: each is a likely clash)
+  threats(pl, c, r) { return this.dribbleRisk(pl, this.pathTo(pl, c, r)).likely; }
   zoneR(o) { if (this.sssOf(o) === 'domain') return 2 * Math.min(this.cw, this.ch); return (1 + clamp(((o.s.defense || 60) - 60) / 60, 0, 0.5)) * Math.min(this.cw, this.ch); }
   target(pl) {
     const o = pl.order, b = this.ball, H = this.hold;
@@ -297,7 +323,8 @@ export class WegoEngine extends TacticsEngine {
     const b = this.ball, K = this.K;
     this.playT += dt;
     for (const pl of this.players) {
-      const [tx, ty] = this.target(pl);
+      const fl = b.fly && b.flight && b.flight.decided ? b.flight : null;
+      const [tx, ty] = pl.cutTo ? pl.cutTo : fl && pl === fl.to && pl.order && pl.order.kind !== 'move' && pl.order.kind !== 'call' ? [b.fly.x1, b.fly.y1] : this.target(pl);
       pl.tx = clamp(tx, 0.5, LEN - 0.5); pl.ty = clamp(ty, 0.5, WID - 0.5);
       const ok = pl.order && pl.order.kind;
       pl.urg = ok === 'press' || ok === 'zone' || ok === 'come' ? 1 : ok === 'mark' ? 0.95 : ok === 'dribble' ? 0.9 : 0.85;
@@ -309,7 +336,7 @@ export class WegoEngine extends TacticsEngine {
     if (this.act && b.owner !== this.act.pl) this.act = null;                      // lost it before he could play it
     if (this.act && this.playT >= this.act.t) { const a = this.act; this.act = null; this.launch(a.pl, a.o); return; }
     // a pass on its way: anyone who gets to its path in time can cut it out
-    if (b.fly && b.flight && b.flight.kind !== 'shot' && b.z < 1.3) {
+    if (b.fly && b.flight && !b.flight.decided && b.flight.kind !== 'shot' && b.z < 1.3) {
       for (const o of this.players) {
         if (o.side === b.flight.from.side || o.tried || o.gk) continue;
         if (hyp(o.x - b.x, o.y - b.y) > this.reachOf(o)) continue;
@@ -347,10 +374,17 @@ export class WegoEngine extends TacticsEngine {
     const od = this.passOdds(pl, to, lofted);
     if (od.ab) { this.spend(pl, od.ab); this.fire2(pl, od.ab, to); }
     this.stats.passes[pl.side]++;
-    // where it is aimed: just ahead of a moving receiver (his run's square); a poor pass is off by a bit
-    const [ax, ay] = to.order && (to.order.kind === 'move' || to.order.kind === 'call') ? this.centre(to.order.c, to.order.r) : [to.x, to.y];
-    const err = (1 - od.p) * (lofted ? 4 : 2.5), ang = this.r() * Math.PI * 2;
-    const tx = clamp(ax + Math.cos(ang) * err * this.r(), 0.5, LEN - 0.5), ty = clamp(ay + Math.sin(ang) * err * this.r(), 0.5, WID - 0.5);
+    // the odds you were shown are the odds you get: the pass is decided as it is struck. A good one finds the
+    // receiver where his run takes him; a bad one is cut out by the best-placed defender (or overhit into space).
+    const ok = this.r() < od.p;
+    const [ax0, ay0] = to.order && (to.order.kind === 'move' || to.order.kind === 'call') ? this.centre(to.order.c, to.order.r) : [to.x, to.y];
+    let tx = clamp(ax0, 0.5, LEN - 0.5), ty = clamp(ay0, 0.5, WID - 0.5), cutter = null;
+    if (!ok) {
+      const seg = (o) => { const vx = tx - pl.x, vy = ty - pl.y, L2 = vx * vx + vy * vy || 1, t = clamp(((o.x - pl.x) * vx + (o.y - pl.y) * vy) / L2, 0.25, 1); return [pl.x + vx * t, pl.y + vy * t]; };
+      cutter = this.opps(pl).filter(o => !o.gk || this.inBox(o.side, ...this.cellOf(tx, ty))).map(o => [o, seg(o)]).sort((a, c) => hyp(a[0].x - a[1][0], a[0].y - a[1][1]) - hyp(c[0].x - c[1][0], c[0].y - c[1][1]))[0];
+      if (cutter && hyp(cutter[0].x - cutter[1][0], cutter[0].y - cutter[1][1]) < 9) { [tx, ty] = cutter[1]; cutter = cutter[0]; cutter.order = { kind: 'hold' }; cutter.tx = tx; cutter.ty = ty; cutter.urg = 1; cutter.cutTo = [tx, ty]; }
+      else { cutter = null; const ang = this.r() * Math.PI * 2; tx = clamp(tx + Math.cos(ang) * 6, 0.5, LEN - 0.5); ty = clamp(ty + Math.sin(ang) * 6, 0.5, WID - 0.5); }
+    }
     const d = hyp(tx - pl.x, ty - pl.y), T = lofted ? clamp(0.6 + d / 22, 0.7, 2.0) : clamp(d / 17, 0.35, 1.6);
     pl.face = [tx - pl.x, ty - pl.y];
     const an = this.kickAnimName(pl, lofted ? 'cross' : 'ground', tx, ty);
@@ -359,16 +393,17 @@ export class WegoEngine extends TacticsEngine {
     this.assist = pl;
     pl.pendingKick = { t: lead, t0: lead, fn: () => {
       if (b.owner !== pl) return;
-      this.flyBall(tx, ty, T, lofted ? Math.min(6, d * 0.22) : 0.05, () => this.arrive(to, tx, ty), lofted ? 1.0 : 0);
-      b.flight = { kind: lofted ? 'long' : 'pass', from: pl, to };
+      this.flyBall(tx, ty, T, lofted ? Math.min(6, d * 0.22) : 0.05, () => this.arrive(to, tx, ty, ok ? to : cutter), lofted ? 1.0 : 0);
+      b.flight = { kind: lofted ? 'long' : 'pass', from: pl, to, decided: true };
       b.last = pl; this.hold = null;
     } };
   }
   // the ball lands: the intended man if he got there, otherwise whoever is nearest
-  arrive(to, x, y) {
+  arrive(to, x, y, decided = null) {
     const b = this.ball; b.flight = null;
     const near = this.players.filter(p => !p.gk || this.inBox(p.side, ...this.cellOf(x, y))).sort((a, c) => hyp(a.x - x, a.y - y) - hyp(c.x - x, c.y - y));
-    const who = hyp(to.x - x, to.y - y) < 2.2 ? to : near[0];
+    const who = decided || (hyp(to.x - x, to.y - y) < 2.2 ? to : near[0]);
+    for (const p of this.players) p.cutTo = null;
     b.owner = who; b.last = who; this.hold = who; who.face = [b.vx ? -b.vx : 1, -b.vy || 0];
     this.anim(who, b.z > 1 ? 'chest' : 'trap');
     if (who.side !== to.side) this.log('intercept', who.side, who, this.say(`${who.p.name} gets there first.`, `Loose — ${who.p.name} pounces.`));
@@ -380,7 +415,7 @@ export class WegoEngine extends TacticsEngine {
   clashOdds(att, def, aPick, dPick) {
     const K = this.K;
     const a = (att.s.dribble || 60) * 0.7 + (att.s.speed || 60) * 0.3, d = (def.s.defense || 60) * 0.75 + (def.s.speed || 60) * 0.25;
-    let p = 0.5 + (a - d) * K.STAT_K + (RPS[aPick][dPick] || 0) * K.READ + (dPick === 'tackle' ? -0.04 : dPick === 'block' ? 0.04 : 0);   // Tackle: the big swing; Block: the safe one
+    let p = 0.5 + (a - d) * K.STAT_K + (RPS[aPick][dPick] || 0) * K.READ + (dPick === 'tackle' ? -0.07 : dPick === 'block' ? 0.03 : 0) + (aPick === 'shield' ? -0.05 : aPick === 'dribble' ? 0.02 : 0);   // Tackle: the big swing; Block: the safe one
     p += (att.stamina - def.stamina) * 0.1;
     const aab = this.abBonus(att, 'dribble'), dab = this.abBonus(def, 'defend');
     if (aab) p += 0.05 * TIERS[aab.tier].val;
@@ -390,17 +425,35 @@ export class WegoEngine extends TacticsEngine {
     if (this.sssOf(att) === 'flow') p += 0.1;
     return { p: clamp(p, 0.12, 0.88), aab, dab };
   }
+  // what a man tends to do in a clash: his personality and his tools. Shown in the face-off, so a read is a read.
+  tendency(pl, attacking) {
+    const st = pl.s, per = pl.p.persona;
+    const w = attacking
+      ? { dribble: (st.dribble || 60) / 60, shield: 1.1 - ((st.speed || 60) - 60) / 120, release: (st.pass || 60) / 60 }
+      : { tackle: (st.defense || 60) / 60, jockey: (st.speed || 60) / 60, block: 1 };
+    const lean = { showman: ['dribble', 'jockey'], egoist: ['dribble', 'tackle'], maestro: ['release', 'block'], team: ['release', 'block'], hothead: ['shield', 'tackle'], workhorse: ['shield', 'jockey'], ice: [null, null] }[per];
+    if (lean) { const k = lean[attacking ? 0 : 1]; if (k && w[k] != null) w[k] *= 2; }
+    // a human's own habits: the AI remembers what you picked
+    const h = this.habits && this.ctl(pl) && this.habits[attacking ? 'att' : 'def'];
+    const ht = h ? Object.values(h).reduce((a, b) => a + b, 0) : 0;
+    if (ht) for (const k in w) w[k] = w[k] * 0.4 + ((h[k] || 0) / ht) * 3 * 0.6 + 0.1;
+    const t = Object.values(w).reduce((a, b) => a + b, 0);
+    for (const k in w) w[k] /= t;
+    return w;
+  }
+  favourite(pl, attacking) { const w = this.tendency(pl, attacking); return Object.entries(w).sort((a, b) => b[1] - a[1])[0]; }
+  sampleW(w) { let x = this.r(); for (const [k, v] of Object.entries(w)) { x -= v; if (x <= 0) return k; } return Object.keys(w)[0]; }
   aiPick(pl, moves, versus) {
-    const per = pl.p.persona;
-    if (per === 'showman' && moves.includes('dribble') && this.r() < 0.45) return 'dribble';
-    if (per === 'hothead' && moves.includes('tackle') && this.r() < 0.5) return 'tackle';
-    // a good read: guess what the other man is likely to do (from his tools) and pick what beats it
-    if (this.r() < this.K.AI_READ + (per === 'ice' ? 0.15 : 0)) {
-      const theirs = versus === 'att' ? (this.r() < 0.5 ? 'dribble' : 'release') : (this.r() < 0.55 ? 'tackle' : 'jockey');
-      const beats = versus === 'att' ? DEF_MOVES.find(m => RPS[theirs][m] === -1) : ATT_MOVES.find(m => RPS[m][theirs] === 1);
-      if (beats) return beats;
+    const attacking = versus === 'def', other = this.fo ? (attacking ? this.fo.def : this.fo.att) : null;
+    // a read: guess what the other man will do from his tendency and pick what beats it; otherwise play to type
+    if (other && this.r() < this.K.AI_READ + (pl.p.persona === 'ice' ? 0.15 : 0)) {
+      const theirs = this.sampleW(this.tendency(other, !attacking));
+      const beats = attacking ? ATT_MOVES.filter(m => RPS[m][theirs] === 1) : DEF_MOVES.filter(m => RPS[theirs][m] === -1);
+      const safe = attacking ? ATT_MOVES.filter(m => RPS[m][theirs] === 0) : DEF_MOVES.filter(m => RPS[theirs][m] === 0);
+      const pool = beats.length ? beats : safe;
+      if (pool.length) return pool[Math.floor(this.r() * pool.length)];
     }
-    return moves[Math.floor(this.r() * moves.length)];
+    return this.sampleW(this.tendency(pl, attacking));
   }
   startClash(att, def) {
     this.state = 'clash'; this.clashN++;
@@ -408,13 +461,18 @@ export class WegoEngine extends TacticsEngine {
     att.vx *= 0.3; att.vy *= 0.3; def.vx *= 0.3; def.vy *= 0.3;
     att.face = [def.x - att.x, def.y - att.y]; def.face = [att.x - def.x, att.y - def.y];
     const human = this.human;
-    void human; this.fo = { att, def, aPick: this.ctl(att) ? null : this.aiPick(att, ATT_MOVES, 'def'), dPick: this.ctl(def) ? null : this.aiPick(def, DEF_MOVES, 'att') };
+    void human; this.fo = { att, def, aPick: null, dPick: null };
+    if (!this.ctl(att)) this.fo.aPick = this.aiPick(att, ATT_MOVES, 'def');
+    if (!this.ctl(def)) this.fo.dPick = this.aiPick(def, DEF_MOVES, 'att');
     this.fo.t0 = this.rt || 0;
     if (this.fo.aPick && this.fo.dPick) this.resolveClash();
     else if (this.onClash) this.onClash(this.fo);                  // the human's pick comes from the face-off UI (timed)
   }
   pickClash(aPick, dPick) {
     const C = this.fo; if (!C || C.resolved) return;
+    this.habits = this.habits || { att: {}, def: {} };
+    if (aPick && !C.aPick && this.ctl(C.att)) this.habits.att[aPick] = (this.habits.att[aPick] || 0) + 1;
+    if (dPick && !C.dPick && this.ctl(C.def)) this.habits.def[dPick] = (this.habits.def[dPick] || 0) + 1;
     if (!C.aPick) C.aPick = aPick; if (!C.dPick) C.dPick = dPick;
     if (C.aPick && C.dPick) this.resolveClash();
   }
@@ -425,7 +483,7 @@ export class WegoEngine extends TacticsEngine {
     if (od.aab) { this.spend(att, od.aab); this.fire2(att, od.aab, def); }
     if (od.dab) { this.spend(def, od.dab); this.fire2(def, od.dab, att); }
     const won = this.r() < od.p;
-    C.won = won; C.p = od.p;
+    C.won = won; C.p = od.p; this.hitStop = 0.14; this.impact = { t: this.rt || 0, kind: 'clash' };
     this.log('clash', att.side, att, '', { aPick, dPick, won });
     if (won) {
       this.gainSpirit(att, 8);
@@ -467,6 +525,7 @@ export class WegoEngine extends TacticsEngine {
     const live = this.state === 'play' || this.state === 'shot';
     const q = live ? Object.assign(Object.create(Object.getPrototypeOf(pl)), pl, (([c, r]) => ({ c, r }))(this.cellOf(pl.x, pl.y))) : pl;
     const od = super.shotOdds(q), gk = this.keeper(1 - pl.side), go = gk && gk.order && gk.order.kind;
+    od.save = clamp(od.save - this.K.SAVE_EDGE, 0.03, 0.95);           // tuned for 10-phase halves: a built chance should go in
     if (go === 'come') od.save = clamp(od.save + (od.d < 9 ? 0.14 : -0.1), 0.05, 0.92);
     else if (go === 'narrow') od.save = clamp(od.save + (od.d < 14 ? 0.06 : 0.02), 0.05, 0.92);
     if (pl.p && pl.p.persona === 'ice') od.on = Math.min(0.97, od.on + 0.05);
@@ -477,7 +536,7 @@ export class WegoEngine extends TacticsEngine {
   }
   resolveShot(pl) {
     const od = this.shotOdds(pl), gk = this.keeper(1 - pl.side);
-    this.stats.shots[pl.side]++;
+    this.stats.shots[pl.side]++; this.hitStop = 0.1; this.impact = { t: this.rt || 0, kind: 'shot' };
     if (od.ab) { this.spend(pl, od.ab); this.fire2(pl, od.ab, gk); }
     if (pl.sss && !pl.sssUsed) { pl.sssUsed = true; this.log('sss', pl.side, pl, `${pl.p.name} awakens: SSS!`); }
     const assist = this.assist && this.assist.side === pl.side && this.assist !== pl ? this.assist : null;
@@ -523,7 +582,9 @@ export class WegoEngine extends TacticsEngine {
       const n = [...this.players].sort((a, c) => hyp(a.x - b.x, a.y - b.y) - hyp(c.x - b.x, c.y - b.y))[0];
       b.owner = n; b.last = n; this.hold = n;
     } else if (b.owner) this.hold = b.owner;
-    this.queue({ k: 'run', moves: this.players.slice(), calm: true });
+    // no waiting for everyone to walk to his square: they drift there while you plan the next phase
+    for (const p of this.players) { [p.tx, p.ty] = this.centre(p.c, p.r); p.urg = 0.7; }
+    this.queue({ k: 'wait', wait: 0.25, fn: null });
     this.queue({ k: 'call', fn: () => this.nextPhase() });
   }
   nextPhase(afterGoal = false) {
@@ -601,6 +662,7 @@ export class WegoEngine extends TacticsEngine {
 
   // ------------------------------------------------------------------ the frame
   step(dt) {
+    if (this.hitStop > 0) { this.hitStop -= dt; return; }          // the beat of stillness on a big moment
     this.rt = (this.rt || 0) + dt;
     { const b = this.ball; if (b.last !== this._toucher) { this._toucher = b.last; b.touchT = this.rt; } }
     if (this.highlight) return;
