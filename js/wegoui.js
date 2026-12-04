@@ -3,12 +3,14 @@
 // A timer runs; Go plays the phase. In a clash, pick Dribble / Shield / Release (or Tackle / Jockey / Block).
 import { LEN, WID } from './engine.js';
 import { RPS, ATT_MOVES, DEF_MOVES } from './wego.js';
+import { TIERS } from './abilities.js';
 
 const PX = 16, PY = 12, M = 70;
 const sx = x => M + x * PX, sy = y => M + y * PY;
 const pct = p => Math.round(p * 100) + '%';
 const col = p => p >= 0.7 ? '#3ecf6e' : p >= 0.45 ? '#f2c230' : '#e5484d';
 const NAMES = { dribble: 'Dribble', shield: 'Shield', release: 'Release', tackle: 'Tackle', jockey: 'Jockey', block: 'Block' };
+const LOSE = { dribble: 'loses to Tackle', shield: 'loses to Jockey', release: 'loses to Block', tackle: 'loses to Shield, Release · wins it clean', jockey: 'loses to Dribble · knocks it loose', block: 'never read wrong · knocks it loose' };
 const HINT = { dribble: 'beats Jockey', shield: 'beats Tackle', release: 'beats Tackle', tackle: 'beats Dribble', jockey: 'beats Shield', block: 'beats Release' };
 
 export class WegoUI {
@@ -115,25 +117,46 @@ export class WegoUI {
   }
   // the face-off: both men named, your three options with what each beats and the stat odds before the read
   drawFace() {
-    const E = this.E, C = E.fo;
-    const mineAtt = C && C.att.side === this.side && !C.aPick, mineDef = C && C.def.side === this.side && !C.dPick;
-    if (!(mineAtt || mineDef)) { this.face.style.display = 'none'; this.faceFor = null; return; }
-    if (this.faceFor === C) return;
+    const E = this.E, C = E.fo, lm = this.lm;
+    // the result of the last face-off you were in: both picks, the read, the odds and who won
+    const F = this.faceFor;
+    if (F && F.resolved && !F.shown) {
+      F.shown = true; F.until = performance.now() + 1700;
+      const mine = F.att.side === this.side ? F.aPick : F.dPick, his = F.att.side === this.side ? F.dPick : F.aPick;
+      const rd = RPS[F.aPick][F.dPick] * (F.att.side === this.side ? 1 : -1);
+      const iWon = (F.att.side === this.side) === F.won;
+      this.face.innerHTML = '';
+      this.face.append(div('facehead', `${NAMES[mine]} vs ${NAMES[his]}`),
+        div('faceread ' + (rd > 0 ? 'good' : rd < 0 ? 'bad' : ''), rd > 0 ? 'READ IT! +20%' : rd < 0 ? 'READ WRONG −20%' : 'No read'),
+        div('faceres ' + (iWon ? 'good' : 'bad'), `${pct(F.att.side === this.side ? F.p : 1 - F.p)} → ${iWon ? 'WON' : 'LOST'}`));
+      this.face.style.display = '';
+    }
+    if (F && F.shown) {
+      if (performance.now() < F.until) return;
+      this.face.style.display = 'none'; this.faceFor = null; lm.planZoom = this.zoomWas ?? lm.planZoom; if (!this.planning()) lm.freeCam = false;
+    }
+    const mineAtt = C && !C.resolved && C.att.side === this.side && !C.aPick, mineDef = C && !C.resolved && C.def.side === this.side && !C.dPick;
+    if (!(mineAtt || mineDef)) { if (!this.faceFor) this.face.style.display = 'none'; return; }
+    if (this.faceFor === C) { const left = Math.max(0, E.K.CLASH_T - ((E.rt || 0) - C.t0)); if (this.faceT) this.faceT.style.width = (left / E.K.CLASH_T * 100) + '%'; return; }
     this.faceFor = C; this.face.style.display = ''; this.face.innerHTML = '';
+    // close-up on the two of them
+    this.zoomWas = lm.planZoom; lm.planZoom = 1; lm.freeCam = true; lm.camAim = { x: (C.att.x + C.def.x) / 2, y: (C.att.y + C.def.y) / 2 };
     const me = mineAtt ? C.att : C.def, him = mineAtt ? C.def : C.att, moves = mineAtt ? ATT_MOVES : DEF_MOVES;
-    const h = document.createElement('div'); h.className = 'facehead'; h.textContent = `${me.p.name}  vs  ${him.p.name}`; this.face.append(h);
-    const row = document.createElement('div'); row.className = 'facerow';
+    this.face.append(div('facehead', `${mineAtt ? '⚡' : '🛡'} ${me.p.name}  vs  ${him.p.name}`));
+    const tags = [C.att, C.def].map(q => (q.ab || []).filter(a => a.cat === (q === C.att ? 'dribble' : 'defend') && q.spirit >= (TIERS[a.tier] || {}).cost).map(a => `${q.p.name.split(' ').pop()}: ${a.name} (${a.tier})`)).flat();
+    if (tags.length) this.face.append(div('faceab', '✦ ' + tags.join(' · ')));
+    const theirs = mineAtt ? DEF_MOVES : ATT_MOVES;
+    const base = theirs.reduce((t, o) => t + (mineAtt ? E.clashOdds(C.att, C.def, 'dribble', o).p : 1 - E.clashOdds(C.att, C.def, o, 'tackle').p), 0) / 3;
+    const bl = div('facebase', ''); bl.innerHTML = `Before the read: <span style="color:${col(base)}">${pct(base)}</span> · right read +20%, wrong −20%`; this.face.append(bl);
+    const row = div('facerow', '');
     for (const m of moves) {
-      // odds if he guesses neutral (no read either way)
-      const neutral = mineAtt ? DEF_MOVES.find(d => RPS[m][d] === 0) : ATT_MOVES.find(a => RPS[a][m] === 0);
-      const od = mineAtt ? E.clashOdds(C.att, C.def, m, neutral) : E.clashOdds(C.att, C.def, neutral, m);
-      const p = mineAtt ? od.p : 1 - od.p;
       const b = document.createElement('button'); b.className = 'facebtn';
-      b.innerHTML = `<b>${NAMES[m]}</b><span style="color:${col(p)}">${pct(p)}</span><i>${HINT[m]}</i>`;
-      b.onclick = () => { this.face.style.display = 'none'; mineAtt ? E.pickClash(m, null) : E.pickClash(null, m); };
+      b.innerHTML = `<b>${NAMES[m]}</b><i>${HINT[m]}</i><i class="lose">${LOSE[m]}</i>`;
+      b.onclick = () => { mineAtt ? E.pickClash(m, null) : E.pickClash(null, m); };
       row.append(b);
     }
     this.face.append(row);
+    const tb = div('facetimer', ''); this.faceT = document.createElement('div'); tb.append(this.faceT); this.face.append(tb);
   }
 
   // ---- drawing
@@ -191,6 +214,7 @@ export class WegoUI {
   }
 }
 
+function div(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; return d; }
 function allCells(E) { const out = []; for (let c = 0; c < E.C; c++) for (let r = 0; r < E.R; r++) out.push([c, r]); return out; }
 function clampv(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }

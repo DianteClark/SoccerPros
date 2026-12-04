@@ -230,7 +230,7 @@ export class WegoEngine extends TacticsEngine {
   clashOdds(att, def, aPick, dPick) {
     const K = this.K;
     const a = (att.s.dribble || 60) * 0.7 + (att.s.speed || 60) * 0.3, d = (def.s.defense || 60) * 0.75 + (def.s.speed || 60) * 0.25;
-    let p = 0.5 + (a - d) * K.STAT_K + (RPS[aPick][dPick] || 0) * K.READ;
+    let p = 0.5 + (a - d) * K.STAT_K + (RPS[aPick][dPick] || 0) * K.READ + (dPick === 'tackle' ? -0.04 : dPick === 'block' ? 0.04 : 0);   // Tackle: the big swing; Block: the safe one
     p += (att.stamina - def.stamina) * 0.1;
     const aab = this.abBonus(att, 'dribble'), dab = this.abBonus(def, 'defend');
     if (aab) p += 0.05 * TIERS[aab.tier].val;
@@ -281,7 +281,7 @@ export class WegoEngine extends TacticsEngine {
         this.queue({ k: 'call', fn: () => { this.state = 'play'; this.launch(att, o || { kind: 'pass', to: mate }); } });
       } else if (aPick === 'shield') {
         this.log('dribble', att.side, att, this.say(`${att.p.name} shields it from ${def.p.name}.`, `Strong! ${att.p.name} holds him off.`));
-        def.stun = 0.6; this.queue({ k: 'wait', wait: 0.5, fn: null });
+        def.stun = 0.6; this.anim(att, 'shield_loop'); this.queue({ k: 'wait', wait: 0.5, fn: null });
       } else {
         this.log('dribble', att.side, att, this.say(`${att.p.name} skips past ${def.p.name}!`, `${att.p.name} leaves ${def.p.name} for dead!`));
         def.stun = 1.4;
@@ -292,10 +292,9 @@ export class WegoEngine extends TacticsEngine {
       if (dPick === 'block' && aPick === 'release') {
         this.log('block', def.side, def, this.say(`${def.p.name} blocks it!`, `Charged down by ${def.p.name}!`));
       } else this.log('tackle', def.side, def, this.say(`${def.p.name} wins it!`, `Brilliant challenge from ${def.p.name}!`));
-      const foul = dPick === 'tackle' && aPick === 'shield' && this.r() < 0.35;
-      if (foul) { this.stats.fouls[def.side]++; this.log('foul', def.side, def, `Foul by ${def.p.name}.`); }
-      if (!foul) { this.hold = def; att.stun = 1.0; this.queue({ k: 'tackle', att, def, won: true }); }
-      else this.queue({ k: 'tackle', att, def, won: false, foul: true });
+      // a Tackle that wins takes it clean; a Jockey or Block only knocks it loose (whoever is quickest to it has it)
+      if (dPick === 'tackle') { this.hold = def; att.stun = 1.0; this.queue({ k: 'tackle', att, def, won: true }); }
+      else { att.stun = 0.6; this.queue({ k: 'loose', att, def }); }
     }
     this.queue({ k: 'call', fn: () => { this.fo = null; if (this.state === 'clash') this.state = 'play'; } });
   }
@@ -396,6 +395,21 @@ export class WegoEngine extends TacticsEngine {
   drainStamina(pl, dt) { const v = hyp(pl.vx, pl.vy); pl.stamina = clamp(pl.stamina - (0.0006 + Math.max(0, v - 4) * 0.0009) * dt * (pl.flags && pl.flags.engine ? 0.6 : 1) * (1.15 - (pl.s.speed || 60) / 300), 0.1, 1); }
   begin(S) {
     if (S.k === 'wait') { S.wait = S.wait || 0.4; return; }
+    if (S.k === 'loose') {
+      const { att, def } = S, b = this.ball, a = Math.atan2(att.y - def.y, att.x - def.x) + (this.r() - 0.5) * 1.6, d = 2 + this.r() * 2.5;
+      const tx = clamp(att.x + Math.cos(a) * d, 0.5, LEN - 0.5), ty = clamp(att.y + Math.sin(a) * d, 0.5, WID - 0.5);
+      def.face = [att.x - def.x, att.y - def.y]; this.anim(def, 'poke'); this.anim(att, 'crossed_stumble');
+      b.owner = null; this.hold = null; let done = false;
+      for (const p of this.players) if (!p.gk && hyp(p.x - tx, p.y - ty) < 9) { p.tx = tx; p.ty = ty; p.urg = 1; }
+      this.flyBall(tx, ty, clamp(d / 9, 0.3, 0.7), 0.3, () => {
+        const n = this.players.filter(p => !p.gk || this.inBox(p.side, ...this.cellOf(tx, ty))).sort((p, q) => hyp(p.x - tx, p.y - ty) - hyp(q.x - tx, q.y - ty))[0];
+        b.owner = n; b.last = n; this.hold = n; this.anim(n, 'trap');
+        if (n.side === def.side) this.log('tackle', def.side, def, ''); else this.log('dribble', att.side, n, this.say(`It breaks for ${n.p.name}.`, `${n.p.name} picks up the loose ball.`));
+        done = true;
+      });
+      S.until = () => done; S.max = 3;
+      return;
+    }
     super.begin(S);
   }
   // headless / skip: both sides AI, played to the end without a renderer

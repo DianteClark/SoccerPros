@@ -437,3 +437,9 @@ select { max-width: 100%; }
 .faceoff .facerow { display: flex; gap: 8px; }
 .faceoff .facebtn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 78px; padding: 6px 8px; }
 .faceoff .facebtn b { font-size: 13px; } .faceoff .facebtn span { font-size: 14px; } .faceoff .facebtn i { font-size: 9px; opacity: 0.7; font-style: normal; }
+.faceoff .faceab { font-size: 10px; color: #c9a6ff; margin-bottom: 6px; }
+.faceoff .faceread { font-size: 16px; margin: 4px 0; color: #cfd8e3; } .faceoff .faceread.good { color: #3ecf6e; } .faceoff .faceread.bad { color: #e5484d; }
+.faceoff .faceres { font-size: 13px; } .faceoff .faceres.good { color: #3ecf6e; } .faceoff .faceres.bad { color: #e5484d; }
+.faceoff .facetimer { height: 3px; background: rgba(255,255,255,0.15); margin-top: 6px; } .faceoff .facetimer > div { height: 100%; background: #ffe14d; }
+.faceoff { top: auto; bottom: 62px; transform: translateX(-50%); }
+.faceoff .facebase { font-size: 10px; color: #cfd8e3; margin-bottom: 6px; } .faceoff .facebtn i.lose { color: #e88; }
