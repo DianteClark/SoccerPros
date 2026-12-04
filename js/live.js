@@ -319,7 +319,7 @@ export class LiveMatch {
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
     nesTrim();                                                     // last match's recoloured sheets are not needed any more
-    const eo = { human, knockout, week, deferCuts: true, weatherSeed, arena, wx, onTurn: opts.onTurn };
+    const eo = { human, knockout, week, deferCuts: true, weatherSeed, arena, wx, onTurn: opts.onTurn, ...(opts.academy ? { academy: true, phasesHalf: opts.academy.phasesHalf, only: opts.academy.only } : {}) };
     this.E = opts.wego ? new WegoEngine(home, away, seed, eo) : opts.tactics ? new TacticsEngine(home, away, seed, eo) : new Engine(home, away, seed, eo);
     this.week = week;
     setPitch(sizeOf(home, away));

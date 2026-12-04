@@ -41,8 +41,8 @@ function pickMove(r, p, cat, flashy = 0.5) {
 }
 
 // every fixture is played 7v7 by the simultaneous-turn engine (AI on both sides, no playback): one game, one set of rules
-export function simulate(home, away, seed, { detail = true } = {}) {
-  const e = runWegoHeadless(as7(home), as7(away), seed);
+export function simulate(home, away, seed, { detail = true, engine = null } = {}) {
+  const e = runWegoHeadless(as7(home), as7(away), seed, engine || {});
   const res = e.result();
   const byId = id => home.players.find(p => p.id === id) || away.players.find(p => p.id === id);
   for (const g of res.scorers) { if (g.id != null && byId(g.id)) byId(g.id).goals++; if (g.assist != null && byId(g.assist)) byId(g.assist).assists++; }

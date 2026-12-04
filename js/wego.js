@@ -7,6 +7,7 @@ import { LEN, WID, GOAL_W } from './engine.js';
 import { TIERS } from './abilities.js';
 import { overall } from './data.js';
 import { EGO } from './ego.js';
+import { PERSONAS } from './personas.js';
 
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -39,7 +40,11 @@ export class WegoEngine extends TacticsEngine {
     if (opts.phasesHalf) this.phasesHalf = opts.phasesHalf;
     if (opts.academy || opts.knobs) this.knobs = { ...KNOBS, ...(opts.academy ? { PLAN_T: 15 } : {}), ...(opts.knobs || {}) };
     this.chem = [100, 100];
+    this.only = opts.only ? new Set(opts.only) : null;               // Academy: you control just these players (your own)
   }
+  // does the human give this player his orders (and his clash picks)?
+  ctl(pl) { return pl.side === this.human && (!this.only || this.only.has(pl.p.id)); }
+  pers(pl) { return PERSONAS[pl.p.persona] || null; }
   // the turn-based constructor calls startTurn(0): here that opens the first plan phase
   startTurn() { this.beginPlan(); }
   get K() { return this.knobs || KNOBS; }
@@ -104,7 +109,7 @@ export class WegoEngine extends TacticsEngine {
   }
   // a human side's order for one player (validated); null clears it (back to his default job)
   setOrder(pl, o) {
-    if (this.state !== 'plan' || pl.side !== this.human) return false;
+    if (this.state !== 'plan' || !this.ctl(pl)) return false;
     if (o && !this.validOrder(pl, o)) return false;
     if (o) this.plans[pl.side].set(pl, o); else this.plans[pl.side].delete(pl);
     return true;
@@ -117,6 +122,7 @@ export class WegoEngine extends TacticsEngine {
         if (o.then && !['pass', 'long', 'shoot'].includes(o.then.kind)) return false;
         return (o.kind === 'dribble') === carrier && this.reach(pl).some(q => q[0] === o.c && q[1] === o.r);
       case 'overtake': return this.canOvertake(pl);
+      case 'call': return !carrier && this.hold && this.hold.side === pl.side && this.reach(pl).some(q => q[0] === o.c && q[1] === o.r);
       case 'pass': case 'long': return carrier && o.to && o.to.side === pl.side && o.to !== pl && this.inPassRange(pl, o.to, o.kind === 'long');
       case 'shoot': return carrier;
       case 'press': return !carrier && this.hold && this.hold.side !== pl.side;
@@ -130,8 +136,27 @@ export class WegoEngine extends TacticsEngine {
   submit() {
     if (this.state !== 'plan') return;
     const side = this.human;
-    if (side >= 0) { const def = this.aiOrders(side); for (const [p, o] of def) if (!this.plans[side].has(p) && !o.ego) this.plans[side].set(p, o); }
+    if (side >= 0) {
+      const def = this.aiOrders(side);
+      for (const [p, o] of def) if (!this.plans[side].has(p) && !(o.ego && this.ctl(p)) && !(o.kind === 'overtake' && !this.only)) this.plans[side].set(p, o);
+      this.answerCall(side);
+    }
     this.startPlay();
+  }
+  // Call for it: your player asks the AI man on the ball for it -- his personality decides if he listens
+  answerCall(side) {
+    const H = this.hold; if (!H || H.side !== side || this.ctl(H)) return;
+    const caller = [...this.plans[side]].find(([p, o]) => o.kind === 'call')?.[0]; if (!caller) return;
+    const P = this.pers(H), yes = (P ? P.call : 0.8) * (0.85 + this.chem[side] / 700);
+    const cur = this.plans[side].get(H);
+    if (cur && cur.kind === 'overtake') return;
+    if (this.inPassRange(H, caller, false) && this.r() < yes) {
+      this.plans[side].set(H, { kind: 'pass', to: caller }); this.chem[side] = Math.min(100, this.chem[side] + 2);
+      this.log('call', side, H, this.say(`${H.p.name} hears the call and plays it to ${caller.p.name}.`, `${caller.p.name} calls for it — ${H.p.name} obliges.`));
+    } else {
+      this.chem[side] = Math.max(30, this.chem[side] - 3);
+      this.log('call', side, H, P && P.call < 0.5 ? this.say(`${H.p.name} ignores the call. He wants it himself.`, `${caller.p.name} screams for it... ${H.p.name} doesn't even look.`) : `${H.p.name} doesn't see ${caller.p.name}'s call.`);
+    }
   }
   planLeft() { return Math.max(0, this.K.PLAN_T - ((this.rt || 0) - (this.planStart || 0))); }
 
@@ -155,18 +180,19 @@ export class WegoEngine extends TacticsEngine {
       });
       // the man on the ball: shoot, pass (to where his man is running) or carry it, whichever is worth most
       const so = this.shotOdds(H), cur = this.value(side, H.c, H.r), dg = 0.45 + this.danger(side, H.c, H.r);
-      let best = { ev: so.p * 1.6 - (1 - so.p) * 0.12 - (so.p < 0.08 ? 1 : 0), o: { kind: 'shoot' } };
+      const P = this.pers(H) || { shoot: 1, pass: 0, dribble: 0 };
+      let best = { ev: so.p * 1.6 * P.shoot - (1 - so.p) * 0.12 - (so.p < 0.08 ? 1 : 0), o: { kind: 'shoot' } };
       for (const m of this.mates(H)) for (const lofted of [false, true]) {
         if (!this.inPassRange(H, m, lofted) || (lofted && this.cdist(H, m) < 3)) continue;
         const run = out.get(m), [mc, mr] = run && run.kind === 'move' ? [run.c, run.r] : [m.c, m.r];
         const od = this.passOdds(H, m, lofted), v = this.value(side, mc, mr) - cur;
-        const ev = od.p * (v + 0.12 + this.shotOdds({ ...m, c: mc, r: mr }).p * 0.3) - (1 - od.p) * dg;
+        const ev = od.p * (v + 0.12 + P.pass + this.shotOdds({ ...m, c: mc, r: mr }).p * 0.3) - (1 - od.p) * dg;
         if (ev > best.ev) best = { ev, o: { kind: lofted ? 'long' : 'pass', to: m } };
       }
       for (const [c, r] of this.reach(H)) {
         if (used.has(c + ',' + r)) continue;
         const rk = this.dribbleRisk(H, this.pathTo(H, c, r)), v = this.value(side, c, r) - cur;
-        const ev = rk.keep * v - (1 - rk.keep) * dg + this.shotOdds({ ...H, c, r }).p * 0.3;
+        const ev = rk.keep * v - (1 - rk.keep) * dg + this.shotOdds({ ...H, c, r }).p * 0.3 + P.dribble;
         if (ev > best.ev) best = { ev, o: { kind: 'dribble', c, r } };
       }
       // Ego (or Flow): carry it, then finish it -- if that square is a real chance
@@ -176,15 +202,16 @@ export class WegoEngine extends TacticsEngine {
       }
       out.set(H, best.o);
       // an Egoist next to the ball with a better look takes it himself (not on your team: you give that order)
-      if (side !== this.human) for (const m of this.mates(H)) {
-        if (!this.canOvertake(m)) continue;
+      for (const m of this.mates(H)) {
+        if (!this.canOvertake(m) || this.ctl(m) || (side === this.human && !this.only)) continue;
         if (this.shotOdds(m).p > this.shotOdds(H).p + 0.06 && this.r() < 0.45) { out.set(m, { kind: 'overtake' }); break; }
       }
     } else if (H) {
       // out of possession: the nearest presses, the next screens the lane, the rest mark the most dangerous men
       const ds = mine.filter(p => !p.gk).sort((a, b) => this.cdist(a, H) - this.cdist(b, H));
       if (ds[0]) out.set(ds[0], { kind: 'press' });
-      if (ds[1]) { const c = clamp(H.c - this.dirOf(H.side), 0, this.C - 1); out.set(ds[1], { kind: 'zone', c, r: H.r }); }
+      if (ds[1] && ['hothead', 'workhorse'].includes(ds[1].p.persona) && this.cdist(ds[1], H) <= 2) out.set(ds[1], { kind: 'press' });
+      if (ds[1] && !out.has(ds[1])) { const c = clamp(H.c - this.dirOf(H.side), 0, this.C - 1); out.set(ds[1], { kind: 'zone', c, r: H.r }); }
       const threats = this.players.filter(o => o.side !== side && !o.gk && o !== H).sort((a, b) => this.toGoal(a.side, a.c, a.r) - this.toGoal(b.side, b.c, b.r));
       for (const d of ds.slice(2)) {
         const t = threats.find(o => ![...out.values()].some(q => q.kind === 'mark' && q.who === o));
@@ -207,7 +234,7 @@ export class WegoEngine extends TacticsEngine {
     // the squares a man was given are the squares he covers this phase: pace him to get there in time
     for (const p of this.players) {
       p.boost = null; const o = p.order;
-      if (o && (o.kind === 'move' || o.kind === 'dribble')) {
+      if (o && (o.kind === 'move' || o.kind === 'dribble' || o.kind === 'call')) {
         const [x, y] = this.centre(o.c, o.r), need = hyp(x - p.x, y - p.y) / (this.K.PLAY * 0.8), v = p.vmax * (o.kind === 'dribble' ? 0.86 : 1);
         if (need > v) p.boost = { k: Math.min(1.8, need / v), t: 99 };
       }
@@ -241,7 +268,7 @@ export class WegoEngine extends TacticsEngine {
     const o = pl.order, b = this.ball, H = this.hold;
     if (!o || o.kind === 'hold') return this.centre(pl.c, pl.r);
     switch (o.kind) {
-      case 'move': case 'dribble': return this.centre(o.c, o.r);
+      case 'move': case 'dribble': case 'call': return this.centre(o.c, o.r);
       case 'press': { const c = b.owner; return c && c.side !== pl.side ? [c.x + c.vx * 0.35, c.y + c.vy * 0.35] : H ? [H.x, H.y] : [pl.x, pl.y]; }   // hunt him down
       case 'mark': {                                                   // goal-side of his man; a sharper forward (Offense) leaves him a step behind
         const w = o.who, d = this.dirOf(w.side), lag = clamp(((w.s.offense || 60) - (pl.s.defense || 60)) / 40, 0, 0.9);
@@ -318,7 +345,7 @@ export class WegoEngine extends TacticsEngine {
     if (od.ab) { this.spend(pl, od.ab); this.fire2(pl, od.ab, to); }
     this.stats.passes[pl.side]++;
     // where it is aimed: just ahead of a moving receiver (his run's square); a poor pass is off by a bit
-    const [ax, ay] = to.order && (to.order.kind === 'move') ? this.centre(to.order.c, to.order.r) : [to.x, to.y];
+    const [ax, ay] = to.order && (to.order.kind === 'move' || to.order.kind === 'call') ? this.centre(to.order.c, to.order.r) : [to.x, to.y];
     const err = (1 - od.p) * (lofted ? 4 : 2.5), ang = this.r() * Math.PI * 2;
     const tx = clamp(ax + Math.cos(ang) * err * this.r(), 0.5, LEN - 0.5), ty = clamp(ay + Math.sin(ang) * err * this.r(), 0.5, WID - 0.5);
     const d = hyp(tx - pl.x, ty - pl.y), T = lofted ? clamp(0.6 + d / 22, 0.7, 2.0) : clamp(d / 17, 0.35, 1.6);
@@ -361,8 +388,11 @@ export class WegoEngine extends TacticsEngine {
     return { p: clamp(p, 0.12, 0.88), aab, dab };
   }
   aiPick(pl, moves, versus) {
+    const per = pl.p.persona;
+    if (per === 'showman' && moves.includes('dribble') && this.r() < 0.45) return 'dribble';
+    if (per === 'hothead' && moves.includes('tackle') && this.r() < 0.5) return 'tackle';
     // a good read: guess what the other man is likely to do (from his tools) and pick what beats it
-    if (this.r() < this.K.AI_READ) {
+    if (this.r() < this.K.AI_READ + (per === 'ice' ? 0.15 : 0)) {
       const theirs = versus === 'att' ? (this.r() < 0.5 ? 'dribble' : 'release') : (this.r() < 0.55 ? 'tackle' : 'jockey');
       const beats = versus === 'att' ? DEF_MOVES.find(m => RPS[theirs][m] === -1) : ATT_MOVES.find(m => RPS[m][theirs] === 1);
       if (beats) return beats;
@@ -375,7 +405,7 @@ export class WegoEngine extends TacticsEngine {
     att.vx *= 0.3; att.vy *= 0.3; def.vx *= 0.3; def.vy *= 0.3;
     att.face = [def.x - att.x, def.y - att.y]; def.face = [att.x - def.x, att.y - def.y];
     const human = this.human;
-    this.fo = { att, def, aPick: att.side === human ? null : this.aiPick(att, ATT_MOVES, 'def'), dPick: def.side === human ? null : this.aiPick(def, DEF_MOVES, 'att') };
+    void human; this.fo = { att, def, aPick: this.ctl(att) ? null : this.aiPick(att, ATT_MOVES, 'def'), dPick: this.ctl(def) ? null : this.aiPick(def, DEF_MOVES, 'att') };
     this.fo.t0 = this.rt || 0;
     if (this.fo.aPick && this.fo.dPick) this.resolveClash();
     else if (this.onClash) this.onClash(this.fo);                  // the human's pick comes from the face-off UI (timed)
@@ -435,6 +465,7 @@ export class WegoEngine extends TacticsEngine {
     const od = super.shotOdds(q), gk = this.keeper(1 - pl.side), go = gk && gk.order && gk.order.kind;
     if (go === 'come') od.save = clamp(od.save + (od.d < 9 ? 0.14 : -0.1), 0.05, 0.92);
     else if (go === 'narrow') od.save = clamp(od.save + (od.d < 14 ? 0.06 : 0.02), 0.05, 0.92);
+    if (pl.p && pl.p.persona === 'ice') od.on = Math.min(0.97, od.on + 0.05);
     if (this.sssOf(pl) === 'flow') od.blocks = [];                   // Flow: nothing gets in the way of the shot
     if (gk && this.sssOf(gk) === 'wall') od.save = clamp(od.save + 0.25, 0.05, 0.95);
     od.p = clamp(od.on * (1 - od.save) * od.blocks.reduce((t, [, b]) => t * (1 - b), 1), 0.01, 0.92);
@@ -533,7 +564,7 @@ export class WegoEngine extends TacticsEngine {
     this.scriptBall(dt);
     this.runScript(dt);
   }
-  drainStamina(pl, dt) { const v = hyp(pl.vx, pl.vy); pl.stamina = clamp(pl.stamina - (0.0006 + Math.max(0, v - 4) * 0.0009) * dt * (pl.flags && pl.flags.engine ? 0.6 : 1) * (1.15 - (pl.s.speed || 60) / 300), 0.1, 1); }
+  drainStamina(pl, dt) { const v = hyp(pl.vx, pl.vy); pl.stamina = clamp(pl.stamina - (0.0006 + Math.max(0, v - 4) * 0.0009) * dt * (pl.flags && pl.flags.engine ? 0.6 : 1) * (pl.p.persona === 'workhorse' ? 0.7 : 1) * (1.15 - (pl.s.speed || 60) / 300), 0.1, 1); }
   begin(S) {
     if (S.k === 'wait') { S.wait = S.wait || 0.4; return; }
     if (S.k === 'loose') {

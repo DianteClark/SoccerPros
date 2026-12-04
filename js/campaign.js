@@ -1,12 +1,18 @@
-// Academy ladder: one hero you create, rookies who grow. Nine rungs from 3v3 to 11v11 over a fixed run of matches:
-// a win climbs a rung (and drafts a rookie when the next format needs one more body), a loss drops a rung.
-// Everyone earns experience; levels give the hero points to spend, and stats you use in matches grow by themselves.
+// The Academy: a 96-player knockout. 32 teams of three in a 3v3 cage; every round halves the field and adds a man
+// (4v4 16 teams, 5v5 8, 6v6 4, the 7v7 final 2). Beat a team and you sign one of its players. Lose and the winners
+// may sign YOU (on your rating and key plays) -- otherwise they take one of your team-mates; from 4v4 up you drop a
+// rung into a second-chance match, and a win there brings you back as a wildcard. At 3v3, or in a second chance,
+// a loss nobody signs you from ends the run. You only control your own player; the rest have personalities.
 import { sssFor, SSS_CHANCE } from './ego.js';
 import { BUILDS, defaultBuild, pointCost, USE_CAP, shapeHero, fixLoadout, isCore } from './builds.js';
+import { PERSONA_KEYS } from './personas.js';
 import { RNG, makePlayer, makeTeam, autoLineup, formationsFor, overall, OUTFIELD_STATS, GK_STATS, ROLE_BOOST, CITY_NAMES, KIT_COLOURS, PATTERNS } from './data.js';
 
-export const STAGES = [3, 4, 5, 6, 7, 8, 9, 10, 11];
-export const MATCHES = 18;                       // every Academy run is the same length; results decide how high you climb
+export const STAGES = [3, 4, 5, 6, 7];
+export const MATCHES = 7;                        // a fixed run: five rounds, room for one stumble and a wildcard
+export const PHASES = [6, 7, 8, 9, 10];          // phases per half on each rung
+export const TEAMS_LEFT = [32, 16, 8, 4, 2];
+export const FINISH = ['Out in the 3v3 cage', 'Lost at 4v4', 'Lost at 5v5', 'Lost at 6v6', 'Lost the final', 'Academy champion'];
 export const ROLES = ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'];
 const ACADEMY = ['Premier Academy', 'Elite Academy', 'Prospects', 'Youth Elite', 'High Performance', 'Select', 'Future Stars', 'Next Gen'];
 const SQUAD_NAMES = ['Blue Rebels', 'Last Light', 'Zero Hour', 'Wildcards', 'Underdogs', 'Night Owls', 'Iron Kids', 'Free Agents'];
@@ -95,31 +101,35 @@ export function runTeam(run) { return squadTeam(run); }
 export function startRun(W, hero) {
   const r = rnd();
   const need = hero.role === 'GK' ? ['CM', 'ST'] : ['GK', hero.role === 'ST' || hero.role === 'W' ? 'CB' : 'ST'];
+  hero.persona = hero.persona || 'team';
   const c1 = r.int(0, KIT_COLOURS.length - 1); let c2 = r.int(0, KIT_COLOURS.length - 1); if (c2 === c1) c2 = (c1 + 3) % KIT_COLOURS.length;
   W.run = {
-    v: 2, stage: 0, top: 0, played: 0, hero: hero.id, squad: [hero, ...need.map(ro => rookie(ro, 50, r))], record: [], name: r.pick(SQUAD_NAMES),
+    v: 3, stage: 0, top: 0, played: 0, hero: hero.id, squad: [hero, ...need.map(ro => withPersona(rookie(ro, 50, r), r))], record: [], name: r.pick(SQUAD_NAMES), second: false, lostAt: null,
     kit: { jersey: c1, trim: c2, pattern: r.pick(PATTERNS.slice(0, 8)), shorts: r.pick([c1, c2, 2, 3]), sock: r.pick([c1, c2, 2]) },
     crest: { shape: r.int(0, 4), c1, c2, initial: 'A' }, points: 0, phase: 'lobby', opp: null, seed: (Math.random() * 1e9) >>> 0,
   };
   W.run.opp = makeOpponent(W, 0);
 }
+function withPersona(p, r) { p.persona = p.persona || r.pick(PERSONA_KEYS); return p; }
 // runs saved before the ladder: carry on with the new rules
 export function migrateRun(run) {
   if (!run) return;
   const h = run.squad.find(p => p.hero);
   if (h && !h.build) { h.build = defaultBuild(h.role); h.points = (h.points || 0) + (run.points || 0); run.points = 0; fixLoadout(h, overall(h)); }
-  for (const p of run.squad) if (!p.build) p.build = defaultBuild(p.role);
-  if (run.v === 2) return;
-  run.v = 2; run.played = run.record.length; run.top = run.stage;
-  run.stage = Math.min(run.stage, STAGES.length - 1);
-  if (run.phase === 'graduation' && run.played < MATCHES) run.phase = 'lobby';
-  for (const p of run.squad) { p.level = p.level || 1; p.xp = p.xp || 0; }
+  for (const p of run.squad) { if (!p.build) p.build = defaultBuild(p.role); p.level = p.level || 1; p.xp = p.xp || 0; }
+  if (run.v === 3) return;
+  // the old 9-rung ladder: carry on in the bracket with this squad
+  run.v = 3; run.stage = Math.min(run.stage || 0, STAGES.length - 1); run.top = Math.min(run.top || 0, STAGES.length - 1);
+  run.played = Math.min(run.played ?? run.record.length, MATCHES - 1); run.second = false; run.lostAt = null;
+  if (run.phase === 'draft' || run.phase === 'graduation') run.phase = 'lobby';
+  const r = rnd(); for (const p of run.squad) if (!p.hero) withPersona(p, r);
+  run.squad = [h, ...run.squad.filter(p => p !== h)].filter(Boolean).slice(0, STAGES[run.stage]);
 }
 
 export function makeOpponent(W, stage) {
   const run = W.run, r = RNG(run.seed + stage * 977 + run.played * 131), n = STAGES[stage];
   // rivals get tougher with the rung and with every match played (your squad grows too)
-  const level = 44 + stage * 2 + run.played * 0.9 + r.int(-2, 2);
+  const level = 48 + stage * 3.5 + run.played * 0.6 + r.int(-2, 2);
   const t = makeTeam(r, r.int(0, 40), level);
   const city = r.pick(CITY_NAMES());
   t.id = 950 + stage; t.name = `${city} ${r.pick(ACADEMY)}`; t.short = city.slice(0, 3).toUpperCase();
@@ -129,12 +139,13 @@ export function makeOpponent(W, stage) {
   const ace = t.lineup.map(id => t.players.find(p => p.id === id)).filter(p => p.role !== 'GK').sort((a, b) => overall(b) - overall(a))[0];
   if (ace) for (const k of Object.keys(ace.stats)) ace.stats[k] = Math.min(99, ace.stats[k] + 4 + Math.round(stage * 0.8));
   // a rare elite academy: its ace has awakened an SSS skill (only near the top of the ladder, late in the run)
-  if (ace && stage >= 6 && run.played >= 8 && r.chance(0.1)) {
+  if (ace && stage >= 3 && run.played >= 3 && r.chance(0.08)) {
     for (const k of Object.keys(ace.stats)) ace.stats[k] = Math.max(ace.stats[k], 84);
     ace.sss = sssFor(ace); const key = { field_shot: 'shoot', flash_step: 'speed', zero_pass: 'pass', metavision: 'pass', phantom: 'dribble', domain: 'defense' }[ace.sss];
     if (key) ace.stats[key] = Math.max(ace.stats[key], 94);
   }
   t.lineup = t.lineup.slice(0, n);
+  for (const id of t.lineup) withPersona(t.players.find(p => p.id === id), r);
   return t;
 }
 
@@ -192,27 +203,57 @@ export function afterMatch(W, res, ourSide) {
     if (overall(p) > before) out.grew.push({ p, d: overall(p) - before });
   }
   out.sss = awaken(run.squad, res, us, win, out.levels, r);
-  run.record.push({ stage: rung, n: STAGES[rung], opp: run.opp.name, gf, ga, win, pens: out.pens });
+  run.record.push({ stage: rung, n: STAGES[rung], opp: run.opp.name, gf, ga, win, pens: out.pens, second: run.second });
   run.played++;
-  run.stage = win ? Math.min(STAGES.length - 1, rung + 1) : Math.max(0, rung - 1);
-  run.top = Math.max(run.top || 0, run.stage);
-  out.next = run.stage; out.moved = run.stage - rung;
-  if (run.played >= MATCHES) run.phase = 'graduation';
-  else {
-    const need = run.squad.length < STAGES[run.stage];
-    run.phase = win && need ? 'draft' : 'lobby';
-    if (run.phase === 'draft') run.draft = draftPool(run);
-    run.opp = makeOpponent(W, run.stage);
+  const hero = run.squad.find(p => p.hero), opp = run.opp, oppXI = opp.lineup.map(id => opp.players.find(p => p.id === id)).filter(Boolean);
+  const final = rung === STAGES.length - 1;
+  out.bracket = null;
+  if (win) {
+    if (final) { run.finish = 5; run.phase = 'graduation'; out.bracket = 'champion'; return out; }
+    // sign one of the team you beat; then up a rung (or, from a second chance, back where you fell as a wildcard)
+    run.draft = oppXI.filter(p => p.role !== 'GK' || !run.squad.some(q => q.role === 'GK')).slice(0, 7);
+    run.next = run.second ? run.lostAt : rung + 1; out.bracket = run.second ? 'wildcard' : 'up';
+    run.second = false; run.lostAt = null; run.phase = 'draft';
+  } else {
+    // would the winners sign you? your rating and the plays you made
+    const rt = ratings[hero.id] ?? 6.2, key = (res.events || []).filter(e => e.player === hero.id && ['goal', 'save', 'tackle', 'intercept', 'dribble', 'block'].includes(e.type)).length;
+    const assists = (res.scorers || []).filter(g => g.assist === hero.id).length;
+    out.pickChance = Math.max(0.03, Math.min(0.8, 0.08 + (rt - 6.2) * 0.22 + (key + assists * 2) * 0.05));
+    if (!final && r() < out.pickChance) {
+      // you go with them: their side plus you, one rung up
+      run.name = opp.name; run.kit = opp.kit; run.crest = opp.crest;
+      run.squad = [hero, ...oppXI.slice(0, STAGES[rung])].slice(0, STAGES[rung + 1]);
+      for (const p of run.squad) if (!p.hero) { p.persona = p.persona || 'team'; p.rookie = true; }
+      run.stage = rung + 1; run.second = false; run.lostAt = null; out.bracket = 'signed';
+    } else {
+      // they take one of your team-mates instead
+      const mates = run.squad.filter(p => !p.hero).sort((a, b) => overall(b) - overall(a));
+      if (mates.length) { const gone = mates[r() < 0.6 ? 0 : r.int(0, mates.length - 1)]; run.squad = run.squad.filter(p => p !== gone); out.taken = gone; }
+      if (final) { run.finish = 4; run.phase = 'graduation'; out.bracket = 'runner-up'; return out; }
+      if (rung === 0 || run.second) { run.finish = run.second ? run.lostAt : 0; run.phase = 'graduation'; out.bracket = 'out'; return out; }
+      run.lostAt = rung; run.second = true; run.stage = rung - 1; out.bracket = 'second';
+    }
+    run.phase = 'lobby';
   }
+  run.top = Math.max(run.top || 0, run.stage, run.next ?? 0);
+  out.next = run.next ?? run.stage; out.moved = out.next - rung;
+  if (run.played >= MATCHES) { run.finish = run.finish ?? Math.max(0, (run.top || 0)); run.phase = 'graduation'; return out; }
+  if (run.phase === 'lobby') run.opp = makeOpponent(W, run.stage);
   return out;
 }
+// the old rookie draft (kept for saves mid-draft): three rookies
 export function draftPool(run) {
   const r = rnd(), have = new Set(run.squad.map(p => p.role));
   const roles = ROLES.slice().sort(() => r() - 0.5);
   if (!have.has('GK') && !roles.slice(0, 3).includes('GK')) roles.unshift('GK');
   return roles.slice(0, 3).map(ro => { const p = rookie(ro, 48 + run.played * 1.1 + r.int(-2, 4), r); p.level = Math.max(1, Math.round(run.played * 0.8)); return p; });
 }
-export function draftPick(run, p) { run.squad.push(p); run.draft = null; run.phase = 'lobby'; }
+export function draftPick(run, p, W) {
+  p.rookie = true; p.persona = p.persona || 'team'; run.squad.push(p); run.draft = null; run.phase = 'lobby';
+  if (run.next != null) { run.stage = run.next; run.next = null; }
+  run.top = Math.max(run.top || 0, run.stage);
+  if (W) run.opp = makeOpponent(W, run.stage);
+}
 
 // spend a hero's points on a stat: cost depends on the build (see builds.js)
 export function spendPoint(p, stat) {

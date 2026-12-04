@@ -9,6 +9,7 @@ import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
 import { ARENAS } from './engine.js';
 import { WegoUI } from './wegoui.js';
+import { PERSONAS, PERSONA_KEYS } from './personas.js';
 import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions, ABILITY_BY_ID } from './abilities.js';
 import { EGO, SSS, egoKind, sssFor, egoStatFor } from './ego.js';
 import { BUILDS, buildsFor, buildOf, pointCost, isCore, TRAITS, activeOptions, passiveOptions, fixLoadout, slotCount, slotDesc, lockedTraits } from './builds.js';
@@ -309,7 +310,7 @@ function screenGuide(s) {
         el('li', {}, el('b', {}, 'Passive (2, 3 at overall S)'), ': always on. Either a trait from your build (unlocked by level) or a B ability (unlocked at 70 in its stat).'),
         el('li', {}, el('b', {}, 'Counter wheel'), ': ⚡Speed beats 🧠Read beats 🎩Technique beats 💪Power beats ⚡Speed when abilities clash.'))),
     el('div', { class: 'panel' }, el('h2', {}, 'Ego moments'),
-      el('p', {}, 'Once a player reaches 85 in his build\'s key stat, he has an Ego: once a match, in a big moment (behind, level late on, a knockout), he takes over in his own style.'),
+      el('p', {}, 'From B rank (70) a player has an Ego: once a match he can act twice in a phase — carry it, then pass or shoot. His style comes from his build:'),
       ...Object.values(EGO).map(e => el('div', { class: 'guiderow' }, el('b', {}, e.name.replace('Ego: ', '')), ' ', el('span', { class: 'dim' }, `(${OUTFIELD_LABELS[e.stat] || GK_LABELS[e.stat]}) `), e.sub))),
     el('div', { class: 'panel' }, el('h2', {}, 'SSS skills'),
       el('p', {}, `Beyond S. Only S-rank players (overall 90+) can awaken one, with a ${Math.round(SSS_CHANCE_UI * 100)}% chance at big milestones (an Ego moment, a breakthrough level, a man-of-the-match win, and graduation day). The chance is slim, but there is no limit per team: keep building stars and you will collect a few. Each can be used once a half, and they chain: a Flash Step runner and a Zero-Error passer on the same team combine.`),
@@ -327,8 +328,9 @@ function heroPanel(p, redraw) {
   const need = CAMP.XP_NEED(p.level || 1), box = el('div', { class: 'heropanel' });
   box.append(el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, el('b', {}, `★ ${p.name}`), b ? el('span', { class: 'buildtag' }, el('img', { class: 'buildicon sm', src: `assets/sprites_nes3/ui_builds/${p.build}.png`, alt: '' }), ' ', b.name) : '',
     el('span', {}, gradeEl(overall(p)), ` ${overall(p)}`)),
-    (() => { const ek = egoKind(p); return el('div', { class: 'dim', style: 'font-size:11px;margin-top:2px' }, ek ? ['Ego: ', el('b', {}, EGO[ek].name.replace('Ego: ', ''))] : `Ego: unlocks at 85 ${OUTFIELD_LABELS[egoStatFor(p)] || GK_LABELS[egoStatFor(p)]}${p.role === 'GK' ? ' or Reaction' : ''}`,
-      ' · ', p.sss ? ['SSS: ', sssChip(p, true)] : overall(p) >= 90 ? 'SSS: can awaken (big moments)' : 'SSS: needs overall S (90)'); })(),
+    (() => { const ek = egoKind(p); return el('div', { class: 'dim', style: 'font-size:11px;margin-top:2px' }, p.role === 'GK' ? 'Ego: outfield only' : overall(p) >= 70 ? ['Ego ⚡ ready: ', el('b', {}, 'act twice once a match'), ek ? ` (${EGO[ek].name.replace('Ego: ', '')})` : ''] : 'Ego: unlocks at B (70)',
+      p.persona && PERSONAS[p.persona] ? ` · ${PERSONAS[p.persona].icon} ${PERSONAS[p.persona].name}` : '',
+      ' · ', p.sss ? ['SSS: ', sssChip(p, true)] : overall(p) >= 90 ? 'SSS: can awaken in the Academy (big moments)' : 'SSS: Academy only, needs S (90)'); })(),
     el('div', { class: 'xprow' }, el('b', {}, (p.level || 1) >= CAMP.MAX_LEVEL ? 'Lv MAX' : `Lv ${p.level || 1}`), el('div', { class: 'xpbar' }, el('i', { style: `width:${Math.round(100 * (p.xp || 0) / need)}%` })), el('span', { class: 'dim' }, `${p.xp || 0}/${need} XP`)));
   if ((p.points || 0) > 0) {
     const spend = (k, n) => { for (let i = 0; i < n; i++) if (!CAMP.spendPoint(p, k)) break; save(); redraw(); };
@@ -383,14 +385,19 @@ function campaignCreate(s) {
   const draw = () => {
     s.innerHTML = '';
     s.append(el('div', { class: 'panel campintro' }, el('h2', {}, 'The Academy'),
-      el('p', {}, `Create one player. You start with two rookies in a 3v3 cage and climb a ladder all the way to 11v11. Every run is ${CAMP.MATCHES} matches. `, el('b', {}, 'Win'), ' and you go up a rung (drafting a rookie when the bigger format needs one). ', el('b', {}, 'Lose'), ' and you drop a rung. Everyone earns experience, more at bigger formats and less for a loss. A perfect run makes your player an S (90+); a rough one still graduates them at B. After that they keep growing at your club, all the way to 100.')));
+      el('p', {}, 'Create one player. 96 hopefuls, 32 teams of three in a 3v3 cage — every round halves the field and adds a man: 4v4, 5v5, 6v6 and a 7v7 final. You control only your own player; your team-mates have minds of their own. ',
+        el('b', {}, 'Win'), ' and you sign one player from the team you beat. ', el('b', {}, 'Lose'), ' and the winners might sign you — on your rating and the plays you made. If not, they take a team-mate: from 4v4 up you drop a rung into a second chance (win it and you are back as a wildcard); at 3v3 the run is over. How far you go decides the rank you graduate at — and anyone under B is never signed.')));
     const roleRow = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Position'),
       ...CAMP.ROLES.map(ro => el('button', { class: 'small' + (heroDraft.role === ro ? ' on' : ''), onclick: () => { const nm = heroDraft.name, lk = heroDraft.look; heroDraft = CAMP.newHero(ro); heroDraft.name = nm; heroDraft.look = lk; draw(); } }, ro)));
     const labels = heroDraft.role === 'GK' ? GK_LABELS : OUTFIELD_LABELS;
     const buildRow = el('div', { class: 'buildgrid' }, ...buildsFor(heroDraft.role).map(b => el('div', { class: 'buildcard' + (heroDraft.build === b.id ? ' on' : ''), onclick: () => { CAMP.setBuild(heroDraft, b.id); draw(); } },
       el('div', { class: 'row', style: 'gap:6px' }, el('img', { class: 'buildicon', src: `assets/sprites_nes3/ui_builds/${b.id}.png`, alt: '' }), el('b', {}, b.name)), el('div', { class: 'dim', style: 'font-size:11px' }, 'Core: ', b.core.map(k => labels[k]).join(' + '), ` · grows ${labels[b.support]}`),
       el('div', { style: 'font-size:12px' }, b.desc), el('div', { class: 'dim', style: 'font-size:11px' }, 'Traits: ', b.traits.map(t => `${TRAITS[t].name} (Lv ${TRAITS[t].lv})`).join(', ')))));
-    const card = el('div', { class: 'panel herobuild' }, el('h2', {}, 'Your player'), roleRow, el('div', { class: 'dim', style: 'margin-top:8px' }, 'Build'), buildRow,
+    heroDraft.persona = heroDraft.persona || 'team';
+    const persRow = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:8px' }, el('span', { class: 'dim' }, 'Personality'),
+      ...PERSONA_KEYS.map(k => el('button', { class: 'small' + (heroDraft.persona === k ? ' on' : ''), title: PERSONAS[k].desc, onclick: () => { heroDraft.persona = k; draw(); } }, `${PERSONAS[k].icon} ${PERSONAS[k].name}`)),
+      el('div', { class: 'dim', style: 'width:100%;font-size:11px' }, PERSONAS[heroDraft.persona].desc));
+    const card = el('div', { class: 'panel herobuild' }, el('h2', {}, 'Your player'), roleRow, persRow, el('div', { class: 'dim', style: 'margin-top:8px' }, 'Build'), buildRow,
       el('div', { class: 'row', style: 'gap:14px;margin-top:10px;align-items:flex-start' }, el('div', {}, pcard(heroDraft, kit),
         el('div', { class: 'startstats' }, ...Object.keys(heroDraft.stats).map(k => el('div', { class: isCore(heroDraft, k) ? 'core' : '' }, `${labels[k]} `, gradeEl(heroDraft.stats[k]), ` ${heroDraft.stats[k]}`)))),
         el('div', {}, el('div', { class: 'dim' }, 'Name'), renameBox(heroDraft, null),
@@ -405,10 +412,12 @@ function campaignCreate(s) {
 }
 function campaignLobby(s) {
   const run = W.run, n = CAMP.STAGES[run.stage], t = CAMP.runTeam(run), opp = run.opp, hero = run.squad.find(p => p.hero);
-  s.append(el('div', { class: 'panel stagebar' }, ...CAMP.STAGES.map((k, i) => el('div', { class: 'stg' + (i === run.stage ? ' now' : i <= (run.top || 0) ? ' won' : '') }, `${k}v${k}`))));
+  s.append(el('div', { class: 'panel stagebar' }, ...CAMP.STAGES.map((k, i) => el('div', { class: 'stg' + (i === run.stage ? ' now' : i <= (run.top || 0) ? ' won' : '') }, `${k}v${k}`, el('small', {}, i === 4 ? ' final' : ` · ${CAMP.TEAMS_LEFT[i]}`)))));
+  if (run.second) s.append(el('div', { class: 'panel', style: 'border-color:#f2c230' }, el('b', {}, 'SECOND CHANCE. '), `You fell at ${CAMP.STAGES[run.lostAt]}v${CAMP.STAGES[run.lostAt]}. Win this and you are back in as a wildcard; lose and the run is over.`));
   const top = el('div', { class: 'grid2' });
   const mine = el('div', { class: 'panel' }, el('h2', {}, el('span', { class: 'row' }, crest(t, 26), ' ', run.name)),
-    el('div', { class: 'dim' }, `Match ${run.played + 1}/${CAMP.MATCHES} · ${n}v${n} · ${run.record.filter(r => r.win).length}W-${run.record.filter(r => !r.win).length}L · squad ${run.squad.length}${run.squad.length < n ? ` — short-handed (${run.squad.length}v${n})!` : ''}`),
+    el('div', { class: 'dim' }, `Match ${run.played + 1}/${CAMP.MATCHES} · ${n}v${n}${run.stage === 4 ? ' FINAL' : ` · ${CAMP.TEAMS_LEFT[run.stage]} teams left`} · ${run.record.filter(r => r.win).length}W-${run.record.filter(r => !r.win).length}L${run.squad.length < n ? ` — short-handed (${run.squad.length}v${n})!` : ''}`),
+    el('div', { class: 'dim', style: 'font-size:11px' }, 'You control ', el('b', {}, hero ? hero.name : 'your player'), '. Team-mates: ', ...run.squad.filter(p => !p.hero).map((p, i) => [i ? ' · ' : '', `${p.name.split(' ').pop()} ${(PERSONAS[p.persona] || {}).icon || ''} ${(PERSONAS[p.persona] || {}).name || ''}`]).flat()),
     hero ? heroPanel(hero, () => show('campaign')) : '');
   const grid = el('div', { class: 'pgrid' }); for (const p of run.squad) grid.append(pcard(p, t)); mine.append(grid);
   const shapes = formationsFor(Math.max(2, Math.min(n, run.squad.length)));
@@ -419,24 +428,25 @@ function campaignLobby(s) {
     el('div', { class: 'dim' }, `${opp.formation} · strength `, gradeEl(teamStrength(opp)), ` ${teamStrength(opp)}`),
     ace ? el('div', { style: 'margin-top:6px' }, el('div', { class: 'dim' }, 'Their ace'), pcard(ace, opp)) : '');
   top.append(mine, them); s.append(top);
-  const fx = { home: t, away: opp, campaign: true, stage: run.stage, n };
+  const fx = { home: t, away: opp, campaign: true, stage: run.stage, n, academy: { phasesHalf: CAMP.PHASES[run.stage], only: hero ? [hero.id] : null } };
   s.append(el('div', { class: 'row', style: 'justify-content:center;gap:12px;margin:10px 0' },
     el('button', { class: 'gold big', onclick: () => show('match', { watch: true, fixture: fx }) }, icon('play', 'sm'), ' Play match'),
-    el('button', { onclick: () => show('match', { watch: false, fixture: fx }) }, icon('skip', 'sm'), ' Quick sim'),
     el('button', { class: 'small', onclick: () => { if (confirm('Abandon this run? Your squad will be lost.')) { W.run = null; save(); show('campaign'); } } }, 'Abandon')));
 }
 function campaignDraft(s) {
   const run = W.run, t = CAMP.runTeam(run);
-  s.append(el('div', { class: 'panel' }, el('h2', {}, `Up to ${CAMP.STAGES[run.stage]}v${CAMP.STAGES[run.stage]}! Draft a rookie.`), el('p', { class: 'dim' }, `The bigger format needs one more player. Next: ${run.opp.name}. Pick one; you can rename them.`)));
+  const nx = run.next ?? run.stage, beaten = run.record[run.record.length - 1];
+  s.append(el('div', { class: 'panel' }, el('h2', {}, `You beat ${beaten ? beaten.opp : 'them'}! Sign one of their players.`), el('p', { class: 'dim' }, `Next: ${CAMP.STAGES[nx]}v${CAMP.STAGES[nx]}${nx === 4 ? ' — the FINAL' : ''}. Their personality comes with them.`)));
   const grid = el('div', { class: 'grid3' });
-  for (const p of run.draft) grid.append(el('div', { class: 'panel' }, pcard(p, t), renameBox(p, null),
-    el('button', { class: 'primary', style: 'margin-top:6px', onclick: () => { CAMP.draftPick(run, p); save(); show('campaign'); } }, 'Draft')));
+  for (const p of run.draft) grid.append(el('div', { class: 'panel' }, pcard(p, t), p.persona ? el('div', { class: 'dim', style: 'font-size:11px' }, `${PERSONAS[p.persona].icon} ${PERSONAS[p.persona].name}: ${PERSONAS[p.persona].desc}`) : '',
+    el('button', { class: 'primary', style: 'margin-top:6px', onclick: () => { CAMP.draftPick(run, p, W); save(); show('campaign'); } }, 'Sign')));
   s.append(grid);
 }
 function campaignGraduate(s) {
   const run = W.run, t = CAMP.runTeam(run), wins = run.record.filter(r => r.win).length;
   s.append(el('div', { class: 'panel campintro' }, el('h2', {}, 'Graduation'),
-    el('p', {}, `${run.name} finished the Academy with ${wins} win${wins === 1 ? '' : 's'} from ${run.record.length}, ending at ${CAMP.STAGES[run.stage]}v${CAMP.STAGES[run.stage]} (highest ${CAMP.STAGES[run.top || 0]}v${CAMP.STAGES[run.top || 0]}). ${run.squad.length} player${run.squad.length === 1 ? '' : 's'} graduate.`),
+    el('h3', {}, CAMP.FINISH[run.finish ?? run.top ?? 0]),
+    el('p', {}, `${run.name}: ${wins} win${wins === 1 ? '' : 's'} from ${run.record.length}, furthest ${CAMP.STAGES[run.top || 0]}v${CAMP.STAGES[run.top || 0]}. ${run.squad.length} player${run.squad.length === 1 ? '' : 's'} graduate.`),
     el('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, ...run.record.map(r => el('span', { class: 'pill ' + (r.win ? 'pw' : 'pl') }, `${r.n}v${r.n} ${r.gf}-${r.ga}${r.pens ? ' (p)' : ''}`)))));
   const grid = el('div', { class: 'pgrid' }); for (const p of run.squad) grid.append(pcard(p, t)); s.append(el('div', { class: 'panel' }, grid));
   const nm = el('input', { class: 'rename', value: run.name, maxlength: 24 });
@@ -853,7 +863,7 @@ async function screenMatch(s, { watch, fixture = null }) {
     save();
   };
   const h7 = as7(nf.home), a7 = as7(nf.away);
-  if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true }); commit(res); return showResult(s, nf, res); }
+  if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true, engine: nf.academy ? { academy: true, phasesHalf: nf.academy.phasesHalf } : null }); commit(res); return showResult(s, nf, res); }
   const cv = el('canvas', { id: 'matchcanvas', onclick: () => {
     if (mgrid.classList.contains('open')) { setDrawer(false); return; }        // tap the pitch to close the drawer
     view && view.skipReplay && view.skipReplay();
@@ -890,7 +900,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   s.append(cv, bar, mgrid, ticker, pauseBadge);
   const SHOW = new Set(['vision', 'link', 'solo', 'gauntlet', 'beaten', 'zone', 'ego', 'sss', 'sss_chain', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, h7, a7, seed, {
-    wego: true,
+    wego: true, academy: nf.academy || null,
     weatherSeed: fixtureSeed, arena: nf.arena || null, wx: nf.wx || null,
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
@@ -911,16 +921,16 @@ async function screenMatch(s, { watch, fixture = null }) {
     mgr.innerHTML = '';
     mgr.append(el('h2', {}, 'Touchline'));
     const ments = ['defensive', 'balanced', 'attacking'];
-    mgr.append(el('div', { class: 'row', style: 'margin-bottom:8px' }, el('span', { class: 'dim' }, 'Mentality'),
+    if (!nf.campaign) mgr.append(el('div', { class: 'row', style: 'margin-bottom:8px' }, el('span', { class: 'dim' }, 'Mentality'),
       ...ments.map((mt, i) => el('button', { class: 'small' + (E.ment[mySide] === i - 1 ? ' on' : ''), onclick: () => { E.ment[mySide] = i - 1; drawMgr(); } }, mt))));
     // live formation: switches at the next stoppage
     const curF = E.formationOf(mySide), pend = (E.formQueue || []).find(q => q.side === mySide);
     const nOn = E.players.filter(p => p.side === mySide).length;
-    mgr.append(el('div', { class: 'row', style: 'margin-bottom:8px;flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Shape'),
+    if (!nf.campaign) mgr.append(el('div', { class: 'row', style: 'margin-bottom:8px;flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Shape'),
       ...Object.keys(FORMATIONS).filter(f => FORMATIONS[f].length === nOn).map(f => el('button', { class: 'small' + (f === curF ? ' on' : '') + (pend && pend.f === f ? ' pending' : ''), onclick: () => { E.setFormation(mySide, f); blip(); drawMgr(); } }, f)),
       pend ? el('span', { class: 'dim' }, ` → ${pend.f} at the next stoppage`) : ''));
     const queued = E.subQueue.filter(q => q.side === mySide);
-    mgr.append(el('div', { class: 'dim', style: 'margin-bottom:6px' }, `Subs used ${E.subsUsed[mySide]}/5` + (queued.length ? ` · ${queued.length} waiting for a stoppage` : '')));
+    if (!nf.campaign) mgr.append(el('div', { class: 'dim', style: 'margin-bottom:6px' }, `Subs used ${E.subsUsed[mySide]}/5` + (queued.length ? ` · ${queued.length} waiting for a stoppage` : '')));
     const tb = el('table', { class: 'mgr' });
     for (const pl of mine) {
       const st = Math.round(pl.stamina * 100);
@@ -931,7 +941,7 @@ async function screenMatch(s, { watch, fixture = null }) {
         el('td', {}, el('div', { class: 'stam' }, el('div', { style: `width:${st}%;background:${st > 70 ? '#3ecf6e' : st > 50 ? '#f2c230' : '#e5484d'}` })),
           pl.ab && pl.ab.length ? el('div', { class: 'stam spirit' }, el('div', { style: `width:${Math.round(pl.spirit)}%` })) : ''),
         el('td', {}, ...(pl.ab || []).map(a => el('span', { class: 'abdot t-' + a.tier + (pl.spirit >= TIERS[a.tier].cost ? ' ready' : ''), title: a.name }, a.tier))),
-        el('td', {}, isQ ? el('span', { class: 'dim' }, 'off next') : (E.subsUsed[mySide] + queued.length < 5 ? el('button', { class: 'small', onclick: () => { subOut = subOut === pl.p.id ? null : pl.p.id; drawMgr(); } }, subOut === pl.p.id ? 'cancel' : 'sub') : ''))));
+        el('td', {}, nf.campaign ? (PERSONAS[pl.p.persona] ? PERSONAS[pl.p.persona].icon : '') : isQ ? el('span', { class: 'dim' }, 'off next') : (E.subsUsed[mySide] + queued.length < 5 ? el('button', { class: 'small', onclick: () => { subOut = subOut === pl.p.id ? null : pl.p.id; drawMgr(); } }, subOut === pl.p.id ? 'cancel' : 'sub') : ''))));
     }
     mgr.append(tb);
     if (subOut != null) {
@@ -1165,7 +1175,9 @@ function showResult(s, nf, res) {
     ...[res.camp && res.camp.sss, ...(res.awakenings || [])].filter(Boolean).map(aw => el('div', { class: 'evo sssawake' }, el('b', {}, 'AWAKENING! '), `${aw.p.name} has awakened an SSS skill: `, sssChip(aw.p, true), el('div', { class: 'dim' }, SSS[aw.kind].desc))),
     res.camp ? el('div', { class: 'campres ' + (res.camp.win ? 'win' : 'loss') },
       el('div', { class: 'campverdict' }, res.camp.win ? (res.camp.pens ? 'WON ON PENALTIES!' : 'VICTORY!') : (res.camp.pens ? 'LOST ON PENALTIES…' : 'DEFEATED…')),
-      el('div', {}, res.camp.moved > 0 ? `Up to ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}!` : res.camp.moved < 0 ? `Down to ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}.` : res.camp.win ? 'Holding the top rung: 11v11.' : 'Still on the bottom rung.'),
+      el('div', {}, ({ champion: 'ACADEMY CHAMPIONS!', up: `Through to ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}${res.camp.next === 4 ? ' — the FINAL' : ''}! Sign one of theirs.`, wildcard: `Back in as a WILDCARD at ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}! Sign one of theirs.`,
+        signed: `They signed YOU! You move on with ${W.run ? W.run.name : 'them'} to ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}.`, second: `Not signed (${Math.round((res.camp.pickChance || 0) * 100)}% chance). ${res.camp.taken ? res.camp.taken.name + ' goes to them. ' : ''}Second chance at ${CAMP.STAGES[res.camp.next]}v${CAMP.STAGES[res.camp.next]}.`,
+        out: `Not signed (${Math.round((res.camp.pickChance || 0) * 100)}% chance). The run is over.`, 'runner-up': 'Beaten in the final.' })[res.camp.bracket] || ''),
       (() => { const h = W.run && W.run.squad.find(p => p.hero) || (nf.home.players || []).find(p => p.hero); if (!h) return ''; const ul = res.camp.levels.filter(l => l.p === h);
         return el('div', {}, el('b', {}, `+${res.camp.xp[h.id] || 0} XP`), ul.length ? ` · LEVEL UP → Lv ${ul[ul.length - 1].lv}` : '', ul.some(l => l.breakthrough) ? el('b', { class: 'brk' }, ' · BREAKTHROUGH!') : '',
           Object.keys(res.camp.usage || {}).length ? el('div', { class: 'dim' }, 'Grew from use: ', Object.entries(res.camp.usage).map(([k, v]) => `${(OUTFIELD_LABELS[k] || GK_LABELS[k] || k)} +${v}`).join(' · ')) : ''); })(),
