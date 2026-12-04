@@ -301,12 +301,12 @@ export function createMyClub(W, name = 'My Club') {
   const kit = { jersey: c1, trim: c2, pattern: 'plain', shorts: c2, sock: c1 };
   const t = { id, name, short: name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'MYC', kit, crest: { shape: 0, c1, c2, initial: name[0] || 'M', art: r.int(0, 191) },
     formation: '2-3-1', mentality: 'balanced', players: [], lineup: [], budget: 0, mine: true, primary: true };
-  // it starts empty: every player in it is one you took through the Academy (or signed from the free pool)
+  // it starts empty: every player in it is one you took through the Academy (or signed from free agency)
   W.clubs.unshift(t);
   return t;
 }
 // franchise mode: your team takes a league place (the weakest club's), keeping its fixtures; its old players
-// go to the free pool
+// become free agents
 export function startFranchise(W) {
   const mc = myClub(W); if (!mc || mc.players.length < FRANCHISE_MIN || !W.clubs.includes(mc)) return false;
   const i = W.teams.map((t, k) => [k, t.players.reduce((a, p) => a + overall(p), 0) / Math.max(1, t.players.length)]).sort((a, b) => a[1] - b[1])[0][0];
@@ -316,16 +316,29 @@ export function startFranchise(W) {
   autoLineup(mc);
   W.teams[i] = mc; W.clubs = W.clubs.filter(c => c !== mc);
   W.myTeam = mc.id;
-  (W.news = W.news || []).push(`${mc.name} take ${old.name}'s place in the league.`);
+  (W.news = W.news || []).push(`${mc.name} take ${old.name}'s place in the league; ${old.name}'s players become free agents.`);
   return true;
 }
-// anyone in the free pool can be picked up by a league club
+// free agents: any league club can sign them (a full club lets its weakest reserve go to make room)
+export const SQUAD_MAX = 18;                    // a league squad; signing one more pushes someone out
 export function poolPickups(W, chance = 0.5) {
-  const r = rnd(), out = [];
+  const r = rnd(), out = [], replaced = [];
   W.pool = (W.pool || []).filter(p => {
     if (overall(p) < B_CUT || r() > chance || !W.teams.length) return true;
-    const t = r.pick(W.teams); t.players.push(p); out.push(`${p.name} signs for ${t.name}.`); return false;
+    const t = r.pick(W.teams.filter(x => x.id !== W.myTeam)); if (!t) return true;
+    if (t.players.length >= SQUAD_MAX) {                            // a full club only signs a man better than its weakest reserve
+      const lineup = new Set(t.lineup || []), worst = t.players.filter(q => !lineup.has(q.id)).sort((a, b) => overall(a) - overall(b))[0];
+      if (worst && overall(p) <= overall(worst)) return true;
+    }
+    t.players.push(p); out.push(`${p.name} signs for ${t.name}.`);
+    // a full squad lets its weakest man go: he becomes a free agent
+    if (t.players.length > SQUAD_MAX) {
+      const lineup = new Set(t.lineup || []), gone = t.players.filter(q => q !== p && !lineup.has(q.id)).sort((a, b) => overall(a) - overall(b))[0];
+      if (gone) { t.players = t.players.filter(q => q !== gone); replaced.push(gone); out.push(`${t.name} release ${gone.name} to free agency.`); }
+    }
+    return false;
   });
+  W.pool.push(...replaced);
   (W.news = W.news || []).push(...out);
   return out;
 }
@@ -334,13 +347,13 @@ export function releasePlayer(W, club, id) {
   club.players = club.players.filter(q => q !== p); club.lineup = club.lineup.filter(x => x !== id);
   W.pool = W.pool || []; W.pool.push(p); if (club.players.length >= 2) autoLineup(club);
   const picked = poolPickups(W, 0.35).find(t => t.startsWith(p.name));        // he may be snapped up straight away
-  return picked || `${p.name} is in the free pool.`;
+  return picked || `${p.name} is a free agent.`;
 }
 export function signFromPool(W, club, id) {
   const p = (W.pool || []).find(q => q.id === id); if (!p || club.players.length >= ROSTER_MAX) return false;
   W.pool = W.pool.filter(q => q !== p); club.players.push(p); if (club.players.length >= 2) autoLineup(club); return true;
 }
-// graduation: your player goes straight to your team (if he made B); team-mates who made B enter the free pool,
+// graduation: your player goes straight to your team (if he made B); team-mates who made B become free agents,
 // where league clubs pick them up. Under B (70) nobody signs, your player included. Stats lock here.
 export function graduate(W) {
   const run = W.run, all = run.squad.map(p => ({ ...p, rookie: false, locked: true, points: 0 }));

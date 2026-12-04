@@ -453,7 +453,7 @@ function campaignGraduate(s) {
   const mc = CAMP.myClub(W);
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'Where they go'),
     hero && overall(hero) >= B_CUT ? el('p', {}, el('b', {}, hero.name), ` joins ${mc ? mc.name : 'your team (you can name it and pick the kit on My team)'}.`) : '',
-    ok.filter(p => !p.hero).length ? el('p', { class: 'dim' }, `${ok.filter(p => !p.hero).map(p => p.name).join(', ')} enter the free pool — league clubs can pick them up, and so can you while they are there.`) : '',
+    ok.filter(p => !p.hero).length ? el('p', { class: 'dim' }, `${ok.filter(p => !p.hero).map(p => p.name).join(', ')} become free agents — league clubs can sign them, and so can you while they are available.`) : '',
     cut.length ? el('p', { class: 'dim' }, `${cut.map(p => p.name).join(', ')}: under B, released.`) : '',
     el('button', { class: 'gold big', onclick: () => { CAMP.graduate(W); save(); show('clubs'); } }, 'Graduate ▶')));
 }
@@ -468,7 +468,7 @@ function screenClubs(s) {
   if (!mc) {
     const nm = el('input', { class: 'rename', value: 'My Club', maxlength: 24 });
     s.append(el('div', { class: 'panel' }, el('h2', {}, 'Create your team'),
-      el('p', { class: 'dim' }, 'Name it, then pick the kit and crest. It starts empty: every player you take through the Academy who graduates at B (70) or better joins it. Reach 8 players to unlock franchise mode.'),
+      el('p', { class: 'dim' }, 'Name it, then pick the kit and crest. It starts empty: every player you take through the Academy who graduates at B (70) or better joins it, and you can sign free agents. Reach 8 players to unlock franchise mode.'),
       el('div', { class: 'row', style: 'gap:8px' }, nm, el('button', { class: 'gold', onclick: () => { const t = CAMP.createMyClub(W, nm.value.trim() || 'My Club'); save(); show('kit', { club: t.id }); } }, 'Create team'))));
     return;
   }
@@ -478,16 +478,16 @@ function screenClubs(s) {
       el('button', { onclick: () => show('kit', { club: mc.id }) }, icon('kit', 'sm'), ' Kit & crest'),
       mc.players.length >= 7 ? el('button', { class: 'gold', onclick: () => { exSel.home = mc.id; exSel.hf = null; show('exhibition'); } }, icon('play', 'sm'), ' Play a friendly') : '',
       el('button', { class: mc.players.length ? '' : 'gold', onclick: () => show('campaign') }, icon('training', 'sm'), W.run ? ' Academy run' : ' New Academy player')),
-    el('div', { class: 'dim', style: 'margin-top:6px' }, `${mc.players.length}/${CAMP.ROSTER_MAX} players`, mc.players.length ? [' · strength ', gradeEl(teamStrength(mc)), ` ${teamStrength(mc)}`] : '', ` · stats lock at graduation, so a player is what the Academy made him. Release a player to make room — he goes to the free pool, where league clubs can pick him up.`)));
+    el('div', { class: 'dim', style: 'margin-top:6px' }, `${mc.players.length}/${CAMP.ROSTER_MAX} players`, mc.players.length ? [' · strength ', gradeEl(teamStrength(mc)), ` ${teamStrength(mc)}`] : '', ` · stats lock at graduation, so a player is what the Academy made him. Release a player to make room — he becomes a free agent, and league clubs can sign him.`)));
   const grid = el('div', { class: 'pgrid' });
   for (const p of mc.players.slice().sort((a, b) => (b.hero ? 1 : 0) - (a.hero ? 1 : 0) || overall(b) - overall(a)))
     grid.append(el('div', {}, pcard(p, mc), el('button', { class: 'small', style: 'width:100%', onclick: () => {
-      if (!confirm(`Release ${p.name}? He goes to the free pool and another club may sign him.`)) return;
+      if (!confirm(`Release ${p.name}? He becomes a free agent and another club may sign him.`)) return;
       const msg = CAMP.releasePlayer(W, mc, p.id); save(); show('clubs'); if (msg) setTimeout(() => alert(msg), 50); } }, 'Release')));
   // franchise mode: locked until the squad has eight
   const n = mc.players.length, ready = n >= CAMP.FRANCHISE_MIN && W.myTeam == null;
   s.append(el('div', { class: 'panel', style: ready ? 'border-color:#f2c230' : '' }, el('h2', {}, ready ? 'Franchise mode unlocked!' : '🔒 Franchise mode'),
-    el('p', { class: 'dim' }, W.myTeam != null ? 'You are already running a franchise.' : ready ? `${mc.name} take a place in the league: full control, the league, the cup, transfers.` : `Build a squad of ${CAMP.FRANCHISE_MIN} to take ${mc.name} into the league. Every player comes from the Academy (or the free pool).`),
+    el('p', { class: 'dim' }, W.myTeam != null ? 'You are already running a franchise.' : ready ? `${mc.name} take a place in the league: full control, the league, the cup, transfers.` : `Build a squad of ${CAMP.FRANCHISE_MIN} to take ${mc.name} into the league. Every player comes from the Academy or free agency.`),
     !ready && W.myTeam == null ? el('div', { class: 'stam', style: 'width:200px' }, el('div', { style: `width:${Math.round(100 * n / CAMP.FRANCHISE_MIN)}%;background:#f2c230` })) : '',
     !ready && W.myTeam == null ? el('div', { class: 'dim' }, `${n}/${CAMP.FRANCHISE_MIN} players`) : '',
     ready ? el('button', { class: 'gold big', onclick: () => { if (confirm(`Start a franchise with ${mc.name}? You take the weakest club's place in the league.`) && CAMP.startFranchise(W)) { newBoard(W); save(); show('hub'); } } }, 'Start franchise ▶') : ''));
@@ -496,12 +496,12 @@ function screenClubs(s) {
   if (pool.length) {
     const pg = el('div', { class: 'pgrid' });
     for (const p of pool) pg.append(el('div', {}, pcard(p, mc), el('button', { class: 'small primary', style: 'width:100%', disabled: mc.players.length >= CAMP.ROSTER_MAX ? '' : null, onclick: () => { CAMP.signFromPool(W, mc, p.id); save(); show('clubs'); } }, 'Sign')));
-    s.append(el('div', { class: 'panel' }, el('h2', {}, `Free pool (${pool.length})`), el('p', { class: 'dim' }, mc.players.length >= CAMP.ROSTER_MAX ? 'Your squad is full: release someone to sign from here.' : 'Unsigned graduates and released players. League clubs pick them up too.'), pg));
+    s.append(el('div', { class: 'panel' }, el('h2', {}, `Free agency (${pool.length})`), el('p', { class: 'dim' }, mc.players.length >= CAMP.ROSTER_MAX ? 'Your squad is full: release someone to sign a free agent.' : 'Academy graduates nobody signed, players you released, and players league clubs let go to make room. League clubs sign them too.'), pg));
   }
   const others = (W.clubs || []).filter(c => c !== mc);
   if (others.length) s.append(el('div', { class: 'panel' }, el('h2', {}, 'Your other clubs'), ...others.map(c => el('div', { class: 'row', style: 'gap:8px;margin:4px 0' }, crest(c, 22), el('b', {}, c.name), el('span', { class: 'dim' }, `${c.players.length} players`),
     el('button', { class: 'small', onclick: () => { exSel.home = c.id; exSel.hf = null; show('exhibition'); } }, 'Friendly'),
-    el('button', { class: 'small', onclick: () => { if (confirm(`Merge ${c.name} into ${mc.name}? Players over ${CAMP.ROSTER_MAX} go to the free pool.`)) { for (const p of c.players) (mc.players.length < CAMP.ROSTER_MAX ? mc.players : (W.pool = W.pool || [])).push(p); W.clubs = W.clubs.filter(x => x !== c); autoLineup(mc); save(); show('clubs'); } } }, 'Merge into my team')))));
+    el('button', { class: 'small', onclick: () => { if (confirm(`Merge ${c.name} into ${mc.name}? Players over ${CAMP.ROSTER_MAX} become free agents.`)) { for (const p of c.players) (mc.players.length < CAMP.ROSTER_MAX ? mc.players : (W.pool = W.pool || [])).push(p); W.clubs = W.clubs.filter(x => x !== c); autoLineup(mc); save(); show('clubs'); } } }, 'Merge into my team')))));
 }
 
 function nextFixture() {
