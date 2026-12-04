@@ -109,7 +109,9 @@ export class Engine {
   }
 
   makePl(p, t, side, role, fx, fy) {
-    const gk = role === 'GK', raw = p.stats;
+    const gk = role === 'GK';
+    // an outfielder pressed into goal: weak keeper numbers made from what he has
+    const raw = gk && p.stats.save == null ? { ...p.stats, save: (p.stats.defense || 50) * 0.5, block: (p.stats.defense || 50) * 0.6, catch: 35, position: 35, reaction: (p.stats.speed || 50) * 0.5, coaching: 30 } : p.stats;
     // every engine player gets a full stat block; keepers get outfield stand-ins derived from GK stats
     const st = gk ? { ...raw, speed: (raw.reaction || 60) * 0.8, offense: 20, defense: raw.block || 60, pass: raw.coaching || 60,
       shoot: 30, dribble: 35 } : { ...raw };

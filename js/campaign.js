@@ -209,7 +209,7 @@ export function afterMatch(W, res, ourSide) {
     out.xp[p.id] = Math.round(xp);
     const ups = addXP(p, Math.round(xp));
     if (played.has(p.id)) { const u = usageGrowth(p, res.events); if (p.hero) out.usage = u; }
-    if (p.hero) { const hg = heroGrowth(rung, win, rt); const pts = Math.round(hg.g * 3); p.points = (p.points || 0) + pts; out.heroPts = pts; out.perf = hg.perf; }
+    if (p.hero) { const hg = heroGrowth(rung, win, rt); const pts = Math.round(hg.g * 3); p.points = (p.points || 0) + pts; out.heroPts = pts; out.perf = hg.perf; if (hg.perf === 3) run.perf3 = (run.perf3 || 0) + 1; }
     levelRewards(p, ups, out.levels, r);
     if (p.hero) fixLoadout(p, overall(p));
     if (overall(p) > before) out.grew.push({ p, d: overall(p) - before });
@@ -221,7 +221,11 @@ export function afterMatch(W, res, ourSide) {
   const last = run.played >= MATCHES;
   run.top = Math.max(run.top || 0, rung);
   if (win) {
-    if (rung === STAGES.length - 1 && last) { run.champion = true; hero.points = (hero.points || 0) + 30; out.heroPts = (out.heroPts || 0) + 30; }   // the title is worth a final push
+    if (rung === STAGES.length - 1 && last) {
+      // the title is worth a final push; a flawless run (five wins, a 7.5+ rating every time) is what makes a 100
+      const bonus = 40 + (run.perf3 >= MATCHES ? 60 : 0);
+      run.champion = true; run.flawless = run.perf3 >= MATCHES; hero.points = (hero.points || 0) + bonus; out.heroPts = (out.heroPts || 0) + bonus; out.flawless = run.flawless;
+    }
     out.bracket = rung === STAGES.length - 1 ? (last ? 'champion' : 'hold') : 'up';
     run.next = Math.min(STAGES.length - 1, rung + 1);
     // sign one of the team you beat (not on the last day: there is no next match)
@@ -288,8 +292,8 @@ export function spendPoint(p, stat) {
 // graduation: survivors found a club, join one, or wait in the pool
 // ---- your team: made from the main menu (name, kit, crest); every Academy graduate of yours lands here
 export const ROSTER_MAX = 12;
-export function myClub(W) { return (W.clubs || []).find(c => c.primary) || null; }
-const WALKON_ROLES = ['GK', 'CB', 'CB', 'FB', 'CM', 'CM', 'W', 'ST', 'AM'];
+export const FRANCHISE_MIN = 8;
+export function myClub(W) { return (W.clubs || []).find(c => c.primary) || (W.teams || []).find(c => c.primary) || null; }
 export function createMyClub(W, name = 'My Club') {
   W.clubs = W.clubs || [];
   const r = RNG((Math.random() * 1e9) >>> 0), c1 = r.int(0, KIT_COLOURS.length - 1); let c2 = r.int(0, KIT_COLOURS.length - 1); if (c2 === c1) c2 = (c1 + 3) % KIT_COLOURS.length;
@@ -297,10 +301,23 @@ export function createMyClub(W, name = 'My Club') {
   const kit = { jersey: c1, trim: c2, pattern: 'plain', shorts: c2, sock: c1 };
   const t = { id, name, short: name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'MYC', kit, crest: { shape: 0, c1, c2, initial: name[0] || 'M', art: r.int(0, 191) },
     formation: '2-3-1', mentality: 'balanced', players: [], lineup: [], budget: 0, mine: true, primary: true };
-  // a squad to start with: B-rank signings (the Academy's graduates take their places as they come)
-  for (const ro of WALKON_ROLES) { const q = makePlayer(r, ro, 71, kit, 22); liftToB(q, r); q.locked = true; q.walkon = true; t.players.push(q); }
-  autoLineup(t); W.clubs.unshift(t);
+  // it starts empty: every player in it is one you took through the Academy (or signed from the free pool)
+  W.clubs.unshift(t);
   return t;
+}
+// franchise mode: your team takes a league place (the weakest club's), keeping its fixtures; its old players
+// go to the free pool
+export function startFranchise(W) {
+  const mc = myClub(W); if (!mc || mc.players.length < FRANCHISE_MIN || !W.clubs.includes(mc)) return false;
+  const i = W.teams.map((t, k) => [k, t.players.reduce((a, p) => a + overall(p), 0) / Math.max(1, t.players.length)]).sort((a, b) => a[1] - b[1])[0][0];
+  const old = W.teams[i];
+  W.pool = (W.pool || []).concat(old.players);
+  mc.id = old.id; mc.budget = old.budget || 0; mc.trophies = mc.trophies || []; mc.formation = '2-3-1';
+  autoLineup(mc);
+  W.teams[i] = mc; W.clubs = W.clubs.filter(c => c !== mc);
+  W.myTeam = mc.id;
+  (W.news = W.news || []).push(`${mc.name} take ${old.name}'s place in the league.`);
+  return true;
 }
 // anyone in the free pool can be picked up by a league club
 export function poolPickups(W, chance = 0.5) {
@@ -313,15 +330,15 @@ export function poolPickups(W, chance = 0.5) {
   return out;
 }
 export function releasePlayer(W, club, id) {
-  const p = club.players.find(q => q.id === id); if (!p || club.players.length <= 7) return null;
+  const p = club.players.find(q => q.id === id); if (!p) return null;
   club.players = club.players.filter(q => q !== p); club.lineup = club.lineup.filter(x => x !== id);
-  W.pool = W.pool || []; W.pool.push(p); autoLineup(club);
+  W.pool = W.pool || []; W.pool.push(p); if (club.players.length >= 2) autoLineup(club);
   const picked = poolPickups(W, 0.35).find(t => t.startsWith(p.name));        // he may be snapped up straight away
   return picked || `${p.name} is in the free pool.`;
 }
 export function signFromPool(W, club, id) {
   const p = (W.pool || []).find(q => q.id === id); if (!p || club.players.length >= ROSTER_MAX) return false;
-  W.pool = W.pool.filter(q => q !== p); club.players.push(p); autoLineup(club); return true;
+  W.pool = W.pool.filter(q => q !== p); club.players.push(p); if (club.players.length >= 2) autoLineup(club); return true;
 }
 // graduation: your player goes straight to your team (if he made B); team-mates who made B enter the free pool,
 // where league clubs pick them up. Under B (70) nobody signs, your player included. Stats lock here.
@@ -337,11 +354,9 @@ export function graduate(W) {
   if (hero) {
     const club = myClub(W) || createMyClub(W, run.name);
     club.players.push(hero);
-    if (club.players.length > ROSTER_MAX) {                         // full: the weakest walk-on makes way
-      const out = club.players.filter(p => p.walkon).sort((a, b) => overall(a) - overall(b))[0] || club.players.filter(p => !p.hero).sort((a, b) => overall(a) - overall(b))[0];
-      if (out) { club.players = club.players.filter(p => p !== out); W.pool.push(out); note.push(`${out.name} was released to make room.`); }
-    }
-    autoLineup(club); note.unshift(`${hero.name} joins ${club.name}.`);
+    if (club.players.length > ROSTER_MAX) note.push(`The squad is over ${ROSTER_MAX}: release someone on My team.`);
+    if (club.players.length >= 2) autoLineup(club);
+    note.unshift(`${hero.name} joins ${club.name} (${club.players.length} player${club.players.length === 1 ? '' : 's'}${club.players.length < FRANCHISE_MIN ? ` — ${FRANCHISE_MIN - club.players.length} more to unlock franchise mode` : ''}).`);
   }
   W.pool.push(...ok.filter(p => !p.hero));
   note.push(...poolPickups(W, 0.5));

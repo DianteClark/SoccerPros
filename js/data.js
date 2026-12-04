@@ -278,7 +278,8 @@ export function autoLineup(t) {
     let best = null, bs = -Infinity;
     for (const p of pool) {
       const fit = (p.role === role ? 6 : ROLE_GROUP[p.role] === ROLE_GROUP[role] ? 0 : -25) + (role === 'GK' ? (p.role === 'GK' ? 0 : -99) : (p.role === 'GK' ? -99 : 0));
-      const s = rating({ ...p, role }) + fit + (p.fitness - 100) * 0.2;
+      let s = rating({ ...p, role }) + fit + ((p.fitness ?? 100) - 100) * 0.2;
+      if (!isFinite(s)) s = -500 + overall(p) * 0.1;              // out of position with no stats for it: last resort
       if (s > bs) { bs = s; best = p; }
     }
     if (!best) return null;
@@ -288,8 +289,10 @@ export function autoLineup(t) {
 }
 
 export function teamStrength(t) {
-  const ps = t.lineup.map(id => t.players.find(p => p.id === id));
-  return Math.round(ps.reduce((a, p, i) => a + rating({ ...p, role: formationRoles(t.formation)[i] }), 0) / ps.length);
+  const ps = (t.lineup || []).map(id => t.players.find(p => p.id === id)).filter(Boolean);
+  if (!ps.length) return t.players.length ? Math.round(t.players.reduce((a, p) => a + overall(p), 0) / t.players.length) : 0;
+  // a man out of position (an outfielder in goal has no keeper stats) counts at well under his rating
+  return Math.round(ps.reduce((a, p, i) => { const r = rating({ ...p, role: formationRoles(t.formation)[i] || p.role }); return a + (isFinite(r) ? r : overall(p) * 0.4); }, 0) / ps.length);
 }
 
 export function newWorld(seed) {
