@@ -27,6 +27,9 @@ export class WegoUI {
     this.bPress = mk('Press', 'hot', () => this.order({ kind: 'press' }));
     this.bMark = mk('Mark', '', () => this.setMode('mark'));
     this.bZone = mk('Zone', '', () => this.setMode('zone'));
+    this.bHold = mk('Hold', '', () => this.order({ kind: 'hold' }));
+    this.bCome = mk('Come', 'hot', () => this.order({ kind: 'come' }));
+    this.bNarrow = mk('Narrow', '', () => this.order({ kind: 'narrow' }));
     this.bSkip = mk('Skip', '', () => { this.E.setOrder(this.cur, null); this.cur.skip = true; this.next(); });
     this.bZoom = mk('🔍', '', () => { lm.planZoom = lm.planZoom < 0.999 ? 1 : 0.62; this.bZoom.classList.toggle('on', lm.planZoom < 1); });
     this.bGo = mk('Go ▶', 'primary', () => { this.E.submit(); });
@@ -99,7 +102,9 @@ export class WegoUI {
     const show = (b, on) => { b.style.display = on ? '' : 'none'; };
     show(this.bPass, plan && carrier); show(this.bLong, plan && carrier); show(this.bShoot, plan && carrier);
     show(this.bPress, plan && p && !carrier && theirs); show(this.bMark, plan && p && !carrier && !p.gk); show(this.bZone, plan && p && !carrier && !p.gk);
-    show(this.bSkip, plan && !!p); show(this.bGo, plan);
+    show(this.bSkip, plan && !!p);
+    for (const b of [this.bHold, this.bCome, this.bNarrow]) show(b, plan && p && p.gk && !carrier);
+    if (p && p.gk) show(this.bPress, false); show(this.bGo, plan);
     this.bPass.classList.toggle('on', this.mode === 'pass'); this.bLong.classList.toggle('on', this.mode === 'long');
     this.bMark.classList.toggle('on', this.mode === 'mark'); this.bZone.classList.toggle('on', this.mode === 'zone');
     if (carrier) this.bShoot.textContent = `Shoot ${pct(E.shotOdds(p).p)}`;
@@ -107,6 +112,7 @@ export class WegoUI {
     this.info.textContent = E.done ? 'Full-time' : plan ? `${E.half === 1 ? '1st' : '2nd'} half ${k}/${n} · orders ${done}/7` : E.state === 'clash' ? 'Clash!' : 'Playing…';
     this.tip.textContent = !plan ? '' : !p ? 'Everyone has orders — Go ▶' : this.mode === 'pass' || this.mode === 'long' ? `${p.p.name}: tap a team-mate`
       : this.mode === 'mark' ? `${p.p.name}: tap the man to mark` : this.mode === 'zone' ? `${p.p.name}: tap the square to cover`
+      : p.gk && !carrier ? `${p.p.name} (keeper): Hold his line, Come for the ball, or Narrow the angle`
       : carrier ? `${p.p.name} has the ball: tap a square to dribble, or pass / shoot` : `${p.p.name}: tap a square to move, an opponent to mark — or Skip`;
     // the timer
     const left = plan ? E.planLeft() / E.K.PLAN_T : 0;
@@ -194,6 +200,7 @@ export class WegoUI {
     else if (o.kind === 'mark') arrow(sx(o.who.x) - ox, sy(o.who.y) - oy - 4, 'rgba(229,72,77,0.85)', [2, 3]);
     else if (o.kind === 'press' && E.hold) arrow(sx(E.hold.x) - ox, sy(E.hold.y) - oy - 4, '#e5484d');
     else if (o.kind === 'zone') { const [x, y] = E.centre(o.c, o.r), R = E.zoneR(q); g.strokeStyle = 'rgba(229,72,77,0.7)'; g.beginPath(); g.ellipse(sx(x) - ox, sy(y) - oy, R * PX, R * PY, 0, 0, Math.PI * 2); g.stroke(); }
+    else if (o.kind === 'come' || o.kind === 'narrow') { g.fillStyle = o.kind === 'come' ? '#e5484d' : '#f2c230'; g.font = '8px BoldPixels, monospace'; g.textAlign = 'center'; g.fillText(o.kind === 'come' ? 'COME' : 'NARROW', x0, y0 - 40); }
     else if (o.kind === 'shoot') { const gx = E.goalX(q.side); arrow(sx(gx) - ox, sy(WID / 2) - oy, '#ff8a3d'); }
   }
   drawOver(g, ox, oy) {

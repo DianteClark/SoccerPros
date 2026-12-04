@@ -68,6 +68,7 @@ export class WegoEngine extends TacticsEngine {
       case 'mark': return !carrier && o.who && o.who.side !== pl.side;
       case 'zone': return !carrier && o.c != null;
       case 'hold': return true;
+      case 'come': case 'narrow': return !!pl.gk;
     }
     return false;
   }
@@ -89,7 +90,7 @@ export class WegoEngine extends TacticsEngine {
     if (H && H.side === side) {
       // the man on the ball: shoot, pass or carry it, whichever is worth most
       const so = this.shotOdds(H), cur = this.value(side, H.c, H.r);
-      let best = { ev: so.p * 1.6 - (so.p < 0.08 ? 1 : 0), o: { kind: 'shoot' } };
+      let best = { ev: so.p * 1.6 - (1 - so.p) * 0.12 - (so.p < 0.08 ? 1 : 0), o: { kind: 'shoot' } };
       for (const m of this.mates(H)) for (const lofted of [false, true]) {
         if (lofted && this.cdist(H, m) < 3) continue;
         const od = this.passOdds(H, m, lofted), v = this.value(side, m.c, m.r) - cur;
@@ -123,7 +124,12 @@ export class WegoEngine extends TacticsEngine {
         out.set(d, t ? { kind: 'mark', who: t } : { kind: 'hold' });
       }
     } else for (const p of mine) out.set(p, { kind: 'hold' });
-    const gk = mine.find(p => p.gk); if (gk && !out.has(gk)) out.set(gk, { kind: 'hold' });
+    const gk = mine.find(p => p.gk);
+    if (gk && !out.has(gk)) {
+      const thr = H && H.side !== side ? this.toGoal(H.side, H.c, H.r) : 99;
+      const through = thr < 3 && !this.opps(H).some(o => !o.gk && this.toGoal(H.side, o.c, o.r) < thr);
+      out.set(gk, { kind: through && (gk.s.block || 60) >= 65 ? 'come' : thr < this.C / 3 ? 'narrow' : 'hold' });
+    }
     return out;
   }
 
@@ -144,6 +150,15 @@ export class WegoEngine extends TacticsEngine {
       case 'move': case 'dribble': return this.centre(o.c, o.r);
       case 'press': { const c = b.owner; return c && c.side !== pl.side ? [c.x + c.vx * 0.35, c.y + c.vy * 0.35] : H ? [H.x, H.y] : [pl.x, pl.y]; }   // hunt him down
       case 'mark': { const w = o.who, d = this.dirOf(w.side); return [w.x - d * 1.2, w.y]; }
+      case 'come': {                                                  // off his line at the carrier, to the edge of his box
+        const c = b.owner || b, gx = this.goalX(1 - pl.side), d = this.dirOf(1 - pl.side);
+        const fx = gx + d * Math.min(Math.abs(c.x - gx) * 0.7, 9);
+        return [fx, WID / 2 + (c.y - WID / 2) * 0.6];
+      }
+      case 'narrow': {                                                // a couple of steps out, on the line from the ball to the goal centre
+        const c = b.owner || b, gx = this.goalX(1 - pl.side), d = this.dirOf(1 - pl.side), k = 2.2 / Math.max(2.2, hyp(c.x - gx, c.y - WID / 2));
+        return [gx + (c.x - gx) * k + d * 0.4, WID / 2 + (c.y - WID / 2) * k];
+      }
       case 'zone': {
         const [zx, zy] = this.centre(o.c, o.r), R = this.zoneR(pl);
         const bx = b.owner ? b.owner.x : b.x, by = b.owner ? b.owner.y : b.y;
@@ -159,7 +174,7 @@ export class WegoEngine extends TacticsEngine {
       const [tx, ty] = this.target(pl);
       pl.tx = clamp(tx, 0.5, LEN - 0.5); pl.ty = clamp(ty, 0.5, WID - 0.5);
       const ok = pl.order && pl.order.kind;
-      pl.urg = ok === 'press' || ok === 'zone' ? 1 : ok === 'mark' ? 0.95 : ok === 'dribble' ? 0.9 : 0.85;
+      pl.urg = ok === 'press' || ok === 'zone' || ok === 'come' ? 1 : ok === 'mark' ? 0.95 : ok === 'dribble' ? 0.9 : 0.85;
     }
     // the man on the ball plays it after his wind-up
     if (this.act && b.owner !== this.act.pl) this.act = null;                      // lost it before he could play it
@@ -300,6 +315,17 @@ export class WegoEngine extends TacticsEngine {
   }
 
   // ------------------------------------------------------------------ shots
+  // odds from where he actually stands (mid-phase) and the keeper's order: Come smothers close shots but leaves
+  // the goal open from range; Narrow is a smaller edge on the near angles
+  shotOdds(pl) {
+    const live = this.state === 'play' || this.state === 'shot';
+    const q = live ? Object.assign(Object.create(Object.getPrototypeOf(pl)), pl, (([c, r]) => ({ c, r }))(this.cellOf(pl.x, pl.y))) : pl;
+    const od = super.shotOdds(q), gk = this.keeper(1 - pl.side), go = gk && gk.order && gk.order.kind;
+    if (go === 'come') od.save = clamp(od.save + (od.d < 9 ? 0.14 : -0.1), 0.05, 0.92);
+    else if (go === 'narrow') od.save = clamp(od.save + (od.d < 14 ? 0.06 : 0.02), 0.05, 0.92);
+    od.p = clamp(od.on * (1 - od.save) * od.blocks.reduce((t, [, b]) => t * (1 - b), 1), 0.01, 0.92);
+    return od;
+  }
   resolveShot(pl) {
     const od = this.shotOdds(pl), gk = this.keeper(1 - pl.side);
     this.stats.shots[pl.side]++;
