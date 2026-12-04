@@ -134,15 +134,17 @@ function blip(f = 660, d = 0.05) {
 document.addEventListener('pointerdown', e => { if (e.target.closest('button')) blip(e.target.closest('button.primary, button.gold') ? 880 : 620); }, { passive: true });
 function nav(active) {
   const n = $('#nav'); n.innerHTML = '';
-  if (W && W.myTeam == null) {
-    // no career yet: a short rail for the other modes
+  const CAREER = ['hub', 'kit', 'squad', 'tactics', 'league', 'cup', 'fixtures', 'training', 'transfers', 'moves', 'player', 'look'];
+  if (W && !(W.myTeam != null && CAREER.includes(active))) {
+    // the v1 rail (an old Season save keeps its own rail inside the Season screens)
     document.body.classList.remove('no-rail'); $('#clubchip').innerHTML = '';
-    for (const [k, label, ic] of [["start", "Home", "club"], ["run", "Run", "cup"], ["exhibition", "Quick match", "play"], ["hall", "Hall of Fame", "league"], ["guide", "How to play", "tactics"]])
+    for (const [k, label, ic] of [["start", "Home", "club"], ["run", "Run", "cup"], ["exhibition", "Quick match", "play"], ["hall", "Hall of Fame", "league"], ["guide", "How to play", "tactics"], ...(W.myTeam != null ? [["hub", "Season", "club"]] : [])])
       n.append(el('button', { class: 'railbtn' + (k === active ? ' active' : ''), onclick: () => show(k) }, icon(ic), el('span', {}, label)));
     return;
   }
   document.body.classList.toggle('no-rail', !W);
-  for (const [k, label] of Object.entries(SCREENS)) n.append(el('button', { class: 'railbtn' + (k === active ? ' active' : ''), onclick: () => show(k) }, icon(SCREEN_ICON[k] || 'club'), el('span', {}, label)));
+  n.append(el('button', { class: 'railbtn', onclick: () => show('start') }, icon('back'), el('span', {}, 'Home')));
+  for (const [k, label] of Object.entries(SCREENS).filter(([k]) => CAREER.includes(k))) n.append(el('button', { class: 'railbtn' + (k === active ? ' active' : ''), onclick: () => show(k) }, icon(SCREEN_ICON[k] || 'club'), el('span', {}, label)));
   const t = me();
   const chip = $('#clubchip'); chip.innerHTML = '';
   chip.append(crest(t, 22), el('span', {}, t.name), el('span', { class: 'pill' }, W.week >= W.fixtures.length ? `Season ${W.season} · complete` : `Season ${W.season} · Week ${W.week + 1}/${W.fixtures.length}`));
@@ -169,7 +171,8 @@ function screenStart(s) {
     tile('cup', 'Tournament Run', run ? `${RUN.heroOf(run).name} · ${RUN.ROUNDS[Math.min(run.round, 5)].name}` : 'Six knockout rounds. Perk cards. One life.', run ? 'Continue' : 'Start a run', () => show('run'), 'hot'),
     tile('play', 'Quick Match', 'Any two teams, 5v5 or 7v7. You control the man on the ball.', 'Play', () => show('exhibition')),
     tile('league', 'Hall of Fame', hof ? `${hof} run${hof === 1 ? '' : 's'} remembered · ${W.legend || 0} legend points` : 'Your best runs end up here.', 'Open', () => show('hall')),
-    tile('tactics', 'How to play', 'Stick, three buttons, and Focus.', 'Learn', () => show('guide'))));
+    tile('tactics', 'How to play', 'Stick, three buttons, and Focus.', 'Learn', () => show('guide')),
+    W.myTeam != null ? tile('club', 'Season', `${me().name} · season ${W.season}`, 'Continue', () => show('hub')) : ''));
   s.append(el('div', { class: 'ver-home dim' }, `SoccerPros v${VERSION} · ${BUILD}`));
   s.append(el('div', { class: 'credits' }, 'Font: BoldPixels by YukiPixels (', el('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank' }, 'CC BY-SA 4.0'), ') · Sprites built on the NES Soccer asset pack'));
 }
@@ -1111,7 +1114,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   const stare = el('div', { class: 'panel stare' }, el('div', { class: 'staretitle' }, rival ? `RIVALS · ${rec.w}W ${rec.d}D ${rec.l}L` : 'ACE vs ACE'),
     el('div', { class: 'row', style: 'justify-content:center;gap:10px;align-items:center' }, aceCard(nf.home, false), el('div', { class: 'starevs' }, 'VS'), aceCard(nf.away, true)));
   const pre = el('div', {}, el('div', { class: 'panel', style: 'text-align:center' },
-    el('h2', {}, nf.trun ? `Tournament Run · ${RUN.ROUNDS[W.trun.round].name}` : nf.campaign ? `Academy · Match ${(W.run ? W.run.played : 0) + 1}/${CAMP.MATCHES} · ${nf.n}v${nf.n}` : nf.exhibition ? 'Friendly' : nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
+    el('h2', {}, nf.trun ? `Tournament Run · ${RUN.ROUNDS[W.trun.round].name}` : nf.campaign ? `Academy · Match ${(W.run ? W.run.played : 0) + 1}/${CAMP.MATCHES} · ${nf.n}v${nf.n}` : nf.exhibition ? 'Quick Match' : nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
     el('div', { class: 'row', style: 'justify-content:center;gap:18px' }, crest(nf.home, 56), el('div', { class: 'score' }, 'VS'), crest(nf.away, 56)),
     el('div', { style: 'margin:6px 0' }, cond), load, el('div', { style: 'margin-top:8px' }, kick)),
     stare, el('div', { class: 'grid2' }, side(nf.home), side(nf.away)));
@@ -1297,7 +1300,7 @@ function showResult(s, nf, res) {
     el('div', { class: 'campverdict' }, res.trunWin ? (res.pens ? 'THROUGH ON PENALTIES!' : 'THROUGH!') : tr && tr.saved ? 'SECOND CHANCE!' : (res.pens ? 'OUT ON PENALTIES…' : 'KNOCKED OUT…')),
     el('div', {}, tr && tr.champion ? 'You won the Final!' : res.trunWin ? 'Pick a card, then sign one of theirs.' : tr && tr.saved ? 'Your Second Chance card is spent. Same round again.' : 'The run is over.'),
     res.padStats ? el('div', { class: 'dim' }, `You: ${res.padStats.goals || 0} goals · ${res.padStats.shots} shots · ${res.padStats.skills} skills · ${res.padStats.tackles} tackles`) : ''));
-  s.append(el('div', { class: 'panel' }, el('h2', {}, nf.trun ? 'Full time' : nf.campaign ? `Academy · ${nf.n}v${nf.n} — full time` : nf.exhibition ? 'Friendly — full time' : nf.cup ? `${CUP_NAME} · ${nf.cup} — full time` : 'Full time'),
+  s.append(el('div', { class: 'panel' }, el('h2', {}, nf.trun ? 'Full time' : nf.campaign ? `Academy · ${nf.n}v${nf.n} — full time` : nf.exhibition ? 'Quick Match — full time' : nf.cup ? `${CUP_NAME} · ${nf.cup} — full time` : 'Full time'),
     (tie && tie.pens) || res.pens ? (pp => el('div', { style: 'text-align:center;color:var(--accent2)' }, `${(pp[0] > pp[1] ? nf.home : nf.away).name} win ${Math.max(...pp)}-${Math.min(...pp)} on penalties`))(res.pens || tie.pens) : '',
     el('div', { class: 'row', style: 'justify-content:center;gap:24px' }, el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)),
       el('div', { class: 'score' }, `${res.hg} - ${res.ag}`), el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),

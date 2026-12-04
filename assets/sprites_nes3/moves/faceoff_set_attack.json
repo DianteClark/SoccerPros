@@ -1,0 +1,192 @@
+{
+ "name": "faceoff_set_attack",
+ "durations": [
+  130,
+  120,
+  130,
+  120
+ ],
+ "loop": true,
+ "ball_solve": true,
+ "ball_hidden_allow": {
+  "N": 4
+ },
+ "events": {},
+ "atlas": {
+  "note": "face-off, carrier set (loop): crouched low over the ball, sole hovering over it (f1), shoulders turned to the defender (row = facing the defender), breathing sway. Ball stays put just in front of the right boot.",
+  "ball_owner": "anim"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0.0,
+    7.2
+   ],
+   "lean": 23,
+   "twist": -10,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.2,
+     2.6,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     -0.6,
+     -2.8,
+     1.0
+    ]
+   },
+   "armR": [
+    -14,
+    45,
+    60
+   ],
+   "armL": [
+    4,
+    55,
+    50
+   ],
+   "ball": [
+    4.6,
+    1.8,
+    0.0
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0.5,
+    6.8
+   ],
+   "lean": 26,
+   "twist": -6,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.2,
+     2.6,
+     1.6
+    ],
+    "foot_pitch": -15
+   },
+   "L": {
+    "foot": [
+     -0.6,
+     -2.8,
+     1.0
+    ]
+   },
+   "armR": [
+    -20,
+    51,
+    60
+   ],
+   "armL": [
+    10,
+    49,
+    50
+   ],
+   "ball": [
+    4.6,
+    1.8,
+    0.0
+   ],
+   "front": [
+    "legR"
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0.0,
+    6.3999999999999995
+   ],
+   "lean": 29,
+   "twist": -10,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.2,
+     2.6,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     -0.6,
+     -2.8,
+     1.0
+    ]
+   },
+   "armR": [
+    -26,
+    45,
+    60
+   ],
+   "armL": [
+    16,
+    55,
+    50
+   ],
+   "ball": [
+    4.6,
+    1.8,
+    0.0
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    -0.5,
+    6.8
+   ],
+   "lean": 26,
+   "twist": -14,
+   "roll": -4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.2,
+     2.6,
+     1.0
+    ],
+    "foot_pitch": 0
+   },
+   "L": {
+    "foot": [
+     -0.6,
+     -2.8,
+     1.0
+    ]
+   },
+   "armR": [
+    -20,
+    39,
+    60
+   ],
+   "armL": [
+    10,
+    61,
+    50
+   ],
+   "ball": [
+    4.6,
+    1.8,
+    0.0
+   ]
+  }
+ ]
+}

@@ -72,6 +72,7 @@ export class ArcadeUI {
   press(k) {
     const P = this.pad, att = P.attacking() && P.E.ball.owner === P.cur;
     this.downAt = this.downAt || {}; this.downAt[k] = performance.now(); this.downAtt = this.downAtt || {}; this.downAtt[k] = att;
+    if (k === 'B' && P.penMode()) { P.penBegin(); return; }
     if (k === 'B' && att) { if (P.beginShot()) this.lm.audio && this.lm.audio.kick && this.lm.audio.kick(0.15); }
     else if (k === 'B') P.slide();
     else if (k === 'C') { att ? P.skill() : P.switchMan(); }
@@ -81,6 +82,7 @@ export class ArcadeUI {
   release(k) {
     const P = this.pad, held = performance.now() - ((this.downAt && this.downAt[k]) || 0), att = this.downAtt && this.downAtt[k];
     if (this.downAt) this.downAt[k] = 0;
+    if (k === 'B' && P.penMode()) { P.penRelease(); return; }
     if (k === 'B' && P.charge) P.releaseShot();
     else if (k === 'A' && att) P.pass(held > 260);
     else if (k === 'A') { clearTimeout(this.containT); if (P.containing) P.contain(false); else P.tackle(); }
@@ -92,11 +94,17 @@ export class ArcadeUI {
     this.t += 0.06;
     const att = P.attacking() && E.ball.owner === P.cur, live = P.live();
     const set = (b, icon, label, on = true) => { b.querySelector('span').textContent = label; b.dataset.icon = icon; if (this.art) { const u = `url(${UI}btn_${icon}${b.classList.contains('down') ? '_down' : ''}.png)`; if (b._u !== u) { b._u = u; b.style.setProperty('background-image', u, 'important'); b.classList.add('art'); } } b.classList.toggle('off', !on); };
-    if (att) { set(this.bA, 'pass', 'PASS'); set(this.bB, 'shoot', P.charge ? Math.round(Math.min(1, P.power()) * 100) + '%' : 'SHOOT'); set(this.bC, 'skill', 'SKILL', P.skillCd <= 0); }
+    const pm = P.penMode();
+    this.tipPen = this.tipPen || (() => { const d = document.createElement('div'); d.className = 'arc-pen'; this.root.append(d); return d; })();
+    this.tipPen.textContent = pm === 'shoot' ? 'YOUR PENALTY: aim up or down with the stick, hold SHOOT for power, release' : pm === 'save' ? 'THEIR PENALTY: hold the stick up or down (or not at all) and press SAVE to pick your dive' : '';
+    this.tipPen.style.display = pm ? '' : 'none';
+    if (pm) { set(this.bA, 'pass', '', false); set(this.bB, 'shoot', pm === 'shoot' ? (P.charge ? Math.round(Math.min(1, P.power()) * 100) + '%' : 'SHOOT') : 'SAVE'); set(this.bC, 'skill', '', false); }
+    else if (att) { set(this.bA, 'pass', 'PASS'); set(this.bB, 'shoot', P.charge ? Math.round(Math.min(1, P.power()) * 100) + '%' : 'SHOOT'); set(this.bC, 'skill', 'SKILL', P.skillCd <= 0); }
     else if (P.attacking()) { set(this.bA, 'pass', 'PASS', false); set(this.bB, 'shoot', 'SHOOT', false); set(this.bC, 'skill', 'SKILL', false); }
     else { set(this.bA, P.containing ? 'contain' : 'tackle', P.containing ? 'CONTAIN' : 'TACKLE'); set(this.bB, 'slide', 'SLIDE'); set(this.bC, 'switch', 'SWITCH'); }
     this.bB.classList.toggle('charge', !!P.charge); this.bB.classList.toggle('hot', !!P.charge && P.power() > 0.95);
-    this.root.classList.toggle('idle', !live);
+    this.root.classList.toggle('idle', !live && !pm);
+    this.coach(live, att);
     // Focus: time slows while you line up a shot (as long as there is Focus left)
     const slow = P.charge && P.focus > 0.02 ? 0.33 : 1;
     lm.focusSlow = slow; P.slowK = slow;
@@ -117,6 +125,18 @@ export class ArcadeUI {
     }
   }
 
+  // first matches: one tip at a time, each gone once you've done it
+  coach(live, att) {
+    let step; try { step = +(localStorage.getItem('soccerpros-coach') || 0); } catch (e) { step = 9; }
+    if (step >= 4) { if (this.coachEl) this.coachEl.style.display = 'none'; return; }
+    const P = this.pad, S = P.stats;
+    const done = [P.stick.m > 0.3, S.passes > 0, S.shots > 0, S.tackles > 0][step];
+    if (done) { this.coachN = (this.coachN || 0) + 1; if (this.coachN > 12) { try { localStorage.setItem('soccerpros-coach', String(step + 1)); } catch (e) { /* private mode */ } this.coachN = 0; } }
+    if (!this.coachEl) { this.coachEl = document.createElement('div'); this.coachEl.className = 'arc-coach'; this.root.append(this.coachEl); }
+    const txt = ['Drag anywhere on the left half to move. Push all the way to sprint.', 'On the ball: point the stick at a team-mate (blue ring) and tap PASS.', 'Near goal: hold SHOOT (time slows), aim up or down with the stick, release.', 'Off the ball: TACKLE when you are on him, hold it to CONTAIN, or SLIDE in.'][step];
+    const show = live && (step !== 1 && step !== 2 || att) && (step !== 3 || !P.attacking());
+    this.coachEl.textContent = txt; this.coachEl.style.display = show ? '' : 'none';
+  }
   // ---------------------------------------------------------------- drawing on the pitch
   drawUnder(g, ox, oy) {
     const P = this.pad, p = P.cur, E = this.E; if (!p || E.done) return;

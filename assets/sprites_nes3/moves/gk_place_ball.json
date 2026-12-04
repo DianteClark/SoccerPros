@@ -1,0 +1,318 @@
+{
+ "name": "gk_place_ball",
+ "durations": [
+  120,
+  110,
+  110,
+  160,
+  110,
+  300
+ ],
+ "loop": false,
+ "cheat": true,
+ "ball_solve": true,
+ "ball_hidden_allow": {
+  "E": 3,
+  "SE": 3,
+  "S": 3,
+  "SW": 3,
+  "W": 3,
+  "NW": 3,
+  "N": 6,
+  "NE": 3
+ },
+ "root_local_px": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   0.1,
+   0.0
+  ],
+  [
+   0.1,
+   0.0
+  ],
+  [
+   0.0,
+   0
+  ],
+  [
+   -0.2,
+   0
+  ],
+  [
+   -1.2,
+   0
+  ]
+ ],
+ "holds": [
+  5
+ ],
+ "events": {
+  "place": 3,
+  "hand_contact": 3,
+  "step_back": 4
+ },
+ "atlas": {
+  "note": "keeper places the ball for a goal kick: bends and sets it down on the spot (f3, hand_contact), steps back (~0.08 m) and holds f5; then gk_goal_kick. Ball stays on the spot.",
+  "ball_owner": "anim (placed on the spot)"
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0.0,
+    0.0,
+    7.8
+   ],
+   "lean": 8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.4,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    55,
+    14,
+    120
+   ],
+   "armL": [
+    55,
+    14,
+    120
+   ],
+   "gloves": true,
+   "ball": [
+    4.46,
+    0.0,
+    11.93
+   ]
+  },
+  {
+   "R": {
+    "foot": [
+     0.20000000000000004,
+     2.3,
+     1.0
+    ]
+   },
+   "lean": 29.0,
+   "roll": 0.0,
+   "L": {
+    "foot": [
+     0.5000000000000001,
+     -2.3,
+     1.0
+    ]
+   },
+   "armR": [
+    62.5,
+    13.0,
+    70.0
+   ],
+   "yaw": 0.0,
+   "squash": 0.0,
+   "armL": [
+    62.5,
+    13.0,
+    70.0
+   ],
+   "twist": 0.0,
+   "pelvis": [
+    0.0,
+    0.0,
+    6.699999999999999
+   ],
+   "gloves": true,
+   "ball": [
+    7.93,
+    0.0,
+    7.58
+   ]
+  },
+  {
+   "pelvis": [
+    0.0,
+    0.0,
+    5.6
+   ],
+   "lean": 50,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.0,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.6000000000000001,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    70,
+    12,
+    20
+   ],
+   "armL": [
+    70,
+    12,
+    20
+   ],
+   "gloves": true,
+   "ball": [
+    8.020000000000001,
+    0.0,
+    2.21
+   ]
+  },
+  {
+   "pelvis": [
+    0.0,
+    0.0,
+    5.2
+   ],
+   "lean": 56,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.0,
+     2.4,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.6000000000000001,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    80,
+    12,
+    10
+   ],
+   "armL": [
+    80,
+    12,
+    10
+   ],
+   "gloves": true,
+   "ball": [
+    8.3,
+    0.0,
+    1.21
+   ]
+  },
+  {
+   "pelvis": [
+    0.0,
+    0.0,
+    7.2
+   ],
+   "lean": 16,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.6,
+     2.2,
+     1.8
+    ],
+    "foot_pitch": -10
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.2,
+     1.0
+    ]
+   },
+   "armR": [
+    10,
+    20,
+    40
+   ],
+   "armL": [
+    10,
+    20,
+    40
+   ],
+   "gloves": true,
+   "ball": [
+    8.5,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "pelvis": [
+    0.0,
+    0.0,
+    7.8
+   ],
+   "lean": 8,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -0.6000000000000001,
+     2.2,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.6,
+     -2.2,
+     1.8
+    ],
+    "foot_pitch": -10
+   },
+   "armR": [
+    0,
+    18,
+    40
+   ],
+   "armL": [
+    0,
+    18,
+    40
+   ],
+   "gloves": true,
+   "ball": [
+    9.7,
+    0.0,
+    0.0
+   ]
+  }
+ ]
+}

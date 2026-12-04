@@ -11,10 +11,12 @@ awe_look   gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidd
 backheel_flick gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 backheel_pass gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 backpedal  gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
+ball_chase_stretch gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 ball_roll  gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 beaten_spin gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 bicycle_kick gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 block      gap=0 border=0 stray=0 sliver=36 static=0 contact=0 slide=0 ball_hidden=0  OK
+block_lunge_pass gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 block_tackle gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 burst_cut  gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 burst_cut_R gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -46,6 +48,7 @@ clash_lose_knockback gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0
 clash_win_shove gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 clear_header gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 clearance  gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
+come_back_receive gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 commander_roar gap=0 border=0 stray=0 sliver=150 static=0 contact=0 slide=0 ball_hidden=0  OK
 corner_signal gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 cramp_down gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -77,6 +80,8 @@ elastico   gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidde
 elastico_fall gap=0 border=0 stray=0 sliver=42 static=0 contact=0 slide=0 ball_hidden=0  OK
 endurance_breath gap=0 border=0 stray=0 sliver=60 static=0 contact=0 slide=0 ball_hidden=0  OK
 engine_surge gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+faceoff_set_attack gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+faceoff_set_defend gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 fake_shot  gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 fall       gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 fatigue_jog gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -116,6 +121,7 @@ gk_organise_wall gap=0 border=0 stray=0 sliver=168 static=0 contact=0 slide=0 ba
 gk_pen_dive_L gap=0 border=0 stray=0 sliver=294 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_pen_dive_R gap=0 border=0 stray=0 sliver=300 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_penalty_ready gap=0 border=0 stray=0 sliver=72 static=0 contact=0 slide=0 ball_hidden=0  OK
+gk_place_ball gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_punch   gap=0 border=0 stray=0 sliver=282 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_punch_one gap=0 border=0 stray=0 sliver=282 static=0 contact=0 slide=0 ball_hidden=0  OK
 gk_punt    gap=0 border=0 stray=0 sliver=144 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -155,6 +161,7 @@ intercept  gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidd
 interception_dive gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 jockey_L   gap=0 border=0 stray=0 sliver=42 static=0 contact=0 slide=0 ball_hidden=0  OK
 jockey_R   gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+jockey_pressure gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 jog        gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 jog_stop   gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 keepy_uppy gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -170,6 +177,8 @@ no_look_pass gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hi
 nutmeg     gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 nutmegged  gap=0 border=0 stray=0 sliver=30 static=0 contact=0 slide=0 ball_hidden=0  OK
 overlap_whip gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
+overtake   gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+overtaken  gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK
 panenka    gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 penalty_stutter_runup gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 phantom_step gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
@@ -178,6 +187,7 @@ poke_steal gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidde
 power_charge_shot gap=0 border=0 stray=0 sliver=6 static=0 contact=0 slide=0 ball_hidden=0  OK
 powershot  gap=0 border=0 stray=0 sliver=24 static=0 contact=0 slide=0 ball_hidden=0  OK
 predator_snap gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
+press_close_down gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 rabona_cross gap=0 border=0 stray=0 sliver=18 static=0 contact=0 slide=0 ball_hidden=0  OK
 rainbow_flick gap=0 border=0 stray=0 sliver=0 static=0 contact=0 slide=0 ball_hidden=0  OK
 rally_clap gap=0 border=0 stray=0 sliver=12 static=0 contact=0 slide=0 ball_hidden=0  OK

@@ -626,7 +626,7 @@ export class Engine {
     const s = st.shoot / 100;
     const UA = pl.userAim; pl.userAim = null;                    // your shot: your corner, your power
     const side = UA ? (UA.y < 0 ? -1 : 1) : this.r() < 0.5 ? -1 : 1;
-    const ty = UA ? WID / 2 + clamp(UA.y, -1, 1) * (GOAL_W / 2 - 0.35) : WID / 2 + side * (GOAL_W / 2 - 0.45 - this.r() * 1.4);
+    const ty = UA ? WID / 2 + clamp(UA.y, -1, 1) * (GOAL_W / 2 - 0.35) * 0.82 : WID / 2 + side * (GOAL_W / 2 - 0.45 - this.r() * 1.4);
     const style = pl.shotStyle; pl.shotStyle = null;
     const tz = UA ? 0.15 + UA.p * 1.5 + Math.max(0, UA.p - 0.9) * 22 + this.r() * 0.3 : style === 'curler' ? 0.9 + this.r() * 1.2 : style === 'knuckle' ? 0.6 + this.r() * 1.4 : style === 'toe_poke' ? 0.2 + this.r() * 0.5 : 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = (19 + s * 13 + this.r() * 3) * (fx.pace || 1) * (UA ? (0.62 + UA.p * 0.5) * (UA.rocket || 1) : 1) * ({ knuckle: 1.12, toe_poke: 0.85, curler: 0.92, trivela: 1.02 }[style] || 1);
@@ -1429,8 +1429,8 @@ export class Engine {
         const first = [...pressers][0] === pl;
         if (first) { tx = b.x; ty = b.y; urgency = b.owner && b.owner.pressTrig ? 1.1 : 0.95;
           const dp = hyp(pl.x - b.x, pl.y - b.y);
-          if (dp > 2.6 && dp < 5.5 && !pl.rootAct && (!pl.pressAnimT || this.rt - pl.pressAnimT > 5) && this.r() < 0.35) { pl.pressAnimT = this.rt; pl.face = [b.x - pl.x, b.y - pl.y]; this.anim(pl, 'press_close_down'); }
-          else if (dp < 2.4 && b.owner && b.owner.stallT > 0.4 && (!pl.pressAnimT || this.rt - pl.pressAnimT > 3)) { pl.pressAnimT = this.rt; pl.face = [b.x - pl.x, b.y - pl.y]; this.anim(pl, 'jockey_pressure'); } }
+          if (dp > 2.6 && dp < 5.5 && !pl.rootAct && (!pl.pressAnimT || this.rt - pl.pressAnimT > 10) && this.r() < 0.06) { pl.pressAnimT = this.rt; pl.face = [b.x - pl.x, b.y - pl.y]; this.anim(pl, 'press_close_down'); }
+          else if (dp < 2.4 && b.owner && b.owner.stallT > 0.4 && (!pl.pressAnimT || this.rt - pl.pressAnimT > 6)) { pl.pressAnimT = this.rt; pl.face = [b.x - pl.x, b.y - pl.y]; this.anim(pl, 'jockey_pressure'); } }
         else {
           const c = b.owner, outlet = c ? this.mates(c).filter(m => !m.gk && m !== c).sort((p, q) => hyp(p.x - c.x, p.y - c.y) - hyp(q.x - c.x, q.y - c.y))[0] : null;
           if (outlet) { tx = c.x + (outlet.x - c.x) * 0.45; ty = c.y + (outlet.y - c.y) * 0.45; } else { tx = b.x + (gx - b.x) * 0.25; ty = b.y + (WID / 2 - b.y) * 0.25; }
@@ -1974,20 +1974,31 @@ export class Engine {
       S.state = 'setup'; S.t = 0;
     }
     if (S.state === 'setup') {
-      const [tx, ty] = this.soSpot(S.taker);
-      if ((hyp(S.taker.x - tx, S.taker.y - ty) < 0.4 && S.t > 1.2) || S.t > 6) {
+      const [tx, ty] = this.soSpot(S.taker), P = this.pad, mine = P && S.taker.side === P.side;
+      // you take your own penalties (and guess for your keeper): the kick waits for you (a while)
+      const waitYou = P && ((mine && !P.penShot) || (!mine && P.penGuess === undefined)) && S.t < 9;
+      if (((hyp(S.taker.x - tx, S.taker.y - ty) < 0.4 && S.t > 1.2) || S.t > 6) && !waitYou) {
         S.taker.x = tx; S.taker.y = ty; b.owner = null; b.last = S.taker; S.state = 'kick'; S.t = 0;
+        if (mine && P.penShot) S.taker.userAim = { y: P.penShot.y, p: P.penShot.p };
+        S.guess = P && !mine ? (P.penGuess ?? null) : null; S.gkBoost = null;
+        if (P) { P.penShot = null; P.penGuess = undefined; }
         this.shoot(S.taker, 'penalty');
         const gk = this.keeper(1 - S.n % 2); if (gk) { gk.x = LEN - 0.3; gk.y = WID / 2; }
       }
     }
     if (S.state === 'kick') {
       const gk = this.keeper(1 - S.n % 2);
+      if (b.shot && gk && S.guess != null && !S.gkBoost) {
+        // your keeper's guess: the right way and he is a wall, the wrong way and he is nowhere
+        const way = Math.sign(b.vy) || 0, right = S.guess === way || (S.guess === 0 && Math.abs(b.vy) < 1.2);
+        S.gkBoost = { save: gk.s.save, reaction: gk.s.reaction }; gk.s.save = right ? gk.s.save + 30 : gk.s.save - 40; gk.s.reaction = right ? gk.s.reaction + 20 : gk.s.reaction - 30;
+      }
       if (b.shot && gk && !b.shot.decided) this.keeperReact(gk);
       if (b.shot && b.shot.plan) { gk.tx = b.shot.plan.dx; gk.ty = b.shot.plan.dy; this.move(gk, dt, 1.25); }
       this.stepBall(dt); this.resolveSave();
-      if (b.owner || (!b.shot && S.state === 'kick') || S.t > 3) this.penResult(false);
+      if (b.owner || (!b.shot && S.state === 'kick' && !(S.taker && S.taker.pendingKick) && !this.highlight) || S.t > 4) this.penResult(false);
     }
+    if (S.state === 'after' && S.gkBoost) { const gk = this.keeper(1 - S.n % 2); if (gk) Object.assign(gk.s, S.gkBoost); S.gkBoost = null; }
     if (S.state === 'after' && S.t > 1.6) { S.n++; S.state = 'next'; b.owner = null; }
     if (S.state === 'after') { b.owner = null; const k = Math.max(0, 1 - dt * 3); b.vx *= k; b.vy *= k; b.x += b.vx * dt; b.y += b.vy * dt; }
   }

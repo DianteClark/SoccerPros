@@ -1,0 +1,483 @@
+{
+ "name": "SoccerPros v1 UI",
+ "version": 1,
+ "note": "Pixel art drawn at 1x and exported with nearest-neighbour (scale = export factor). Transparent backgrounds. Palette matches assets/ui (outline #100c18, cream #f0ecde). Rebuild: python3 assets/ui/v1/tools/make_ui_v1.py",
+ "credits": {
+  "font": "Title cards use BoldPixels by YukiPixels (yukipixels.itch.io/boldpixels), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); rendered to images and outlined."
+ },
+ "files": [
+  {
+   "file": "btn_pass.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons",
+   "note": "round control button; '_down' = pressed (face sunk 2 art px, bevel inverted)"
+  },
+  {
+   "file": "btn_pass_down.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons"
+  },
+  {
+   "file": "btn_shoot.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons",
+   "note": "round control button; '_down' = pressed (face sunk 2 art px, bevel inverted)"
+  },
+  {
+   "file": "btn_shoot_down.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons"
+  },
+  {
+   "file": "btn_skill.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons",
+   "note": "round control button; '_down' = pressed (face sunk 2 art px, bevel inverted)"
+  },
+  {
+   "file": "btn_skill_down.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons"
+  },
+  {
+   "file": "btn_tackle.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons",
+   "note": "round control button; '_down' = pressed (face sunk 2 art px, bevel inverted)"
+  },
+  {
+   "file": "btn_tackle_down.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons"
+  },
+  {
+   "file": "btn_slide.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons",
+   "note": "round control button; '_down' = pressed (face sunk 2 art px, bevel inverted)"
+  },
+  {
+   "file": "btn_slide_down.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons"
+  },
+  {
+   "file": "btn_switch.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons",
+   "note": "round control button; '_down' = pressed (face sunk 2 art px, bevel inverted)"
+  },
+  {
+   "file": "btn_switch_down.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons"
+  },
+  {
+   "file": "btn_contain.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons",
+   "note": "round control button; '_down' = pressed (face sunk 2 art px, bevel inverted)"
+  },
+  {
+   "file": "btn_contain_down.png",
+   "w": 96,
+   "h": 96,
+   "art_px": [
+    48,
+    48
+   ],
+   "scale": 2,
+   "group": "buttons"
+  },
+  {
+   "file": "joy_base.png",
+   "w": 128,
+   "h": 128,
+   "art_px": [
+    64,
+    64
+   ],
+   "scale": 2,
+   "group": "joystick",
+   "note": "semi-transparent well (alpha 120) with a solid rim and 4 direction chevrons; centre the knob on it; max knob travel ~36 px from centre at 128 px"
+  },
+  {
+   "file": "joy_knob.png",
+   "w": 56,
+   "h": 56,
+   "art_px": [
+    28,
+    28
+   ],
+   "scale": 2,
+   "group": "joystick",
+   "note": "thumb knob"
+  },
+  {
+   "file": "focus_frame.png",
+   "w": 160,
+   "h": 20,
+   "art_px": [
+    80,
+    10
+   ],
+   "scale": 2,
+   "group": "focus",
+   "note": "draw first; then focus_fill at (2,2) in 160x20 space, cropped to round(156 * focus) px wide"
+  },
+  {
+   "file": "focus_fill.png",
+   "w": 156,
+   "h": 16,
+   "art_px": [
+    78,
+    8
+   ],
+   "scale": 2,
+   "group": "focus",
+   "note": "the charge bar; crop from the left. The rightmost column is a bright edge: if you crop, re-draw a 2 px white edge at the cut or accept the plain bar"
+  },
+  {
+   "file": "perk_curl_merchant.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_rocket_boot.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_magnet_touch.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_engine.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_ghost_runner.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_wall.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_cat_keeper.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_focus_plus.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_showboat.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_clutch.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_captain.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "perk_second_chance.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks"
+  },
+  {
+   "file": "card_common.png",
+   "w": 120,
+   "h": 168,
+   "art_px": [
+    60,
+    84
+   ],
+   "scale": 2,
+   "group": "cards",
+   "note": "perk card frame. Layout (120x168 px): icon slot 48x48 at (36,28); name plate (12,96)-(108,110), text on the trim colour; description area (12,116)-(108,154) on the dark panel"
+  },
+  {
+   "file": "card_rare.png",
+   "w": 120,
+   "h": 168,
+   "art_px": [
+    60,
+    84
+   ],
+   "scale": 2,
+   "group": "cards",
+   "note": "perk card frame. Layout (120x168 px): icon slot 48x48 at (36,28); name plate (12,96)-(108,110), text on the trim colour; description area (12,116)-(108,154) on the dark panel"
+  },
+  {
+   "file": "card_legend.png",
+   "w": 120,
+   "h": 168,
+   "art_px": [
+    60,
+    84
+   ],
+   "scale": 2,
+   "group": "cards",
+   "note": "perk card frame. Layout (120x168 px): icon slot 48x48 at (36,28); name plate (12,96)-(108,110), text on the trim colour; description area (12,116)-(108,154) on the dark panel"
+  },
+  {
+   "file": "round_park.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "rounds",
+   "note": "tournament round 1/6; pips on the rim = round number"
+  },
+  {
+   "file": "round_street_cup.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "rounds",
+   "note": "tournament round 2/6; pips on the rim = round number"
+  },
+  {
+   "file": "round_district.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "rounds",
+   "note": "tournament round 3/6; pips on the rim = round number"
+  },
+  {
+   "file": "round_city.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "rounds",
+   "note": "tournament round 4/6; pips on the rim = round number"
+  },
+  {
+   "file": "round_regional.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "rounds",
+   "note": "tournament round 5/6; pips on the rim = round number"
+  },
+  {
+   "file": "round_final.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "rounds",
+   "note": "tournament round 6/6; pips on the rim = round number"
+  },
+  {
+   "file": "title_eliminated.png",
+   "w": 320,
+   "h": 80,
+   "scale": 3,
+   "group": "titles",
+   "note": "'ELIMINATED' in BoldPixels 16 px (font-pixel grid) x3, 1 font-px outline + drop shadow, centred on a transparent canvas. Font: BoldPixels by YukiPixels, CC BY-SA 4.0"
+  },
+  {
+   "file": "title_champions.png",
+   "w": 320,
+   "h": 80,
+   "scale": 3,
+   "group": "titles",
+   "note": "'CHAMPIONS' in BoldPixels 16 px (font-pixel grid) x3, 1 font-px outline + drop shadow, centred on a transparent canvas. Font: BoldPixels by YukiPixels, CC BY-SA 4.0"
+  },
+  {
+   "file": "title_focus.png",
+   "w": 160,
+   "h": 40,
+   "scale": 3,
+   "group": "titles",
+   "note": "'FOCUS' in BoldPixels 16 px (font-pixel grid) x3, 1 font-px outline + drop shadow, centred on a transparent canvas. Font: BoldPixels by YukiPixels, CC BY-SA 4.0"
+  }
+ ]
+}

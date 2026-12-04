@@ -1,6 +1,6 @@
 # NES3 sprite set: integration guide
 
-There are 233 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
+There are 243 moves under `assets/sprites_nes3/<move>/`. Each move has all 8 directions, and every one passes `tools/qa3.py` (results in `qa_report.txt`).
 Every number below comes from that move's `atlas.json`, which is the source of truth.
 
 ## 1. Sheets and drawing
@@ -444,8 +444,25 @@ clear_header and header_flick_on (batch V): frame 0 is now the last running stri
 | aerial_side_win | 10 | 26x43 (13,36) | one-shot | crouch 1, takeoff 2, bump 4, head_contact 5, release 5, land 7 | launch 14 m/s @ 5° | partner aerial_side_lose [0.0, -0.6] same |
 | aerial_side_lose | 10 | 28x39 (14,33) | one-shot, `root_local_m` [0.0, -0.26] m | crouch 1, takeoff 2, bumped 4, land 6, stun_until 8 | - | partner aerial_side_win [0.0, 0.6] same |
 
+### Batch X: 1v1 face-offs, pressure, near-miss block, overtake race, goal-kick placement, loose-ball chases
+
+All ten pass `qa3.py`. `tools/author_x.py` writes them. Total = sum of `durations` (one pass of the loop or one-shot).
+
+| move | frames (total) | cell (origin) | type / motion | events | ball | extras |
+|---|---|---|---|---|---|---|
+| faceoff_set_attack | 4 (500 ms) | 26x36 (13,29) | loop, in place | - | anim (sits just in front of the right boot) | mirrored rows NW/N. 1v1 standoff: carrier crouched low over the ball, sole hovering (f1), breathing sway. Row = facing the defender |
+| faceoff_set_defend | 4 (500 ms) | 28x36 (14,29) | loop, in place | - | - | low wide stance on the toes, arms out, weight foot to foot. Row = facing the carrier |
+| jockey_pressure | 8 (640 ms) | 28x37 (14,29) | loop, distance `stride_m` 0.5, `travel_axis` y | - | - | close containing shuffle to the facing's RIGHT (reverse the frames for LEFT); lower and tighter than jockey_R, right hand reaching in. Row = toward the carrier |
+| block_lunge_pass | 8 (640 ms) | 28x36 (14,28) | one-shot, `root_local_m` [0.05, 0.22] m | read 1, lunge 2, reach 4, miss 4, recover 6 | engine (untouched pass); `ball[]` = the pass line, ~7 px past the toe on f4 | `fx.png` dust f3; mirrored rows NW; hold f7. NO contact/release: the pass slips by |
+| press_close_down | 8 (710 ms) | 30x38 (15,31) | one-shot, `root_m` 0.91 m | brake 2, plant 3, set 5 | - | `fx.png` (speed lines f0-2, dust f3); ends in the faceoff_set_defend stance; hold f7 |
+| overtake | 10 (615 ms) | 30x39 (15,32) | one-shot, `root_m` 4.64 m (run pace, surge f4-8) | lean_in 2, bump 3, surge 4, settle 9 | - (engine) | `fx.png` speed lines f4-8, `fx_over.png` burst f3; partner `overtaken` at [0, -0.6] m, same facing, from f3; chain run. Don't add run speed on top of root_m |
+| overtaken | 8 (570 ms) | 30x39 (15,32) | one-shot, `root_local_m` [2.34, -0.19] m | bumped 1, stumble 2, recover 4, run 7 | - | `fx.png` dust f2; loses ~2 m on overtake; chain run |
+| gk_place_ball | 6 (910 ms) | 34x35 (17,28) | one-shot, `root_local_m` [-0.07, 0] m | place 3, hand_contact 3, step_back 4 | anim; ends on the ground in front (`ball[dir][5]`) | gloves; hold f5, then gk_goal_kick. N/NE rows: ball behind the body (x-ray via `ball_hidden`) |
+| ball_chase_stretch | 8 (610 ms) | 30x37 (15,29) | one-shot, `root_local_m` [0.25, 0] m | lunge 3, contact 4, touch_R [4], control 6 | anim (ball rolling away, toed back on f4) | `fx.png`; mirrored rows NW; hold f7 |
+| come_back_receive | 8 (670 ms) | 28x35 (14,28) | one-shot, `root_local_m` [0.23, 0] m | read 0, check 1, contact 5, touch_R [5], control 6 | anim (under-hit pass arriving from ahead) | `fx.png`; mirrored rows N/NE; hold f7 |
+
 ## 7. Rebuilding
-`cd tools && python3 author_<a..q|r1|s|t|v|w>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
+`cd tools && python3 author_<a..q|r1|s|t|v|w|x>.py && python3 build3.py [moves] && python3 qa3.py && python3 previews3.py batchA..batchF` (batch G+ previews are kept outside the repo)
 * Opt-in pose keys added in batch H: `head_yaw` (rig3: head looks round), `glint` (build3: vision sparkle in `fx_over.png`), `row_mods.<dir>.yaw_to` (build3: per-row body turn ramped over the move). Batch P adds tint keys `aura_trail`, `aura_flare`, `eyes`, `crackle`, `ring` and `vanish` (fx_tint layers; `tools/fx_sss.py` builds `fx_sss/`). Batch J adds `trail` (afterimages of the previous N frames, placed by the move's root motion, in `fx.png`) and `burst` ([x, y, z, r] impact starburst in `fx_over.png`); batch K adds `head_flip` (rig3: head pasted upside-down on inverted frames, used by flip_throw f4-5). Existing moves build byte-identical.
 
 * Hand-edited frames go in `overrides/<move>/<dir>_<frame>.png` (slot colours, cell-sized). They survive rebuilds.

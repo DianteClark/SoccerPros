@@ -1,0 +1,903 @@
+{
+ "name": "overtake",
+ "category": "nes3",
+ "frame_w": 30,
+ "frame_h": 39,
+ "frames": 10,
+ "durations": [
+  65,
+  65,
+  70,
+  70,
+  55,
+  55,
+  55,
+  55,
+  60,
+  65
+ ],
+ "dirs": [
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE"
+ ],
+ "origin": {
+  "E": [
+   15,
+   32
+  ],
+  "SE": [
+   15,
+   32
+  ],
+  "S": [
+   15,
+   32
+  ],
+  "SW": [
+   15,
+   32
+  ],
+  "W": [
+   15,
+   32
+  ],
+  "NW": [
+   15,
+   32
+  ],
+  "N": [
+   15,
+   32
+  ],
+  "NE": [
+   15,
+   32
+  ]
+ },
+ "scale": 1,
+ "draw_scale": 2,
+ "loop": false,
+ "layout": "rows = dirs (E,SE,S,SW,W,NW,N,NE), cols = frames",
+ "sheets": {
+  "body": "body.png",
+  "pattern_stripes_short": "patterns/stripes_short.png",
+  "pattern_stripes_long": "patterns/stripes_long.png",
+  "pattern_stripes_afro": "patterns/stripes_afro.png",
+  "pattern_stripes_spiky": "patterns/stripes_spiky.png",
+  "pattern_stripes_bald": "patterns/stripes_bald.png",
+  "pattern_hoops_short": "patterns/hoops_short.png",
+  "pattern_hoops_long": "patterns/hoops_long.png",
+  "pattern_hoops_afro": "patterns/hoops_afro.png",
+  "pattern_hoops_spiky": "patterns/hoops_spiky.png",
+  "pattern_hoops_bald": "patterns/hoops_bald.png",
+  "pattern_halves_short": "patterns/halves_short.png",
+  "pattern_halves_long": "patterns/halves_long.png",
+  "pattern_halves_afro": "patterns/halves_afro.png",
+  "pattern_halves_spiky": "patterns/halves_spiky.png",
+  "pattern_halves_bald": "patterns/halves_bald.png",
+  "pattern_sash_short": "patterns/sash_short.png",
+  "pattern_sash_long": "patterns/sash_long.png",
+  "pattern_sash_afro": "patterns/sash_afro.png",
+  "pattern_sash_spiky": "patterns/sash_spiky.png",
+  "pattern_sash_bald": "patterns/sash_bald.png",
+  "hair_short": "hair_short.png",
+  "hair_long": "hair_long.png",
+  "hair_afro": "hair_afro.png",
+  "hair_spiky": "hair_spiky.png",
+  "headband_short": "headband_short.png",
+  "headband_long": "headband_long.png",
+  "headband_afro": "headband_afro.png",
+  "headband_spiky": "headband_spiky.png",
+  "headband_bald": "headband_bald.png"
+ },
+ "ball_in_sheet": false,
+ "footedness": "right (mirror horizontally + swap E<->W, SE<->SW, NE<->NW for left)",
+ "events": {
+  "lean_in": 2,
+  "bump": 3,
+  "surge": 4,
+  "settle": 9
+ },
+ "compose": "fx (under) -> body -> hair_<h> -> headband_<h> -> patterns/<p>_<h> (same hair shape; only over jersey/jersey_s) -> recolour",
+ "shadow": {
+  "E": [
+   [
+    1,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    17
+   ],
+   [
+    0,
+    0,
+    15
+   ],
+   [
+    1,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    17
+   ],
+   [
+    0,
+    0,
+    15
+   ],
+   [
+    1,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    12
+   ]
+  ],
+  "SE": [
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    13
+   ],
+   [
+    0,
+    0,
+    16
+   ],
+   [
+    0,
+    0,
+    15
+   ],
+   [
+    1,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    13
+   ]
+  ],
+  "S": [
+   [
+    0,
+    1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ]
+  ],
+  "SW": [
+   [
+    -1,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    13
+   ],
+   [
+    0,
+    0,
+    16
+   ],
+   [
+    0,
+    0,
+    15
+   ],
+   [
+    -1,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    9
+   ]
+  ],
+  "W": [
+   [
+    -1,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    17
+   ],
+   [
+    0,
+    0,
+    15
+   ],
+   [
+    -1,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    12
+   ],
+   [
+    0,
+    0,
+    17
+   ],
+   [
+    0,
+    0,
+    15
+   ],
+   [
+    -1,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    12
+   ]
+  ],
+  "NW": [
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    13
+   ],
+   [
+    0,
+    0,
+    16
+   ],
+   [
+    0,
+    0,
+    15
+   ],
+   [
+    -1,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    -1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    13
+   ]
+  ],
+  "N": [
+   [
+    0,
+    -1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    -1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    0,
+    -1,
+    10
+   ],
+   [
+    0,
+    0,
+    10
+   ]
+  ],
+  "NE": [
+   [
+    1,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    10
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    0,
+    0,
+    13
+   ],
+   [
+    0,
+    0,
+    16
+   ],
+   [
+    0,
+    0,
+    15
+   ],
+   [
+    1,
+    0,
+    11
+   ],
+   [
+    0,
+    0,
+    9
+   ]
+  ]
+ },
+ "shadow_note": "shadow[dir][f] = [dx, dy, width_px] relative to origin; draw ../shadow.png scaled to width",
+ "body_facing_deg": {
+  "E": 0.0,
+  "SE": 45.0,
+  "S": 90.0,
+  "SW": 135.0,
+  "W": 180.0,
+  "NW": 225.0,
+  "N": 270.0,
+  "NE": 315.0
+ },
+ "root_m": [
+  0.407,
+  0.407,
+  0.407,
+  0.366,
+  0.509,
+  0.57,
+  0.57,
+  0.529,
+  0.468,
+  0.407
+ ],
+ "root_px": {
+  "E": [
+   [
+    6.51,
+    0.0
+   ],
+   [
+    6.51,
+    0.0
+   ],
+   [
+    6.51,
+    0.0
+   ],
+   [
+    5.86,
+    0.0
+   ],
+   [
+    8.14,
+    0.0
+   ],
+   [
+    9.12,
+    0.0
+   ],
+   [
+    9.12,
+    0.0
+   ],
+   [
+    8.46,
+    0.0
+   ],
+   [
+    7.49,
+    0.0
+   ],
+   [
+    6.51,
+    0.0
+   ]
+  ],
+  "SE": [
+   [
+    4.6,
+    3.45
+   ],
+   [
+    4.6,
+    3.45
+   ],
+   [
+    4.6,
+    3.45
+   ],
+   [
+    4.14,
+    3.11
+   ],
+   [
+    5.76,
+    4.32
+   ],
+   [
+    6.45,
+    4.84
+   ],
+   [
+    6.45,
+    4.84
+   ],
+   [
+    5.98,
+    4.49
+   ],
+   [
+    5.29,
+    3.97
+   ],
+   [
+    4.6,
+    3.45
+   ]
+  ],
+  "S": [
+   [
+    0.0,
+    4.88
+   ],
+   [
+    0.0,
+    4.88
+   ],
+   [
+    0.0,
+    4.88
+   ],
+   [
+    0.0,
+    4.39
+   ],
+   [
+    0.0,
+    6.11
+   ],
+   [
+    0.0,
+    6.84
+   ],
+   [
+    0.0,
+    6.84
+   ],
+   [
+    0.0,
+    6.35
+   ],
+   [
+    0.0,
+    5.62
+   ],
+   [
+    0.0,
+    4.88
+   ]
+  ],
+  "SW": [
+   [
+    -4.6,
+    3.45
+   ],
+   [
+    -4.6,
+    3.45
+   ],
+   [
+    -4.6,
+    3.45
+   ],
+   [
+    -4.14,
+    3.11
+   ],
+   [
+    -5.76,
+    4.32
+   ],
+   [
+    -6.45,
+    4.84
+   ],
+   [
+    -6.45,
+    4.84
+   ],
+   [
+    -5.98,
+    4.49
+   ],
+   [
+    -5.29,
+    3.97
+   ],
+   [
+    -4.6,
+    3.45
+   ]
+  ],
+  "W": [
+   [
+    -6.51,
+    0.0
+   ],
+   [
+    -6.51,
+    0.0
+   ],
+   [
+    -6.51,
+    0.0
+   ],
+   [
+    -5.86,
+    0.0
+   ],
+   [
+    -8.14,
+    0.0
+   ],
+   [
+    -9.12,
+    0.0
+   ],
+   [
+    -9.12,
+    0.0
+   ],
+   [
+    -8.46,
+    0.0
+   ],
+   [
+    -7.49,
+    0.0
+   ],
+   [
+    -6.51,
+    0.0
+   ]
+  ],
+  "NW": [
+   [
+    -4.6,
+    -3.45
+   ],
+   [
+    -4.6,
+    -3.45
+   ],
+   [
+    -4.6,
+    -3.45
+   ],
+   [
+    -4.14,
+    -3.11
+   ],
+   [
+    -5.76,
+    -4.32
+   ],
+   [
+    -6.45,
+    -4.84
+   ],
+   [
+    -6.45,
+    -4.84
+   ],
+   [
+    -5.98,
+    -4.49
+   ],
+   [
+    -5.29,
+    -3.97
+   ],
+   [
+    -4.6,
+    -3.45
+   ]
+  ],
+  "N": [
+   [
+    -0.0,
+    -4.88
+   ],
+   [
+    -0.0,
+    -4.88
+   ],
+   [
+    -0.0,
+    -4.88
+   ],
+   [
+    -0.0,
+    -4.39
+   ],
+   [
+    -0.0,
+    -6.11
+   ],
+   [
+    -0.0,
+    -6.84
+   ],
+   [
+    -0.0,
+    -6.84
+   ],
+   [
+    -0.0,
+    -6.35
+   ],
+   [
+    -0.0,
+    -5.62
+   ],
+   [
+    -0.0,
+    -4.88
+   ]
+  ],
+  "NE": [
+   [
+    4.6,
+    -3.45
+   ],
+   [
+    4.6,
+    -3.45
+   ],
+   [
+    4.6,
+    -3.45
+   ],
+   [
+    4.14,
+    -3.11
+   ],
+   [
+    5.76,
+    -4.32
+   ],
+   [
+    6.45,
+    -4.84
+   ],
+   [
+    6.45,
+    -4.84
+   ],
+   [
+    5.98,
+    -4.49
+   ],
+   [
+    5.29,
+    -3.97
+   ],
+   [
+    4.6,
+    -3.45
+   ]
+  ]
+ },
+ "root_note": "root_m[f] = metres to move the player along the row's direction when frame f starts; root_px per row",
+ "fx": "fx.png",
+ "fx_over": "fx_over.png",
+ "fx_over_note": "literal colours (stars etc.); draw OVER the body",
+ "fx_note": "literal colours (dust, speed lines); draw UNDER the body",
+ "note": "overtake (shoulder race, winner): running level with a rival on his LEFT, leans in (f2), shoulder bump (f3, small burst), then surges past with lower, longer strides and speed lines (f4-8) and settles to the run on f9 (chain run). root_m is the full forward travel (4.6 m; run pace 6.3 m/s, surge to ~10 m/s on f5-6): don't add run speed on top. Over overtaken's 0.57 s he gains ~2 m. Ball is the engine's.",
+ "partner": {
+  "anim": "overtaken",
+  "offset_local_m": [
+   0.0,
+   -0.6
+  ],
+  "facing": "same",
+  "start_on_frame": 3
+ },
+ "chain": "run"
+}

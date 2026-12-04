@@ -55,7 +55,7 @@ export class Pad {
     else this.focus = Math.min(cap, this.focus + dt * 0.12);
     if (this.otk && E.rt >= this.otk.t) { const { p, o } = this.otk; this.otk = null; if (b.owner === p && hyp(o.x - p.x, o.y - p.y) < 4) { E.anim(p, 'overtake'); E.anim(o, 'overtaken'); } }
     // charging but lost the ball: cancel
-    if (this.charge && b.owner !== this.cur) this.charge = null;
+    if (this.charge && !this.charge.pen && b.owner !== this.cur) this.charge = null;
   }
   // the engine asks: is this player yours to move right now?
   drive(pl, dt) {
@@ -68,7 +68,7 @@ export class Pad {
       const o = b.owner, gx = E.ownGoalX(this.side), dx = gx - o.x, dy = WID / 2 - o.y, d = hyp(dx, dy) || 1;
       tx = o.x + dx / d * 1.6 + o.vx * 0.25 + st.x * 1.2; ty = o.y + dy / d * 1.6 + o.vy * 0.25 + st.y * 1.2;
       pl.face = [o.x - pl.x, o.y - pl.y]; pl.jockey = true; u = 0.92;
-      if (!pl.containAnim || E.rt - pl.containAnim > 1.2) { pl.containAnim = E.rt; if (!pl.act || !/jockey/.test(pl.act)) E.anim(pl, 'jockey_pressure'); }
+      if (!this.containStart) { this.containStart = true; E.anim(pl, 'jockey_pressure'); }
     } else if (st.m > 0.12) {
       const sprint = st.m > 0.9 && pl.stamina > 0.35;
       const reach = (mine ? 3 : 4) * Math.min(1, st.m);
@@ -78,7 +78,7 @@ export class Pad {
       pl.face = [st.x, st.y];
       // closing down a carrier at a sprint: the press
       const o = b.owner;
-      if (!mine && sprint && o && o.side !== this.side && hyp(o.x - pl.x, o.y - pl.y) < 5 && (!pl.pressT || E.rt - pl.pressT > 3)) { pl.pressT = E.rt; E.anim(pl, 'press_close_down'); }
+      if (!mine && sprint && o && o.side !== this.side && hyp(o.x - pl.x, o.y - pl.y) < 5 && (!pl.pressT || E.rt - pl.pressT > 6)) { pl.pressT = E.rt; E.anim(pl, 'press_close_down'); }
     } else if (mine) {
       // no stick on the ball: he slows and sets himself over it
       tx = pl.x + pl.vx * 0.15; ty = pl.y + pl.vy * 0.15;
@@ -124,7 +124,7 @@ export class Pad {
     } else {
       // nobody that way: into space for a runner
       const d = lofted ? 22 : 12, tx = clamp(p.x + dir[0] * d, 1, LEN - 1), ty = clamp(p.y + dir[1] * d, 1.5, WID - 1.5);
-      E.kickTo(p, tx, ty, lofted ? 'long' : 'through', null);
+      E.kickTo(p, tx, ty, lofted ? 'long' : 'ground', null);
     }
     this.stats.passes++;
     return true;
@@ -217,7 +217,19 @@ export class Pad {
     } };
     return true;
   }
-  contain(on) { this.containing = !!on && this.E.ball.owner && this.E.ball.owner.side !== this.side; }
+  // penalties: 'shoot' when it's your kick, 'save' when it's theirs (you guess for your keeper)
+  penMode() {
+    const S = this.E.so; if (!S || S.state !== 'setup' || !S.taker) return null;
+    if (S.taker.side === this.side) return this.penShot ? null : 'shoot';
+    return this.penGuess === undefined ? 'save' : null;
+  }
+  penBegin() { if (this.penMode() === 'shoot') this.charge = { t: 0, pen: true }; }
+  penRelease() {
+    const m = this.penMode(), st = this.stick;
+    if (m === 'shoot' && this.charge) { const pw = this.power(); this.charge = null; this.penShot = { y: st.m > 0.3 ? clamp(st.y / Math.max(0.35, st.m) * 1.1, -1, 1) : 0, p: Math.min(1.15, pw) }; this.stats.shots++; }
+    else if (m === 'save') this.penGuess = st.m > 0.3 && Math.abs(st.y) > 0.3 * st.m ? Math.sign(st.y) : 0;
+  }
+  contain(on) { this.containing = !!on && this.E.ball.owner && this.E.ball.owner.side !== this.side; if (!this.containing) this.containStart = false; }
   switchMan() {
     if (!this.live()) return false;
     const b = this.E.ball; if (b.owner && b.owner.side === this.side) return false;

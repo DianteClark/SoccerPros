@@ -2106,7 +2106,7 @@ export class LiveMatch {
     const E = this.E;
     // radar
     radar: {
-      const RW = this.VW < 700 ? 96 : 132, RH = Math.round(RW * WID / LEN), X0 = this.arcade ? Math.round((this.VW - RW) / 2) : this.VW - RW - 12, Y0 = this.VH - RH - 12;
+      const RW = this.VW < 700 ? 96 : 132, RH = Math.round(RW * WID / LEN), X0 = this.arcade ? 12 : this.VW - RW - 12, Y0 = this.arcade ? 58 : this.VH - RH - 12;
       // fade out of the way when the ball, a keeper or a goal mouth is underneath it
       {
         const T = g.getTransform(), [vx, vy] = this.viewOffset(), pad = 60;

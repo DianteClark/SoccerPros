@@ -1,0 +1,347 @@
+{
+ "name": "press_close_down",
+ "durations": [
+  60,
+  60,
+  70,
+  80,
+  90,
+  100,
+  110,
+  140
+ ],
+ "loop": false,
+ "holds": [
+  7
+ ],
+ "root_m": [
+  0.0,
+  0.32,
+  0.3,
+  0.18,
+  0.08,
+  0.03,
+  0.0,
+  0.0
+ ],
+ "events": {
+  "brake": 2,
+  "plant": 3,
+  "set": 5
+ },
+ "atlas": {
+  "note": "pressing / closing down: two sprint strides, braking steps with dust (f3) and settles into the low jockey stance with arms out (f5-7, = faceoff_set_defend). 0.91 m of root_m. Row = towards the carrier."
+ },
+ "frames": [
+  {
+   "pelvis": [
+    0,
+    0,
+    8.6
+   ],
+   "lean": 24,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -3.4,
+     2.0,
+     3.2
+    ],
+    "foot_pitch": 50
+   },
+   "L": {
+    "foot": [
+     3.2,
+     -2.2,
+     1.4
+    ]
+   },
+   "armR": [
+    60,
+    20,
+    90
+   ],
+   "armL": [
+    -60,
+    20,
+    90
+   ],
+   "speed": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.6
+   ],
+   "lean": 24,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     3.4,
+     2.0,
+     1.4
+    ]
+   },
+   "L": {
+    "foot": [
+     -3.4,
+     -2.2,
+     3.2
+    ],
+    "foot_pitch": 50
+   },
+   "armR": [
+    -60,
+    20,
+    90
+   ],
+   "armL": [
+    60,
+    20,
+    90
+   ],
+   "speed": 2
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    8.0
+   ],
+   "lean": 10,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     -1.6,
+     2.2,
+     2.4
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     2.6,
+     -2.2,
+     1.0
+    ],
+    "foot_pitch": -20
+   },
+   "armR": [
+    30,
+    30,
+    70
+   ],
+   "armL": [
+    -30,
+    30,
+    70
+   ],
+   "speed": 1
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    7.2
+   ],
+   "lean": 0,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     2.4,
+     2.4,
+     1.0
+    ],
+    "foot_pitch": -20
+   },
+   "L": {
+    "foot": [
+     0.6,
+     -2.4,
+     1.0
+    ]
+   },
+   "armR": [
+    10,
+    50,
+    50
+   ],
+   "armL": [
+    10,
+    50,
+    50
+   ],
+   "dust": [
+    [
+     2.8,
+     2.4,
+     1.4
+    ]
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.6
+   ],
+   "lean": 14,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     1.0,
+     2.8,
+     1.0
+    ]
+   },
+   "L": {
+    "foot": [
+     0.4,
+     -2.8,
+     1.6
+    ],
+    "foot_pitch": 30
+   },
+   "armR": [
+    10,
+    65,
+    35
+   ],
+   "armL": [
+    10,
+    65,
+    35
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0.4,
+    6.4
+   ],
+   "lean": 22,
+   "twist": 0,
+   "roll": 4,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.8,
+     3.0,
+     1.0
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -3.0,
+     1.0
+    ],
+    "foot_pitch": 30
+   },
+   "armR": [
+    10,
+    72,
+    30
+   ],
+   "armL": [
+    10,
+    68,
+    30
+   ]
+  },
+  {
+   "R": {
+    "foot": [
+     0.7,
+     3.0,
+     1.0
+    ],
+    "foot_pitch": 30.0
+   },
+   "lean": 23.0,
+   "roll": 2.0,
+   "L": {
+    "foot": [
+     0.2,
+     -3.0,
+     1.0
+    ],
+    "foot_pitch": 30.0
+   },
+   "armR": [
+    10.0,
+    71.0,
+    30.0
+   ],
+   "yaw": 0.0,
+   "squash": 0.0,
+   "armL": [
+    10.0,
+    69.0,
+    30.0
+   ],
+   "twist": 0.0,
+   "pelvis": [
+    0.0,
+    0.2,
+    6.4
+   ]
+  },
+  {
+   "pelvis": [
+    0,
+    0,
+    6.4
+   ],
+   "lean": 24,
+   "twist": 0,
+   "roll": 0,
+   "squash": 0.0,
+   "yaw": 0,
+   "R": {
+    "foot": [
+     0.6,
+     3.0,
+     1.0
+    ],
+    "foot_pitch": 30
+   },
+   "L": {
+    "foot": [
+     0.2,
+     -3.0,
+     1.0
+    ],
+    "foot_pitch": 30
+   },
+   "armR": [
+    10,
+    70,
+    30
+   ],
+   "armL": [
+    10,
+    70,
+    30
+   ]
+  }
+ ]
+}
