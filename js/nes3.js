@@ -182,6 +182,7 @@ export const NES_LIVE = { dribble_turn_45_L: 'dribble_turn_45_L', dribble_turn_4
   aerial_win: 'aerial_win', aerial_lose: 'aerial_lose', clash_brace: 'clash_brace', clash_win_shove: 'clash_win_shove', clash_lose_knockback: 'clash_lose_knockback', chase_recover: 'chase_recover',
   phantom_step: 'phantom_step', flip_throw: 'flip_throw', scorpion_clear: 'scorpion_clear',
   crossover: 'crossover', stepover: 'stepover', burst_cut: 'burst_cut', rainbow_flick: 'rainbow_flick', cruyff: 'cruyff', whiff_lunge: 'whiff_lunge',
+  faceoff_set_attack: 'faceoff_set_attack', faceoff_set_defend: 'faceoff_set_defend', jockey_pressure: 'jockey_pressure', block_lunge_pass: 'block_lunge_pass', press_close_down: 'press_close_down', overtake: 'overtake', overtaken: 'overtaken', gk_place_ball: 'gk_place_ball', ball_chase_stretch: 'ball_chase_stretch', come_back_receive: 'come_back_receive',
   parry_side_L: 'gk_dive_low_L_parry', parry_high_R: 'gk_dive_high_R_parry', parry_high_L: 'gk_dive_high_L_parry', set_shuffle_L: 'gk_shuffle_L' };
 
 // special move (data.js MOVE_UNLOCKS name + category) -> the NES3 move that plays it

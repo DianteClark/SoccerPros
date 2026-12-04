@@ -319,7 +319,7 @@ export class LiveMatch {
     this.home = home; this.away = away;
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
     nesTrim();                                                     // last match's recoloured sheets are not needed any more
-    const eo = { human, knockout, week, deferCuts: true, weatherSeed, arena, wx, onTurn: opts.onTurn, ...(opts.academy ? { academy: true, phasesHalf: opts.academy.phasesHalf, only: opts.academy.only } : {}) };
+    const eo = { human, knockout, week, deferCuts: true, timeScale: opts.timeScale || null, weatherSeed, arena, wx, onTurn: opts.onTurn, ...(opts.academy ? { academy: true, phasesHalf: opts.academy.phasesHalf, only: opts.academy.only } : {}) };
     this.E = opts.wego ? new WegoEngine(home, away, seed, eo) : opts.tactics ? new TacticsEngine(home, away, seed, eo) : new Engine(home, away, seed, eo);
     this.week = week;
     setPitch(sizeOf(home, away));
@@ -621,7 +621,7 @@ export class LiveMatch {
 
   skip() {
     this.stop();
-    const E = this.E;
+    const E = this.E; E.pad = null;                                   // skipping: the AI plays your man too
     if (E.tactics) { E.finishInstant(); this.flushEvents(); return E.result(); }
     let guard = 0;
     while (!E.done && guard++ < 500000) { E.clearHighlight(); E.step(STEP * 2); }
@@ -780,7 +780,7 @@ export class LiveMatch {
     if (E.highlight) this.beginSpot(E.highlight);
     // hit-stop / spotlight: slow motion is stepped smoothly (one small step per frame, not fewer whole steps)
     const sp = this.spot; if (sp) this.updateSpot(dt);
-    const slow = this.spot ? this.spotSlow() : this.slowmo > 0 ? 0.28 : 1; if (this.slowmo > 0) this.slowmo -= dt;
+    const slow = (this.spot ? this.spotSlow() : this.slowmo > 0 ? 0.28 : 1) * (this.focusSlow || 1); if (this.slowmo > 0) this.slowmo -= dt;
     if (slow < 0.99) {
       const h = Math.min(STEP, dt * this.speed * slow);
       E.step(h); this.animStep(h); if (E.highlight) this.beginSpot(E.highlight);
@@ -2106,7 +2106,7 @@ export class LiveMatch {
     const E = this.E;
     // radar
     radar: {
-      const RW = this.VW < 700 ? 96 : 132, RH = Math.round(RW * WID / LEN), X0 = this.VW - RW - 12, Y0 = this.VH - RH - 12;
+      const RW = this.VW < 700 ? 96 : 132, RH = Math.round(RW * WID / LEN), X0 = this.arcade ? Math.round((this.VW - RW) / 2) : this.VW - RW - 12, Y0 = this.VH - RH - 12;
       // fade out of the way when the ball, a keeper or a goal mouth is underneath it
       {
         const T = g.getTransform(), [vx, vy] = this.viewOffset(), pad = 60;

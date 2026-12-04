@@ -8,7 +8,8 @@ import { nesReady, nesAtlas, nesFrame, nesLook, nesMoveFor, HAIR_SHAPES } from '
 import { simulate, weeklyUpdate } from './sim.js';
 import { LiveMatch } from './live.js';
 import { ARENAS } from './engine.js';
-import { WegoUI } from './wegoui.js';
+import { ArcadeUI } from './arcadeui.js';
+import * as RUN from './run.js';
 import { PERSONAS, PERSONA_KEYS } from './personas.js';
 import { abilitiesOf, nextAbility, TIERS, TYPES, checkEvolutions, ABILITY_BY_ID } from './abilities.js';
 import { EGO, SSS, egoKind, sssFor, egoStatFor } from './ego.js';
@@ -136,7 +137,7 @@ function nav(active) {
   if (W && W.myTeam == null) {
     // no career yet: a short rail for the other modes
     document.body.classList.remove('no-rail'); $('#clubchip').innerHTML = '';
-    for (const [k, label, ic] of [["start", "Home", "club"], ["campaign", "Academy", "training"], ["clubs", "My team", "kit"], ["exhibition", "Friendly", "play"], ["guide", "Guide", "tactics"]])
+    for (const [k, label, ic] of [["start", "Home", "club"], ["run", "Run", "cup"], ["exhibition", "Quick match", "play"], ["hall", "Hall of Fame", "league"], ["guide", "How to play", "tactics"]])
       n.append(el('button', { class: 'railbtn' + (k === active ? ' active' : ''), onclick: () => show(k) }, icon(ic), el('span', {}, label)));
     return;
   }
@@ -153,26 +154,126 @@ function show(screen, arg) {
   const s = $('#screen'); s.innerHTML = '';
   s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter');
   ({ start: screenStart, guide: screenGuide, hub: screenHub, squad: screenSquad, player: screenPlayer, tactics: screenTactics, league: screenLeague,
-     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook, moves: screenMoves, exhibition: screenExhibition, campaign: screenCampaign, clubs: screenClubs })[screen](s, arg);
+     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook, moves: screenMoves, exhibition: screenExhibition, campaign: screenCampaign, clubs: screenClubs, run: screenRun, hall: screenHall })[screen](s, arg);
   window.scrollTo(0, 0);
 }
 
 // ---------------------------------------------------------------- screens
 function screenStart(s) {
   s.append(el('div', { class: 'hero splash' }, el('img', { class: 'splashimg', src: 'assets/ui/splash_2x.png', alt: '' }),
-    el('div', { class: 'herotext' }, el('img', { class: 'logo big', src: 'assets/ui/logo_2x.png', alt: 'SOCCERPROS' }), el('div', {}, 'Plan it. Play it. Win the clash.')), splashRun()));
-  const mc = CAMP.myClub(W), n = mc ? mc.players.length : 0, open = n >= CAMP.FRANCHISE_MIN;
+    el('div', { class: 'herotext' }, el('img', { class: 'logo big', src: 'assets/ui/logo_2x.png', alt: 'SOCCERPROS' }), el('div', {}, 'Five-a-side. Real time. You on the ball.')), splashRun()));
+  const run = W.trun, hof = (W.hall || []).length;
   const tile = (ic, title, line, btn, go, cls = '') => el('button', { class: 'modetile ' + cls, onclick: go },
     icon(ic), el('span', { class: 'mt-title' }, title), el('span', { class: 'mt-line' }, line), el('span', { class: 'mt-go' }, btn));
   s.append(el('div', { class: 'modegrid' },
-    tile('training', 'Academy', W.run ? `Match ${W.run.played + 1} of ${CAMP.MATCHES} · ${CAMP.STAGES[W.run.stage]}v${CAMP.STAGES[W.run.stage]}` : 'Make a player. Five matches, 3v3 to 7v7.', W.run ? 'Continue' : 'Start a run', () => show('campaign'), 'hot'),
-    tile('kit', 'My team', mc ? `${mc.name} · ${n} player${n === 1 ? '' : 's'}` : 'Your kit, your crest, your graduates.', mc ? 'Open' : 'Create', () => show('clubs')),
-    tile('play', 'Friendly', 'Any two teams, full control. Nothing at stake.', 'Play', () => show('exhibition')),
-    W.myTeam != null ? tile('league', 'Franchise', `${me().name} · season ${W.season}`, 'Continue', () => show('hub'), 'hot')
-      : tile('league', 'Franchise', open ? 'Take your team into the league.' : `Unlocks at ${CAMP.FRANCHISE_MIN} players on your team (${n}/${CAMP.FRANCHISE_MIN}).`, open ? 'Start' : '🔒 Locked', () => show('clubs'), open ? 'hot' : 'locked')));
-  s.append(el('div', { class: 'row', style: 'justify-content:center;margin-top:10px' }, el('button', { class: 'small', onclick: () => show('guide') }, 'How to play')));
+    tile('cup', 'Tournament Run', run ? `${RUN.heroOf(run).name} · ${RUN.ROUNDS[Math.min(run.round, 5)].name}` : 'Six knockout rounds. Perk cards. One life.', run ? 'Continue' : 'Start a run', () => show('run'), 'hot'),
+    tile('play', 'Quick Match', 'Any two teams, 5v5 or 7v7. You control the man on the ball.', 'Play', () => show('exhibition')),
+    tile('league', 'Hall of Fame', hof ? `${hof} run${hof === 1 ? '' : 's'} remembered · ${W.legend || 0} legend points` : 'Your best runs end up here.', 'Open', () => show('hall')),
+    tile('tactics', 'How to play', 'Stick, three buttons, and Focus.', 'Learn', () => show('guide'))));
   s.append(el('div', { class: 'ver-home dim' }, `SoccerPros v${VERSION} · ${BUILD}`));
   s.append(el('div', { class: 'credits' }, 'Font: BoldPixels by YukiPixels (', el('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank' }, 'CC BY-SA 4.0'), ') · Sprites built on the NES Soccer asset pack'));
+}
+
+// ---------------------------------------------------------------- Tournament Run
+let runDraft = null;
+const UIV1 = 'assets/ui/v1/';
+const roundBadge = (i, size = 40) => el('img', { class: 'rbadge', src: `${UIV1}round_${RUN.ROUNDS[i].key}.png`, width: size, height: size, alt: '', onerror: e => { e.target.replaceWith(el('span', { class: 'rbadge txt', style: `width:${size}px;height:${size}px` }, String(i + 1))); } });
+const perkCard = (k, onpick = null, small = false) => {
+  const P = RUN.PERKS[k];
+  return el(onpick ? 'button' : 'div', { class: `perk ${P.rarity}${small ? ' small' : ''}`, onclick: onpick || null },
+    el('img', { src: `${UIV1}perk_${k}.png`, alt: '', onerror: e => { e.target.style.visibility = 'hidden'; } }),
+    el('b', {}, P.name), small ? '' : el('span', { class: 'prar' }, P.rarity), small ? '' : el('span', { class: 'pdesc' }, P.desc));
+};
+const ladder = run => el('div', { class: 'ladder' }, ...RUN.ROUNDS.map((R, i) => el('div', { class: 'lrung' + (i < run.round ? ' done' : i === run.round ? ' now' : '') },
+  roundBadge(i, 34), el('span', { class: 'lname' }, R.name), (() => { const m = run.record.find(x => x.round === i && x.win); return m ? el('span', { class: 'dim' }, `${m.hg}-${m.ag}${m.pens ? ' p' : ''}`) : ''; })())));
+function screenRun(s) {
+  const run = W.trun;
+  if (!run) return runCreate(s);
+  if (run.phase === 'reward') return runReward(s);
+  if (run.phase === 'recruit') return runRecruit(s);
+  if (run.phase === 'over' || run.phase === 'champion') return runEnd(s);
+  return runLobby(s);
+}
+function runCreate(s) {
+  if (!runDraft) { runDraft = { hero: CAMP.newHero('ST'), team: '', jersey: 1 }; runDraft.hero.persona = 'team'; }
+  const H = runDraft.hero;
+  const draw = () => {
+    s.innerHTML = '';
+    s.append(el('h1', { class: 'screentitle' }, 'Tournament Run'),
+      el('div', { class: 'panel campintro' }, el('ul', { class: 'rules' },
+        el('li', {}, el('b', {}, '6 knockout rounds'), ': Park Kickabout up to The Final'),
+        el('li', {}, el('b', { class: 'good' }, 'Win'), ': pick 1 of 3 perk cards, then sign one of the players you beat'),
+        el('li', {}, el('b', { class: 'bad' }, 'Lose'), ': the run is over. Draws go to penalties.'),
+        el('li', {}, 'You play every match yourself: you control whoever has the ball, or whoever is nearest it.'))));
+    const roles = [['ST', 'Striker'], ['W', 'Winger'], ['CM', 'Playmaker'], ['CB', 'Defender']];
+    const kitRow = el('div', { class: 'row', style: 'gap:4px;flex-wrap:wrap' }, el('span', { class: 'dim' }, 'Colours'),
+      ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(i => i < 14).map(i => el('button', { class: 'swatch' + (runDraft.jersey === i ? ' on' : ''), style: `background:rgb(${KIT_COLOURS[i].join(',')})`, onclick: () => { runDraft.jersey = i; draw(); } }, ' ')));
+    const card = el('div', { class: 'panel herobuild' }, el('h2', {}, 'Your player'),
+      el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Position'),
+        ...roles.map(([ro, lbl]) => el('button', { class: 'small' + (H.role === ro ? ' on' : ''), onclick: () => { const nm = H.name, lk = H.look; runDraft.hero = CAMP.newHero(ro); runDraft.hero.name = nm; runDraft.hero.look = lk; draw(); } }, lbl))),
+      el('div', { class: 'row', style: 'gap:14px;margin-top:10px;align-items:flex-start;flex-wrap:wrap' },
+        el('div', {}, pcard(H, { kit: { jersey: runDraft.jersey, trim: 2, pattern: 'plain', shorts: 3, sock: runDraft.jersey } }),
+          el('div', { class: 'startstats' }, ...Object.keys(H.stats).map(k => el('div', {}, `${(OUTFIELD_LABELS[k] || GK_LABELS[k])} `, gradeEl(H.stats[k]), ` ${H.stats[k]}`)))),
+        el('div', {}, el('div', { class: 'dim' }, 'Name'), renameBox(H, null),
+          el('div', { class: 'row', style: 'gap:6px;margin-top:8px' }, el('button', { class: 'small', onclick: () => { CAMP.rerollLook(H); draw(); } }, '🎲 New look'), el('button', { class: 'small', onclick: () => { CAMP.rerollName(H); draw(); } }, '🎲 New name')),
+          el('div', { class: 'dim', style: 'margin-top:8px' }, 'Team name'),
+          el('input', { class: 'rename', placeholder: 'leave blank for a random one', value: runDraft.team, maxlength: 22, oninput: e => { runDraft.team = e.target.value; } }),
+          el('div', { style: 'margin-top:8px' }, kitRow),
+          el('button', { class: 'gold big', style: 'margin-top:12px', onclick: () => { RUN.startRun(W, H, { name: runDraft.team.trim() || null, jersey: runDraft.jersey }); runDraft = null; save(); show('run'); } }, 'Start the run ▶'))));
+    s.append(card);
+  };
+  draw();
+}
+function runLobby(s) {
+  const run = W.trun, R = RUN.ROUNDS[run.round], me = RUN.runTeam(run), opp = run.opp;
+  s.append(el('h1', { class: 'screentitle' }, R.name), run.saved ? el('p', { class: 'lede good' }, 'Second Chance used: you live to fight on.') : '');
+  run.saved = false;
+  const oppAce = opp.players.slice().sort((a, b) => overall(b) - overall(a)).find(p => p.role !== 'GK');
+  s.append(el('div', { class: 'grid2' },
+    el('div', { class: 'panel' }, el('h2', {}, 'The road'), ladder(run),
+      run.cards.length ? el('div', {}, el('div', { class: 'dim', style: 'margin:8px 0 4px' }, 'Your cards'), el('div', { class: 'perkrow' }, ...run.cards.map(k => perkCard(k, null, true)))) : el('div', { class: 'dim', style: 'margin-top:8px' }, 'No cards yet: win a round to pick one.')),
+    el('div', { class: 'panel', style: 'text-align:center' }, el('h2', {}, 'Next up'),
+      el('div', { class: 'row', style: 'justify-content:center;gap:16px;align-items:center' },
+        el('div', {}, crest(me, 52), el('div', {}, me.name), el('div', { class: 'dim' }, 'strength ', gradeEl(teamStrength(me)), ` ${teamStrength(me)}`)),
+        el('div', { class: 'score' }, 'VS'),
+        el('div', {}, crest(opp, 52), el('div', {}, opp.name), el('div', { class: 'dim' }, 'strength ', gradeEl(teamStrength(opp)), ` ${teamStrength(opp)}`))),
+      oppAce ? el('div', { class: 'dim', style: 'margin-top:6px' }, 'Watch out for ', el('b', {}, oppAce.name), ` (${posLabel(oppAce.role)}, ${overall(oppAce)})`) : '',
+      el('button', { class: 'gold big', style: 'margin-top:12px', onclick: () => show('match', { watch: true, fixture: { home: RUN.runTeam(run), away: JSON.parse(JSON.stringify(opp)), trun: true, size: 5, arena: R.arena } }) }, icon('play', 'sm'), ' Kick off'),
+      el('div', { style: 'margin-top:8px' }, el('button', { class: 'small', onclick: () => { if (confirm('Give up this run? It goes into the Hall of Fame as it stands.')) { run.phase = 'over'; run.finish = run.round; RUN.closeRun(W); save(); show('hall'); } } }, 'Abandon run')))));
+  s.append(el('div', { class: 'panel' }, el('h2', {}, 'Your five'), el('div', { class: 'pcards' }, ...me.lineup.map(id => pcard(me.players.find(p => p.id === id), me)))));
+}
+function runReward(s) {
+  const run = W.trun;
+  s.append(el('h1', { class: 'screentitle' }, `${RUN.ROUNDS[run.round].name}: won!`), el('p', { class: 'lede' }, 'Pick a card. It lasts for the rest of the run.'),
+    el('div', { class: 'perkrow big' }, ...(run.offer || []).map(k => perkCard(k, () => { RUN.takeCard(run, k); blip(880); save(); show('run'); }))),
+    el('div', { style: 'text-align:center;margin-top:10px' }, el('button', { class: 'small', onclick: () => { RUN.takeCard(run, null); save(); show('run'); } }, 'Skip')));
+}
+function runRecruit(s) {
+  const run = W.trun, beaten = run.beaten; let pickIn = null;
+  const draw = () => {
+    s.innerHTML = '';
+    s.append(el('h1', { class: 'screentitle' }, 'Sign a player?'), el('p', { class: 'lede' }, pickIn == null ? `Pick one of ${beaten.name}'s five to join you.` : 'Now pick who makes way (never you).'));
+    if (pickIn == null) s.append(el('div', { class: 'pcards' }, ...beaten.players.map(p => el('div', { class: 'pick', onclick: () => { pickIn = p.id; draw(); } }, pcard(p, beaten)))));
+    else s.append(el('div', { class: 'pcards' }, ...run.squad.filter(p => p.id !== run.hero).map(p => el('div', { class: 'pick', onclick: () => { RUN.recruit(run, pickIn, p.id); save(); show('run'); } }, pcard(p, RUN.runTeam(run), [el('div', { class: 'bad' }, 'release')])))));
+    s.append(el('div', { style: 'text-align:center;margin-top:10px' }, el('button', { class: 'small', onclick: () => { RUN.recruit(run, null, null); save(); show('run'); } }, 'Keep my team')));
+  };
+  draw();
+}
+function runEnd(s) {
+  const run = W.trun, champ = run.phase === 'champion', hero = RUN.heroOf(run);
+  s.append(el('div', { class: 'runend ' + (champ ? 'win' : 'loss') },
+    el('img', { src: `${UIV1}title_${champ ? 'champions' : 'eliminated'}.png`, alt: champ ? 'CHAMPIONS' : 'ELIMINATED', class: 'endtitle', onerror: e => { e.target.replaceWith(el('div', { class: 'campverdict' }, champ ? 'CHAMPIONS!' : 'ELIMINATED')); } }),
+    el('p', {}, champ ? `${hero.name} and ${run.name} win the whole thing.` : `Out in the ${RUN.ROUNDS[run.round].name}.`),
+    ladder(run), el('div', { class: 'perkrow' }, ...run.cards.map(k => perkCard(k, null, true))),
+    el('button', { class: 'gold big', style: 'margin-top:12px', onclick: () => { RUN.closeRun(W); save(); show('hall'); } }, 'Into the Hall of Fame ▶')));
+}
+function screenHall(s) {
+  const H = W.hall || [];
+  s.append(el('h1', { class: 'screentitle' }, 'Hall of Fame'), el('p', { class: 'lede' }, `${W.legend || 0} legend points earned. Every round you win counts; a title counts most.`));
+  if (!H.length) { s.append(el('div', { class: 'panel', style: 'text-align:center' }, 'No runs yet.', el('div', { style: 'margin-top:8px' }, el('button', { class: 'gold', onclick: () => show('run') }, 'Start a run')))); return; }
+  s.append(el('div', { class: 'panel' }, el('table', { class: 'hall' }, el('tr', {}, el('th', {}, ''), el('th', {}, 'Player'), el('th', {}, 'Team'), el('th', {}, 'Reached'), el('th', {}, 'Goals'), el('th', {}, 'Cards')),
+    ...H.map((h, i) => el('tr', { class: h.champion ? 'champ' : '' }, el('td', {}, h.champion ? '🏆' : `${i + 1}`), el('td', {}, el('b', {}, h.name), ` ${h.ovr}`), el('td', {}, h.team),
+      el('td', {}, h.champion ? 'Champions' : RUN.ROUNDS[Math.min(h.finish, 5)].name), el('td', {}, h.goals), el('td', { class: 'dim' }, h.cards.map(k => RUN.PERKS[k] ? RUN.PERKS[k].name : k).join(', ')))))));
 }
 
 // last five league results for a club, newest last: W / D / L chips
@@ -194,7 +295,7 @@ function heroTeam(t, tb) {
 }
 
 // ---------------------------------------------------------------- friendly / exhibition
-const exSel = { home: null, away: null, hf: null, af: null, hm: 'balanced', am: 'balanced', size: 11, arena: '', wx: '' };
+const exSel = { home: null, away: null, hf: null, af: null, hm: 'balanced', am: 'balanced', size: 5, arena: '', wx: '' };
 window.__W = () => W; window.__show = (s, a) => show(s, a);
 function allTeams() { return W.teams.concat((W.clubs || []).filter(c => c.players.length >= 7)); }
 function screenExhibition(s) {
@@ -206,7 +307,7 @@ function screenExhibition(s) {
     const box = el('div', { class: 'panel' }, el('h2', {}, label));
     box.append(el('div', { class: 'row', style: 'gap:10px' }, crest(t, 48), el('div', {}, el('b', {}, t.name), el('div', { class: 'dim' }, 'strength ', gradeEl(teamStrength(t)), ` ${teamStrength(t)}`))));
     const sel = el('select', { onchange: e => { exSel[key] = +e.target.value; exSel[fkey] = null; draw(); } }, ...T.map(x => el('option', x.id === exSel[key] ? { value: x.id, selected: '' } : { value: x.id }, `${x.name} (${teamStrength(x)})`)));
-    const shapes = SEVEN, cur = shapes.includes(exSel[fkey]) ? exSel[fkey] : shapes.includes(t.seven) ? t.seven : shapes[0];
+    const shapes = exSel.size === 5 ? ['1-2-1', '2-2'] : SEVEN, cur = shapes.includes(exSel[fkey]) ? exSel[fkey] : shapes.includes(t.seven) ? t.seven : shapes[0];
     const fsel = el('select', { onchange: e => { exSel[fkey] = e.target.value; } }, ...shapes.map(f => el('option', f === cur ? { selected: '' } : {}, f)));
     const msel = el('select', { onchange: e => { exSel[mkey] = e.target.value; } }, ...['defensive', 'balanced', 'attacking'].map(m => el('option', m === exSel[mkey] ? { selected: '' } : {}, m)));
     void msel;
@@ -215,7 +316,9 @@ function screenExhibition(s) {
   };
   const draw = () => {
     s.innerHTML = '';
-    s.append(el('h1', { class: 'screentitle' }, 'Friendly'), el('p', { class: 'lede' }, 'Pick two teams. You give the orders for the home seven.'),
+    s.append(el('h1', { class: 'screentitle' }, 'Quick Match'), el('p', { class: 'lede' }, 'Pick two teams. You play for the home side: whoever has the ball, or whoever is nearest it.'),
+      el('div', { class: 'row', style: 'justify-content:center;gap:6px;margin:6px 0' }, el('span', { class: 'dim' }, 'Size'),
+        ...[5, 7].map(n => el('button', { class: 'small' + (exSel.size === n ? ' on' : ''), onclick: () => { exSel.size = n; draw(); } }, `${n}v${n}`))),
       el('div', { class: 'row', style: 'justify-content:center;gap:6px;margin:6px 0' },
         el('span', { class: 'dim' }, 'Arena'),
         el('select', { onchange: e => { exSel.arena = e.target.value; draw(); } }, el('option', { value: '' }, "Home team's"), ...Object.entries(ARENAS).map(([k, a]) => el('option', exSel.arena === k ? { value: k, selected: '' } : { value: k }, a.name))),
@@ -232,14 +335,15 @@ function screenExhibition(s) {
     const clone = (id, f, m) => {
       const src = allTeams().find(x => x.id === id), mine = (W.clubs || []).includes(src), t = JSON.parse(JSON.stringify(src));
       t.mentality = m;
-      t.seven = f && SEVEN.includes(f) ? f : SEVEN.includes(t.seven) ? t.seven : SEVEN[0];
-      const t7 = as7({ ...t, formation: t.seven, lineup: [] }); t.formation = t7.formation; t.lineup = t7.lineup;
+      if (exSel.size === 5) { t.five = f === '2-2' ? '2-2' : '1-2-1'; const t5 = RUN.as5({ ...t, lineup: [] }); t.formation = t5.formation; t.lineup = t5.lineup; }
+      else { t.seven = f && SEVEN.includes(f) ? f : SEVEN.includes(t.seven) ? t.seven : SEVEN[0];
+        const t7 = as7({ ...t, formation: t.seven, lineup: [] }); t.formation = t7.formation; t.lineup = t7.lineup; }
       if (mine) { t.players = t.players.filter(p => !(p.injured > 0)); }   // no subs, no rest: your club plays as it is
       else { for (const p of t.players) { p.fitness = 100; p.injured = 0; } autoLineup(t); }
       return t;
     };
     const home = clone(exSel.home, exSel.hf, exSel.hm), away = clone(exSel.away, exSel.af, exSel.am);
-    show('match', { watch, fixture: { home, away, exhibition: true, arena: exSel.arena || null, wx: exSel.arena === 'dome' ? null : exSel.wx || null } });
+    show('match', { watch, fixture: { home, away, exhibition: true, size: exSel.size, arena: exSel.arena || null, wx: exSel.arena === 'dome' ? null : exSel.wx || null } });
   };
   draw();
 }
@@ -269,15 +373,14 @@ function screenGuide(s) {
   const sec = (title, rows) => el('div', { class: 'panel' }, el('h2', {}, title),
     ...rows.map(([k, name, what, who]) => el('div', { class: 'guiderow' }, el('b', {}, name), el('div', {}, what), el('div', { class: 'dim' }, 'Key for: ', who))));
   const how = [
-    ['Phases', 'Every match is 7v7. Both sides plan at the same time in secret, then the phase plays out for a few seconds in real time. A half is 10 phases.'],
-    ['Orders', 'Every player starts with a suggested order (drawn faint) — change the ones you care about and hit Go. The plan cycles through your seven, man on the ball first. Tap a square to move (or dribble), Pass / Long to a team-mate, Shoot; off the ball Press the carrier, Mark a man (tap him) or cover a Zone. Skip leaves a player on his default job. Tap any of your players to change his order. Go plays the phase; when the timer runs out, it plays anyway.'],
-    ['Real time', 'Who gets where first decides it: a pass can be cut out by anyone who reaches its path, a ball lands with whoever gets there, a presser who catches the carrier forces a clash.'],
-    ['Clashes', 'Carrier meets defender: a face-off. Attack with Dribble, Shield or Release; defend with Tackle, Jockey or Block. Dribble beats Jockey, Shield beats Tackle, Release beats Tackle, Tackle beats Dribble, Jockey beats Shield, Block beats Release. A right read is worth +20% on top of the stats. The face-off shows what your opponent leans towards — and the AI remembers what you pick.'],
-    ['Odds', 'A pass % is the real chance it arrives. A carry square marked x1 or x2 has one or two defenders who can get to it (each one a clash). Shoot turns green when it is a real chance.'],
-    ['Ego', 'B rank and up: once a match, Ego ⚡ lets the man on the ball act twice — carry it to a square, then pass or shoot from there.'],
-    ['Overtake', 'An Egoist next to the ball can take it off his own team-mate and go himself. It costs team chemistry (passing suffers). Opponents do it too.'],
-    ['SSS', 'Academy only: an S-rank player can awaken in a big moment, once in his career — Flow (two actions, skips the first clash, unblockable shot), Domain (a huge zone, wins the close ones) or the Wall. It lasts three phases, then he is spent.'],
-    ['Stats & abilities', 'Dribble and Speed against Defense decide clashes; Pass decides how far and how safely the ball travels; Shoot against the keeper\'s Save and Reaction decides a shot. Abilities fire by themselves when their moment comes and the player has the spirit for them.'],
+    ['You', 'You are one player at a time: the man on the ball when your team has it, otherwise the man nearest the ball (yellow ring). The ring\'s arc is his stamina.'],
+    ['Move', 'Put your thumb anywhere on the left half and drag: the stick appears under it. Push it all the way to sprint (it costs stamina). Keyboard: WASD or arrows, Shift to sprint.'],
+    ['On the ball', 'PASS (tap) plays it to the team-mate you point at (he gets a blue dashed ring); hold PASS for a lofted ball over the top. With nobody that way it goes into space. SHOOT: hold to charge, release to strike. The stick\'s up/down picks the corner; with no stick he goes far post. Hold too long and it sails over (the bar turns red). SKILL takes on the man in front of you: do it as he closes in and it is far likelier to come off. Keyboard: J pass, K or Space shoot, L skill.'],
+    ['Focus', 'While you charge a shot, time slows down. That burns Focus (the blue bar up top), which refills slowly. Run out and the world is back to full speed.'],
+    ['Off the ball', 'TACKLE (tap) when you are on top of him. Hold TACKLE to CONTAIN: you stay goal-side and mirror him, and a tackle from there is likelier to win it. SLIDE goes to ground the way you face: long reach, but from behind it is a foul. SWITCH jumps to the team-mate nearest the ball.'],
+    ['Your team', 'The other four play on their own: they make runs, press, cover and pass to each other. When one of them gets the ball, you become him.'],
+    ['Tournament Run', 'Six knockout rounds. Draws go to penalties. Win: pick one of three perk cards, then you may sign a player from the team you beat (he replaces one of yours, never you). Lose and the run is over (unless you hold Second Chance). You get better every match, more when you win and score.'],
+    ['Stats', 'Dribble against Defense decides skills and tackles; Pass decides how true a pass runs; Shoot against the keeper\'s Save and Reaction decides a shot; Speed is pace and how long you can sprint. Abilities fire by themselves when their moment comes.'],
   ];
   s.append(
     el('div', { class: 'panel' }, el('h2', {}, 'How a match works'), ...how.map(([k, t]) => el('div', { class: 'guiderow' }, el('b', {}, k), el('div', {}, t)))),
@@ -855,7 +958,7 @@ function coverInjuries(t) {
 async function screenMatch(s, { watch, fixture = null }) {
   const nf = fixture || nextFixture();
   if (!nf) return show('hub');
-  if (!nf.exhibition && !nf.campaign) {
+  if (!nf.exhibition && !nf.campaign && !nf.trun) {
     coverInjuries(me());
     for (const t of [nf.home, nf.away]) if (t.id !== W.myTeam) autoLineup(t);
   }
@@ -863,6 +966,10 @@ async function screenMatch(s, { watch, fixture = null }) {
   const fixtureSeed = (W.seed * 1000 + W.week * 37 + nf.home.id * 7 + nf.away.id) >>> 0;
   const seed = (fixtureSeed ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
   const commit = res => {
+    if (nf.trun) {
+      const win = res.hg > res.ag || (res.hg === res.ag && res.pens && res.pens[0] > res.pens[1]);
+      res.trunOut = RUN.afterMatch(W.trun, { win, hg: res.hg, ag: res.ag, pens: res.pens }, res.padStats ? { stats: res.padStats } : null); res.trunWin = win; save(); return;
+    }
     if (nf.campaign) { res.camp = CAMP.afterMatch(W, res, 0); res.evos = checkEvolutions(W.run ? W.run.squad : nf.home.players); CAMP.restClubs(W); save(); return; }
     if (nf.exhibition) {
       res.evos = [];
@@ -878,7 +985,7 @@ async function screenMatch(s, { watch, fixture = null }) {
     for (const ev of res.evos) W.news.push(`${ev.p.name}'s move evolved: ${ev.a.name}${ev.lvl >= 2 ? ` (now ${ev.a.tier}-tier)` : ''}!`);
     save();
   };
-  const h7 = as7(nf.home), a7 = as7(nf.away);
+  const h7 = nf.size === 5 ? RUN.as5(nf.home) : as7(nf.home), a7 = nf.size === 5 ? RUN.as5(nf.away) : as7(nf.away);
   if (!watch) { const res = simulate(nf.home, nf.away, seed, { detail: true, engine: nf.academy ? { academy: true, knockout: true, phasesHalf: nf.academy.phasesHalf } : nf.cup ? { knockout: true } : null }); commit(res); return showResult(s, nf, res); }
   const cv = el('canvas', { id: 'matchcanvas', onclick: () => {
     if (mgrid.classList.contains('open')) { setDrawer(false); return; }        // tap the pitch to close the drawer
@@ -888,8 +995,8 @@ async function screenMatch(s, { watch, fixture = null }) {
   let finished = false;
   let tui = null;
   const finish = res => {
-    if (finished) return; finished = true; if (tui) { tui.destroy(); tui = null; }
-    if (!nf.exhibition && !nf.campaign) applyLive(res, nf.home, nf.away); commit(res); res.reel = lm; lm.keepAfterStop = true; showResult(s, nf, res);
+    if (finished) return; finished = true; if (tui) { res.padStats = tui.pad.stats; tui.destroy(); tui = null; }
+    if (!nf.exhibition && !nf.campaign && !nf.trun) applyLive(res, nf.home, nf.away); commit(res); res.reel = lm; lm.keepAfterStop = true; showResult(s, nf, res);
   };
   const speedBtns = [1, 2, 4].map(k => el('button', { class: 'small' + (k === 1 ? ' on' : ''), onclick: e => {
     if (!view) return; view.speed = k; speedBtns.forEach(b => b.classList.remove('on')); e.target.classList.add('on'); } }, `${k}x`));
@@ -908,7 +1015,7 @@ async function screenMatch(s, { watch, fixture = null }) {
     el('button', { class: 'small', id: 'mutebtn', onclick: e => { if (!view) return; const mt = !view.audio.muted; view.audio.setMuted(mt); e.target.textContent = mt ? '🔇' : '🔊'; } }, (() => { try { return localStorage.getItem('soccerpros-muted') === '1' ? '🔇' : '🔊'; } catch (e) { return '🔊'; } })()),
     fsBtn, el('button', { class: 'small', onclick: () => { if (view) { clearInterval(mgrTimer); const res = view.skip(); view = null; finish(res); } } }, '⏭'));
   const load = el('div', { class: 'dim' }, 'Dressing the players… 0%');
-  const mySide = nf.exhibition || nf.campaign ? 0 : nf.home.id === W.myTeam ? 0 : 1;
+  const mySide = nf.exhibition || nf.campaign || nf.trun ? 0 : nf.home.id === W.myTeam ? 0 : 1;
   const mgr = el('div', { class: 'panel' });
   const mgrid = el('div', { class: 'grid2 matchgrid', style: 'display:none' }, mgr, el('div', { class: 'panel' }, el('h2', {}, 'Commentary'), feed));
   const ticker = el('div', { class: 'ticker' });
@@ -916,7 +1023,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   s.append(cv, bar, mgrid, ticker, pauseBadge);
   const SHOW = new Set(['overtime', 'goldengoal', 'shootout', 'pengoal', 'call', 'overtake', 'sss_end', 'vision', 'link', 'solo', 'gauntlet', 'beaten', 'zone', 'ego', 'sss', 'sss_chain', 'clash', 'ability', 'tactic', 'injury', 'pen', 'kickoff', 'goal', 'save', 'shot', 'post', 'bar', 'halftime', 'fulltime', 'dribble', 'corner', 'block', 'tackle', 'foul', 'yellow', 'red', 'penalty', 'freekick', 'sub']);
   const lm = new LiveMatch(cv, h7, a7, seed, {
-    wego: true, academy: nf.academy || null,
+    timeScale: 18,
     weatherSeed: fixtureSeed, arena: nf.arena || null, wx: nf.wx || null,
     crests: [crest(nf.home, 32), crest(nf.away, 32)],
     onEvent: e => {
@@ -927,7 +1034,7 @@ async function screenMatch(s, { watch, fixture = null }) {
       while (feed.children.length > 60) feed.lastChild.remove();
     },
     onDone: res => { view = null; clearInterval(mgrTimer); setTimeout(() => finish(res), 400); },
-    human: mySide, knockout: !!nf.cup || !!nf.campaign, week: W.week,
+    human: mySide, knockout: !!nf.cup || !!nf.campaign || !!nf.trun, week: W.week,
   });
   // ---- touchline: live mentality + substitutions (made at the next stoppage)
   let subOut = null;
@@ -971,7 +1078,8 @@ async function screenMatch(s, { watch, fixture = null }) {
   const mgrTimer = setInterval(() => { if (subOut == null) drawMgr(); }, 1500);
   drawMgr();
   view = lm; window.__lm = lm;
-  tui = new WegoUI(lm, mySide, s); window.__tui = tui;
+  tui = new ArcadeUI(lm, mySide, s, nf.trun && W.trun ? { ...W.trun.perks, heroId: W.trun.hero } : {}); window.__tui = tui;
+  if (nf.trun) drawerBtn.style.display = 'none';
   // ---- pre-match: line-ups, conditions and key men while the players are dressed
   cv.style.display = 'none'; bar.style.display = 'none';
   const Wx = lm.E.weather;
@@ -1003,7 +1111,7 @@ async function screenMatch(s, { watch, fixture = null }) {
   const stare = el('div', { class: 'panel stare' }, el('div', { class: 'staretitle' }, rival ? `RIVALS · ${rec.w}W ${rec.d}D ${rec.l}L` : 'ACE vs ACE'),
     el('div', { class: 'row', style: 'justify-content:center;gap:10px;align-items:center' }, aceCard(nf.home, false), el('div', { class: 'starevs' }, 'VS'), aceCard(nf.away, true)));
   const pre = el('div', {}, el('div', { class: 'panel', style: 'text-align:center' },
-    el('h2', {}, nf.campaign ? `Academy · Match ${(W.run ? W.run.played : 0) + 1}/${CAMP.MATCHES} · ${nf.n}v${nf.n}` : nf.exhibition ? 'Friendly' : nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
+    el('h2', {}, nf.trun ? `Tournament Run · ${RUN.ROUNDS[W.trun.round].name}` : nf.campaign ? `Academy · Match ${(W.run ? W.run.played : 0) + 1}/${CAMP.MATCHES} · ${nf.n}v${nf.n}` : nf.exhibition ? 'Friendly' : nf.cup ? `${CUP_NAME} · ${nf.cup}` : `League · Week ${W.week + 1}`),
     el('div', { class: 'row', style: 'justify-content:center;gap:18px' }, crest(nf.home, 56), el('div', { class: 'score' }, 'VS'), crest(nf.away, 56)),
     el('div', { style: 'margin:6px 0' }, cond), load, el('div', { style: 'margin-top:8px' }, kick)),
     stare, el('div', { class: 'grid2' }, side(nf.home), side(nf.away)));
@@ -1184,7 +1292,12 @@ function showResult(s, nf, res) {
   const goals = res.events.filter(e => e.type === 'goal');
   const name = id => nf.home.players.concat(nf.away.players).find(p => p.id === id)?.name || '';
   const tie = nf.cup && W.cup ? W.cup.rounds.flat().find(t => t.home === nf.home.id && t.away === nf.away.id && t.hg != null) : null;
-  s.append(el('div', { class: 'panel' }, el('h2', {}, nf.campaign ? `Academy · ${nf.n}v${nf.n} — full time` : nf.exhibition ? 'Friendly — full time' : nf.cup ? `${CUP_NAME} · ${nf.cup} — full time` : 'Full time'),
+  const tr = res.trunOut;
+  if (nf.trun) s.append(el('div', { class: 'campres ' + (res.trunWin ? 'win' : 'loss') },
+    el('div', { class: 'campverdict' }, res.trunWin ? (res.pens ? 'THROUGH ON PENALTIES!' : 'THROUGH!') : tr && tr.saved ? 'SECOND CHANCE!' : (res.pens ? 'OUT ON PENALTIES…' : 'KNOCKED OUT…')),
+    el('div', {}, tr && tr.champion ? 'You won the Final!' : res.trunWin ? 'Pick a card, then sign one of theirs.' : tr && tr.saved ? 'Your Second Chance card is spent. Same round again.' : 'The run is over.'),
+    res.padStats ? el('div', { class: 'dim' }, `You: ${res.padStats.goals || 0} goals · ${res.padStats.shots} shots · ${res.padStats.skills} skills · ${res.padStats.tackles} tackles`) : ''));
+  s.append(el('div', { class: 'panel' }, el('h2', {}, nf.trun ? 'Full time' : nf.campaign ? `Academy · ${nf.n}v${nf.n} — full time` : nf.exhibition ? 'Friendly — full time' : nf.cup ? `${CUP_NAME} · ${nf.cup} — full time` : 'Full time'),
     (tie && tie.pens) || res.pens ? (pp => el('div', { style: 'text-align:center;color:var(--accent2)' }, `${(pp[0] > pp[1] ? nf.home : nf.away).name} win ${Math.max(...pp)}-${Math.min(...pp)} on penalties`))(res.pens || tie.pens) : '',
     el('div', { class: 'row', style: 'justify-content:center;gap:24px' }, el('div', { style: 'text-align:center' }, crest(nf.home, 56), el('div', {}, nf.home.name)),
       el('div', { class: 'score' }, `${res.hg} - ${res.ag}`), el('div', { style: 'text-align:center' }, crest(nf.away, 56), el('div', {}, nf.away.name))),
@@ -1209,7 +1322,7 @@ function showResult(s, nf, res) {
         e.target.replaceWith(cv);
         res.reel.playHighlights(cv, () => { cv.replaceWith(el('div', { class: 'dim', style: 'text-align:center' }, 'End of highlights')); res.reel.audio.stop(); });
       } }, `▶ Watch goal highlights (${res.reel.goalClips.length})`) : '',
-      el('button', { class: 'primary', onclick: () => { if (res.reel) { res.reel.keepAfterStop = false; res.reel.stop(); } show(nf.campaign ? 'campaign' : nf.exhibition ? 'exhibition' : W.myTeam == null ? 'start' : 'hub'); } }, 'Continue'))));
+      el('button', { class: 'primary', onclick: () => { if (res.reel) { res.reel.keepAfterStop = false; res.reel.stop(); } show(nf.trun ? 'run' : nf.campaign ? 'campaign' : nf.exhibition ? 'exhibition' : W.myTeam == null ? 'start' : 'hub'); } }, 'Continue'))));
   // player ratings from the live engine
   if (res.ratings) {
     const R = res.ratings, all = Object.keys(R).map(Number);

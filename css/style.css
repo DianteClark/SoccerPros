@@ -532,3 +532,67 @@ body:not(.match-mode) .banner { display: none; }
 .tacbar.off { display: none !important; }
 .faceoff .facebtn { min-width: 0; padding: 6px 10px !important; }
 .faceoff .facebtn i { white-space: nowrap; }
+
+/* ================================================================ v1.0: arcade controls */
+.arc { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+body:not(.match-mode) .arc { display: none; }
+.arc-zone { position: absolute; left: 0; top: 18%; bottom: 0; width: 46%; pointer-events: auto; touch-action: none; }
+.arc-base { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 4px solid rgba(252,252,252,0.35); background: rgba(0,0,0,0.25) center/contain no-repeat; display: none; }
+.arc-base { background-image: url(../assets/ui/v1/joy_base.png); }
+.arc-base.on { display: block; }
+.arc-knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(255,225,77,0.85) center/contain no-repeat; background-image: url(../assets/ui/v1/joy_knob.png); box-shadow: 0 0 0 3px #000; }
+.arc-btns { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: 220px; height: 170px; pointer-events: none; }
+.arc .arc-btn { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50% !important; border: 4px solid #000 !important; padding: 0 !important; text-transform: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  background: center/contain no-repeat; box-shadow: 0 0 0 3px rgba(252,252,252,0.85), 4px 4px 0 0 rgba(0,0,0,0.6); color: #fff; user-select: none; -webkit-user-select: none; }
+.arc-btn span { font-size: 13px; padding-bottom: 8px; text-shadow: 2px 2px 0 #000; letter-spacing: 1px; }
+.arc-btn i { display: none; }
+.arc .arc-btn.a { width: 86px; height: 86px; right: 104px; bottom: 0; background-color: #0058f8 !important; }
+.arc .arc-btn.b { width: 96px; height: 96px; right: 0; bottom: 34px; background-color: #e40058 !important; }
+.arc .arc-btn.c { width: 66px; height: 66px; right: 118px; bottom: 98px; background-color: #6844fc !important; }
+.arc .arc-btn.down { transform: translateY(3px) scale(0.95); box-shadow: 0 0 0 3px var(--nes-gold); }
+.arc .arc-btn { background-size: contain !important; background-position: center !important; background-repeat: no-repeat !important; }
+.arc-btn.off { opacity: 0.35; }
+.arc .arc-btn.b.charge { background-color: #f8b800 !important; color: #000 !important; }
+.arc-btn.b.charge span { text-shadow: none; }
+.arc .arc-btn.b.hot { background-color: #ff2020 !important; animation: arcshake .12s steps(2) infinite; }
+@keyframes arcshake { 50% { transform: translate(2px, -1px); } }
+.arc.idle .arc-btn { opacity: 0.4; }
+.arc-top { position: absolute; left: 50%; top: max(44px, calc(env(safe-area-inset-top) + 40px)); transform: translateX(-50%); }
+.arc-focus { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--nes-sky); text-shadow: 2px 2px 0 #000; }
+.arc-focus div { width: 120px; height: 10px; border: 2px solid #fcfcfc; background: #000; box-shadow: 2px 2px 0 #000; }
+.arc-focus i { display: block; height: 100%; background: var(--nes-sky); }
+.arc-focus.active i { background: #fcfcfc; } .arc-focus.low i { background: var(--nes-red); }
+.arc.focus::after { content: ''; position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 80px 20px rgba(60,188,252,0.35); }
+.arc-banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); font-size: 30px; letter-spacing: 2px; padding: 4px 14px; background: #000; border: 4px solid #fcfcfc; opacity: 0; pointer-events: none; }
+.arc-banner.show { animation: bannerpop .9s steps(1) forwards; }
+.arc-banner.good { border-color: var(--nes-green); color: var(--nes-green); } .arc-banner.bad { border-color: #ff5a7a; color: #ff5a7a; }
+@media (max-height: 420px) { .arc .arc-btn.a { width: 74px; height: 74px; right: 92px; } .arc .arc-btn.b { width: 84px; height: 84px; bottom: 28px; } .arc .arc-btn.c { width: 58px; height: 58px; right: 104px; bottom: 86px; } .arc-btns { height: 150px; } }
+
+/* run screens */
+.ladder { display: flex; flex-direction: column; gap: 4px; }
+.lrung { display: flex; align-items: center; gap: 8px; opacity: 0.55; }
+.lrung.done { opacity: 1; color: var(--nes-green); } .lrung.now { opacity: 1; color: var(--nes-gold); }
+.lrung.now .lname::after { content: '  ◀ next'; color: var(--nes-gold); }
+.rbadge { image-rendering: pixelated; flex: none; }
+.rbadge.txt { display: inline-flex; align-items: center; justify-content: center; border: 2px solid currentColor; }
+.perkrow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.perk { width: 150px; min-height: 196px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px; border: 4px solid #cd7f32; background: #0a0a2a; box-shadow: 4px 4px 0 0 #000; text-align: center; }
+.perk.rare { border-color: #c0c8d8; } .perk.legend { border-color: var(--nes-gold); box-shadow: 0 0 0 2px #000, 0 0 18px rgba(248,184,0,0.5); }
+.perk img { width: 64px; height: 64px; image-rendering: pixelated; }
+.perk .prar { font-size: 11px; color: var(--dim); text-transform: uppercase; }
+.perk .pdesc { font-size: 13px; }
+button.perk:hover { transform: translateY(-4px); }
+.perk.small { width: auto; min-height: 0; flex-direction: row; padding: 2px 8px; border-width: 2px; box-shadow: none; }
+.perk.small img { width: 24px; height: 24px; }
+.perkrow.big { margin-top: 10px; }
+.pcards { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.pick { cursor: pointer; } .pick:hover .pcard { outline: 3px solid var(--nes-gold); }
+.swatch { width: 26px; height: 26px; padding: 0; border: 2px solid #000; }
+.swatch.on { outline: 3px solid var(--nes-gold); }
+.runend { text-align: center; padding: 16px; }
+.runend .endtitle { max-width: 90%; image-rendering: pixelated; height: 80px; }
+.runend.win .campverdict { color: var(--nes-gold); }
+table.hall { width: 100%; } table.hall td, table.hall th { padding: 3px 6px; text-align: left; }
+table.hall tr.champ td { color: var(--nes-gold); }
+.arc .arc-btn.art { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.arc .arc-btn.art span { padding-bottom: 2px; }
