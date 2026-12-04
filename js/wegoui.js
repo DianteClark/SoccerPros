@@ -32,6 +32,8 @@ export class WegoUI {
     this.bPress = mk('Press', 'hot', () => this.order({ kind: 'press' }));
     this.bMark = mk('Mark', '', () => this.setMode('mark'));
     this.bZone = mk('Zone', '', () => this.setMode('zone'));
+    this.bCurl = mk('Curl: none', '', () => { this.bend = this.bend === 0 ? -1 : this.bend === -1 ? 1 : 0; this.lbl = null; this.refresh(); });
+    this.bend = 0; this.Z = !!this.E.zoneAt; if (this.Z) this.bZone.textContent = 'Guard';
     this.bHold = mk('Hold', '', () => this.order({ kind: 'hold' }));
     this.bCome = mk('Come', 'hot', () => this.order({ kind: 'come' }));
     this.bNarrow = mk('Narrow', '', () => this.order({ kind: 'narrow' }));
@@ -84,7 +86,7 @@ export class WegoUI {
   }
   sugText(p) {
     const o = this.E.suggest && this.E.suggest.get(p); if (!o) return 'no plan';
-    return { move: 'runs', dribble: 'carries it', pass: `passes to ${o.to && o.to.p.name.split(' ').pop()}`, long: `long ball to ${o.to && o.to.p.name.split(' ').pop()}`, shoot: 'shoots', press: 'presses', mark: `marks ${o.who && o.who.p.name.split(' ').pop()}`, zone: 'covers his zone', hold: 'holds', come: 'comes out', narrow: 'narrows the angle' }[o.kind] || o.kind;
+    return { move: 'runs', dribble: 'carries it', pass: `passes to ${o.to && o.to.p.name.split(' ').pop()}`, long: `long ball to ${o.to && o.to.p.name.split(' ').pop()}`, shoot: 'shoots', press: 'presses', mark: `marks ${o.who && o.who.p.name.split(' ').pop()}`, zone: 'covers his zone', guard: 'guards a zone', call: 'calls for it', hold: 'holds', come: 'comes out', narrow: 'narrows the angle' }[o.kind] || o.kind;
   }
   focus(p) { if (this.lm.freeCam) this.lm.camAim = { x: p.x, y: p.y }; }
   setMode(m) { this.mode = this.mode === m ? null : m; this.refresh(); }
@@ -101,6 +103,7 @@ export class WegoUI {
   }
 
   tap(wx, wy) {
+    if (this.Z) return this.tapZ(wx, wy);
     const E = this.E, [c, r] = E.cellOf(wx, wy), at = E.at(c, r), p = this.cur;
     if (at && at.side === this.side && E.ctl(at) && (!this.mode || this.mode === 'zone')) {
       if (this.mode !== 'zone') { this.cur = at; at.skip = false; this.mode = null; return this.refresh(); }
@@ -114,13 +117,29 @@ export class WegoUI {
     if (E.reach(p).some(q => q[0] === c && q[1] === r)) this.order({ kind: E.hold === p ? 'dribble' : 'move', c, r });
   }
 
+  // zones: tap a player (nearest to the tap), or a zone (a circle -- the dead space between them is nobody's)
+  tapZ(wx, wy) {
+    const E = this.E, p = this.cur;
+    const at = E.players.filter(q => Math.hypot(q.x - wx, q.y - wy) < 1.8).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0];
+    const zone = () => { const z = E.zoneAt(wx, wy); if (z) return z; const n = E.zones.slice().sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0]; return n && Math.hypot(n.x - wx, n.y - wy) < n.R + 2 ? n : null; };
+    if (at && at.side === this.side && E.ctl(at) && at !== p && !['pass', 'long'].includes(this.mode)) { this.cur = at; at.skip = false; this.mode = null; return this.refresh(); }
+    if (!p) return;
+    if (this.mode === 'pass' || this.mode === 'long') { if (at && at.side === this.side && at !== p) this.order({ kind: this.mode, to: at, bend: this.mode === 'pass' ? this.bend : 0 }); return; }
+    if (this.mode === 'mark') { if (at && at.side !== this.side) this.order({ kind: 'mark', who: at }); return; }
+    const z = zone(); const slot = z ? [...E.plans[this.side].values()].filter(o => o.z === z.id).length : 0;
+    if (this.mode === 'zone') { if (z) this.order(E.zoneOrder('guard', p, z)); return; }
+    if (this.mode === 'call') { if (z && E.reachZones(p).includes(z)) this.order(E.zoneOrder('call', p, z, { slot })); return; }
+    if (at && at.side !== this.side && E.hold !== p) { this.order({ kind: 'mark', who: at }); return; }
+    const carrier = E.hold === p;
+    if (z && E.reachZones(p, carrier).includes(z)) this.order(E.zoneOrder(carrier ? 'dribble' : 'move', p, z, { slot }));
+  }
   // big moments, called out: one word, the side's colour, a pop
   callouts() {
     const E = this.E, evs = E.events;
     for (; this.seenEv < evs.length; this.seenEv++) {
       const e = evs[this.seenEv], mine = e.team === this.side;
       const txt = { intercept: 'CUT OUT!', tackle: 'TACKLE!', block: 'BLOCKED!', save: 'SAVED!', overtake: 'OVERTAKE!', ego: 'EGO!', sss: 'AWAKENING!', call: null, goldengoal: 'GOLDEN GOAL!', overtime: 'GOLDEN GOAL TIME', shootout: 'PENALTIES!',
-        dribble: e.text && /past|dead|flows/.test(e.text) ? 'SKINNED HIM!' : e.text && /shields|holds him/.test(e.text) ? 'SHIELDED!' : null, shot: 'WIDE!', pen: e.text && /SAVES/.test(e.text) ? 'SAVED!' : 'MISSED!' }[e.type];
+        dribble: e.split ? 'SPLIT THEM!' : e.text && /past|dead|flows/.test(e.text) ? 'SKINNED HIM!' : e.text && /shields|holds him/.test(e.text) ? 'SHIELDED!' : null, shot: 'WIDE!', box: 'INTO THE BOX!', firsttime: 'FIRST TIME!', behind: 'IN BEHIND!', foul: 'FOUL!', yellow: 'YELLOW CARD', red: 'RED CARD!', heavy: 'HEAVY TOUCH', pen: e.text && /SAVES/.test(e.text) ? 'SAVED!' : 'MISSED!' }[e.type];
       if (!txt) continue;
       this.banner.textContent = txt; this.banner.className = 'banner show ' + (mine ? 'good' : 'bad');
       clearTimeout(this.bannerT); this.bannerT = setTimeout(() => { this.banner.className = 'banner'; }, 1100);
@@ -145,6 +164,7 @@ export class WegoUI {
     show(this.bPass, plan && carrier); show(this.bLong, plan && carrier); show(this.bShoot, plan && carrier);
     show(this.bPress, plan && p && !carrier && theirs); show(this.bMark, plan && p && !carrier && !p.gk); show(this.bZone, plan && p && !carrier && !p.gk);
     show(this.bSkip, plan && !!p);
+    show(this.bCurl, plan && carrier && this.Z && this.mode === 'pass'); this.bCurl.textContent = 'Curl: ' + (this.bend === -1 ? 'left' : this.bend === 1 ? 'right' : 'none');
     show(this.bEgo, plan && carrier && (E.egoAvail(p) || E.sssOf(p) === 'flow') && this.thenFor !== p); this.bEgo.classList.toggle('on', !!this.egoMode);
     show(this.bOver, plan && p && !carrier && E.canOvertake(p));
     show(this.bCall, plan && p && !carrier && E.hold && E.hold.side === this.side && !E.ctl(E.hold)); this.bCall.classList.toggle('on', this.mode === 'call');
@@ -154,14 +174,14 @@ export class WegoUI {
     this.bMark.classList.toggle('on', this.mode === 'mark'); this.bZone.classList.toggle('on', this.mode === 'zone');
     if (carrier) { const sp = E.shotOdds(p).p; this.bShoot.textContent = `Shoot ${pct(sp)}`; this.bShoot.style.setProperty('background', sp >= 0.3 ? '#00a800' : sp >= 0.15 ? '#b88800' : '#a80020', 'important'); }
     const n = E.phasesPerHalf(), k = (E.phaseNo % n) + 1, done = this.mine().filter(q => E.plans[this.side].has(q)).length;
-    this.info.textContent = E.done ? 'Full-time' : E.state === 'pens' || E.so && !E.done ? `Penalties ${E.so.score[0]}-${E.so.score[1]}` : E.extra ? (plan ? `GOLDEN GOAL ${E.extra}/${E.K.GG_PHASES}` : 'Golden goal…') : plan ? `${E.half === 1 ? 'H1' : 'H2'} ${k}/${n} · ${done}/${this.mine().length}` : E.state === 'clash' ? 'Clash!' : 'Playing…';
+    this.info.textContent = E.done ? 'Full-time' : E.state === 'pens' || E.so && !E.done ? `Penalties ${E.so.score[0]}-${E.so.score[1]}` : E.extra ? (plan ? `GOLDEN GOAL ${E.extra}/${E.K.GG_PHASES}` : 'Golden goal…') : plan ? `${E.half === 1 ? 'H1' : 'H2'} ${k}/${n} · ${done}/${this.mine().length}${this.Z && E.wind.s > 0.3 ? ' · wind ' + windArrow(E.wind) : ''}` : E.state === 'clash' ? 'Clash!' : 'Playing…';
     this.tip.textContent = !plan ? '' : !p ? 'All set — Go ▶' : this.mode === 'pass' || this.mode === 'long' ? `${p.p.name}: tap a team-mate`
       : this.mode === 'call' ? `${p.p.name}: tap the square to run into — he'll shout for the ball`
-      : this.mode === 'mark' ? `${p.p.name}: tap the man to mark` : this.mode === 'zone' ? `${p.p.name}: tap the square to cover`
+      : this.mode === 'mark' ? `${p.p.name}: tap the man to mark` : this.mode === 'zone' ? `${p.p.name}: tap the ${this.Z ? 'zone to guard — he attacks anything that comes into it' : 'square to cover'}`
       : p.gk && !carrier ? `${p.p.name} (keeper): Hold his line, Come for the ball, or Narrow the angle`
       : this.thenFor === p ? `EGO: ${p.p.name} carries it there — now Pass, Long or Shoot from the end of the run`
       : this.egoMode && carrier ? `EGO: tap the square he carries it to (then he gets a second action)`
-      : carrier ? `${p.p.name} has the ball (${this.sugText(p)}). Tap a square to carry it, or pass / shoot` : `${p.p.name}: ${this.sugText(p)} — tap a square to move, an opponent to mark, or Keep`;
+      : carrier ? `${p.p.name} has the ball (${this.sugText(p)}). Tap a ${this.Z ? 'zone' : 'square'} to carry it, or pass / shoot` : `${p.p.name}: ${this.sugText(p)} — tap a ${this.Z ? 'zone' : 'square'} to move, an opponent to mark, or Keep`;
     // the timer
     const left = plan ? E.planLeft() / E.K.PLAN_T : 0;
     this.timer.style.display = plan && E.human >= 0 ? '' : 'none';
@@ -235,6 +255,7 @@ export class WegoUI {
     const E = this.E; this.t += 1 / 60;
     if (!this.planning()) return;
     g.save();
+    if (this.Z) { this.drawZones(g, ox, oy); g.restore(); return; }
     g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 1;
     for (let c = 0; c <= E.C; c++) { const x = Math.round(sx(c * E.cw) - ox) + 0.5; g.beginPath(); g.moveTo(x, sy(0) - oy); g.lineTo(x, sy(WID) - oy); g.stroke(); }
     for (let r = 0; r <= E.R; r++) { const y = Math.round(sy(r * E.ch) - oy) + 0.5; g.beginPath(); g.moveTo(sx(0) - ox, y); g.lineTo(sx(LEN) - ox, y); g.stroke(); }
@@ -256,14 +277,44 @@ export class WegoUI {
     for (const [q, o] of this.E.plans[this.side]) this.drawOrder(g, q, o, ox, oy, q === p);
     g.restore();
   }
+  // the zones: faint circles (the gaps between are dead space); where the man you're ordering can get to, lit
+  drawZones(g, ox, oy) {
+    const E = this.E, p = this.cur, carrier = p && E.hold === p;
+    const reach = p ? new Set(this.mode === 'zone' ? E.zones : E.reachZones(p, carrier)) : new Set();
+    for (const z of E.zones) {
+      const X = sx(z.x) - ox, Y = sy(z.y) - oy, on = reach.has(z) && (!this.mode || this.mode === 'zone' || this.mode === 'call');
+      g.beginPath(); g.ellipse(X, Y, z.R * PX, z.R * PY, 0, 0, Math.PI * 2);
+      if (on) { const n = carrier && !this.mode ? E.threatsZ(p, z) : -1; g.fillStyle = n < 0 ? (this.mode === 'zone' ? 'rgba(229,72,77,0.10)' : 'rgba(90,170,255,0.18)') : hexA(n === 0 ? '#3ecf6e' : n === 1 ? '#f2c230' : '#e5484d', 0.22); g.fill(); }
+      g.strokeStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.12)'; g.lineWidth = 1; g.stroke();
+    }
+    if (p) { g.strokeStyle = '#ffe14d'; g.lineWidth = 2; g.beginPath(); g.ellipse(sx(p.x) - ox, sy(p.y) - oy, 14, 8, 0, 0, Math.PI * 2); g.stroke(); }
+    if (E.suggest) { g.globalAlpha = 0.4; for (const [q, o] of E.suggest) if (!E.plans[this.side].has(q)) this.drawOrder(g, q, o, ox, oy, q === p); g.globalAlpha = 1; }
+    for (const [q, o] of E.plans[this.side]) this.drawOrder(g, q, o, ox, oy, q === p);
+  }
+  // a pass's real path (pace, curl, wind) and where it can be attacked
+  passPath(q, o) {
+    const E = this.E, key = `${q.x.toFixed(1)},${q.y.toFixed(1)},${o.to.x.toFixed(1)},${o.to.y.toFixed(1)},${o.bend || 0}`;
+    if (o._pk === key) return o._pp;
+    const [rx, ry] = E.runPoint(o.to), aim = E.aimAt(q, rx, ry, o.kind === 'long', o.bend || 0);
+    o._pk = key; o._pp = { path: aim.path, risks: E.laneRisk(q, aim.path) }; return o._pp;
+  }
   drawOrder(g, q, o, ox, oy, hot, tint = null) {
+    if (this.Z && o.x != null && (o.kind === 'move' || o.kind === 'dribble' || o.kind === 'call') && o.c == null) { o.c = this.E.cellOf(o.x, o.y)[0]; o.r = this.E.cellOf(o.x, o.y)[1]; }
     const E = this.E, x0 = sx(q.x) - ox, y0 = sy(q.y) - oy - 4;
     g.lineWidth = hot ? 2 : 1.25; g.setLineDash([]);
     const arrow = (x1, y1, colr, dash) => { colr = tint || colr; g.strokeStyle = colr; g.setLineDash(dash || []); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]);
       const a = Math.atan2(y1 - y0, x1 - x0); g.fillStyle = colr; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - Math.cos(a - 0.4) * 6, y1 - Math.sin(a - 0.4) * 6); g.lineTo(x1 - Math.cos(a + 0.4) * 6, y1 - Math.sin(a + 0.4) * 6); g.fill(); };
-    if (o.kind === 'call') { const [x, y] = E.centre(o.c, o.r); arrow(sx(x) - ox, sy(y) - oy - 4, '#3ecf6e'); g.fillStyle = '#3ecf6e'; g.font = '8px BoldPixels, monospace'; g.textAlign = 'center'; g.fillText('CALL!', sx(x) - ox, sy(y) - oy - 14); }
+    const P = (o2) => o2.x != null ? [o2.x, o2.y] : E.centre(o2.c, o2.r);
+    if (this.Z && (o.kind === 'pass' || o.kind === 'long') && o.to) {
+      const { path, risks } = this.passPath(q, o); g.strokeStyle = tint || '#3ecf6e'; g.setLineDash(o.kind === 'long' ? [4, 3] : []); g.beginPath();
+      path.forEach((pt, i) => { const X = sx(pt.x) - ox, Y = sy(pt.y) - oy - 4 - pt.z * 6; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); g.setLineDash([]);
+      for (const r of risks) { g.fillStyle = 'rgba(229,72,77,0.9)'; g.beginPath(); g.arc(sx(r.at.x) - ox, sy(r.at.y) - oy - 4, 3, 0, Math.PI * 2); g.fill(); }
+      return;
+    }
+    if (o.kind === 'guard') { const z = E.zoneById(o.z); if (z) { g.strokeStyle = tint || 'rgba(229,72,77,0.75)'; g.lineWidth = hot ? 2 : 1.25; g.beginPath(); g.ellipse(sx(z.x) - ox, sy(z.y) - oy, z.R * PX, z.R * PY, 0, 0, Math.PI * 2); g.stroke(); arrow(sx(o.x) - ox, sy(o.y) - oy - 4, 'rgba(229,72,77,0.75)', [2, 3]); } return; }
+    if (o.kind === 'call') { const [x, y] = P(o); arrow(sx(x) - ox, sy(y) - oy - 4, '#3ecf6e'); g.fillStyle = '#3ecf6e'; g.font = '8px BoldPixels, monospace'; g.textAlign = 'center'; g.fillText('CALL!', sx(x) - ox, sy(y) - oy - 14); }
     else if (o.kind === 'move' || o.kind === 'dribble') {
-      const [x, y] = E.centre(o.c, o.r); arrow(sx(x) - ox, sy(y) - oy - 4, o.ego ? '#c9a6ff' : o.kind === 'dribble' ? '#ffe14d' : 'rgba(120,190,255,0.9)');
+      const [x, y] = P(o); arrow(sx(x) - ox, sy(y) - oy - 4, o.ego ? '#c9a6ff' : o.kind === 'dribble' ? '#ffe14d' : 'rgba(120,190,255,0.9)');
       if (o.ego) { g.fillStyle = '#c9a6ff'; g.font = '8px BoldPixels, monospace'; g.textAlign = 'center'; g.fillText(o.then ? 'EGO → ' + o.then.kind.toUpperCase() : 'EGO', sx(x) - ox, sy(y) - oy - 14); }
     }
     else if (o.kind === 'overtake' && E.hold) arrow(sx(E.hold.x) - ox, sy(E.hold.y) - oy - 4, '#c9a6ff', [3, 2]);
@@ -290,7 +341,11 @@ export class WegoUI {
     g.font = Math.round(11 * zf) + 'px BoldPixels, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const label = (text, x, y, c) => { const w = g.measureText(text).width + 6; g.fillStyle = 'rgba(8,12,20,0.85)'; g.fillRect(Math.round(x - w / 2), Math.round(y - 8 * zf), w, Math.round(16 * zf)); g.fillStyle = c; g.fillText(text, Math.round(x), Math.round(y) + 1); };
     if (p && E.hold === p && (this.mode === 'pass' || this.mode === 'long')) {
-      for (const m of E.mates(p)) { const lo = this.mode === 'long'; if (!E.inPassRange(p, m, lo)) { label('too far', sx(m.x) - ox, sy(m.y) - oy - 52, '#8a94a6'); continue; } const od = E.passOdds(p, m, lo); label(pct(od.p), sx(m.x) - ox, sy(m.y) - oy - 52, col(od.p)); }
+      const lo = this.mode === 'long', key = this.mode + this.bend + (E.phaseNo || 0);
+      if (!this.lbl || this.lbl.key !== key || this.t - this.lbl.t > 0.5) this.lbl = { key, t: this.t, m: new Map(E.mates(p).map(m => [m, E.inPassRange(p, m, lo) ? E.passOdds(p, m, lo, lo ? 0 : this.bend).p : null])) };
+      for (const [m, v] of this.lbl.m) { if (!E.players.includes(m)) continue; if (v == null) { label('too far', sx(m.x) - ox, sy(m.y) - oy - 52, '#8a94a6'); continue; } label(pct(v), sx(m.x) - ox, sy(m.y) - oy - 52, col(v)); }
+    } else if (p && E.hold === p && !this.mode && this.Z) {
+      for (const z of E.reachZones(p, true)) { const n = E.threatsZ(p, z); if (!n || E.inZone(p, z)) continue; label(n === 1 ? 'x1' : n === 2 ? 'x2 DOUBLE' : 'x' + n, sx(z.x) - ox, sy(z.y) - oy, n === 1 ? '#f2c230' : '#e5484d'); }
     } else if (p && E.hold === p && !this.mode) {
       for (const [c, r] of E.reach(p)) { const n = E.threats(p, c, r); if (!n) continue; const [cx, cy, cw, ch] = this.cellRect(c, r, ox, oy); label(n === 1 ? 'x1' : 'x2', cx + cw / 2, cy + ch / 2, n === 1 ? '#f2c230' : '#e5484d'); }
     }
@@ -301,6 +356,7 @@ export class WegoUI {
   }
 }
 
+function windArrow(w) { const a = Math.atan2(w.y, w.x), i = Math.round(a / (Math.PI / 4)); return (['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][(i + 8) % 8]) + (w.s > 1.3 ? '‼' : ''); }
 function div(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; return d; }
 function allCells(E) { const out = []; for (let c = 0; c < E.C; c++) for (let r = 0; r < E.R; r++) out.push([c, r]); return out; }
 function clampv(v, a, b) { return Math.max(a, Math.min(b, v)); }
