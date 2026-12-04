@@ -1,5 +1,6 @@
 // Match engine: minute-by-minute, stat-driven. Produces a result and an event log the viewer can play back.
 import { RNG, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove } from './data.js';
+import { runTacticsHeadless } from './tactics.js';
 
 const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 
@@ -38,7 +39,19 @@ function pickMove(r, p, cat, flashy = 0.5) {
   return r() < flashy ? ms[ms.length - 1 - Math.floor(r() * Math.min(3, ms.length))] : r.pick(ms);
 }
 
+// every fixture is played out by the turn-based engine (AI on both sides, no playback): one game, one set of rules
 export function simulate(home, away, seed, { detail = true } = {}) {
+  const e = runTacticsHeadless(home, away, seed);
+  const res = e.result();
+  const byId = id => home.players.find(p => p.id === id) || away.players.find(p => p.id === id);
+  for (const g of res.scorers) { if (g.id != null && byId(g.id)) byId(g.id).goals++; if (g.assist != null && byId(g.assist)) byId(g.assist).assists++; }
+  const r = RNG(seed * 3 + 1);
+  for (const ids of res.lineups) for (const id of ids) { const p = byId(id); if (!p) continue; p.apps++; p.fitness = Math.max(55, p.fitness - 18 - Math.floor(r() * 8)); }
+  if (!detail) res.events = res.events.filter(ev => ev.type === 'goal');
+  res.live = false;
+  return res;
+}
+export function simulateOld(home, away, seed, { detail = true } = {}) {
   const r = RNG(seed);
   const H = ratings(home), A = ratings(away);
   const side = [{ t: home, R: H, goals: 0, shots: 0, onT: 0, poss: 0 }, { t: away, R: A, goals: 0, shots: 0, onT: 0, poss: 0 }];
