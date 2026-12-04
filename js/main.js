@@ -156,7 +156,7 @@ function show(screen, arg) {
   const s = $('#screen'); s.innerHTML = '';
   s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter');
   ({ start: screenStart, guide: screenGuide, hub: screenHub, squad: screenSquad, player: screenPlayer, tactics: screenTactics, league: screenLeague,
-     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook, moves: screenMoves, exhibition: screenExhibition, campaign: screenCampaign, clubs: screenClubs, run: screenRun, hall: screenHall })[screen](s, arg);
+     fixtures: screenFixtures, training: screenTraining, match: screenMatch, transfers: screenTransfers, cup: screenCup, kit: screenKit, look: screenLook, moves: screenMoves, exhibition: screenExhibition, campaign: screenCampaign, clubs: screenClubs, run: screenRun, hall: screenHall, locker: screenLocker })[screen](s, arg);
   window.scrollTo(0, 0);
 }
 
@@ -169,6 +169,7 @@ function screenStart(s) {
     icon(ic), el('span', { class: 'mt-title' }, title), el('span', { class: 'mt-line' }, line), el('span', { class: 'mt-go' }, btn));
   s.append(el('div', { class: 'modegrid' },
     tile('cup', 'Tournament Run', run ? `${RUN.heroOf(run).name} · ${RUN.ROUNDS[Math.min(run.round, 5)].name}` : 'Six knockout rounds. Perk cards. One life.', run ? 'Continue' : 'Start a run', () => show('run'), 'hot'),
+    tile('cup', 'Daily Run', W.dailyDone && W.dailyDone[RUN.dailyKey()] ? `Today: ${W.dailyDone[RUN.dailyKey()].champion ? 'champions!' : 'out in round ' + (W.dailyDone[RUN.dailyKey()].finish + 1)}` : 'Same run for everyone today. One go.', run ? 'Finish your run first' : 'Play today\u2019s', () => { if (run) show('run'); else { runDraft = null; show('run', { daily: true }); } }),
     tile('play', 'Quick Match', 'Any two teams, 5v5 or 7v7. You control the man on the ball.', 'Play', () => show('exhibition')),
     tile('league', 'Hall of Fame', hof ? `${hof} run${hof === 1 ? '' : 's'} remembered · ${W.legend || 0} legend points` : 'Your best runs end up here.', 'Open', () => show('hall')),
     tile('tactics', 'How to play', 'Stick, three buttons, and Focus.', 'Learn', () => show('guide')),
@@ -180,58 +181,79 @@ function screenStart(s) {
 // ---------------------------------------------------------------- Tournament Run
 let runDraft = null;
 const UIV1 = 'assets/ui/v1/';
+const img = (src, size, cls = '') => el('img', { class: 'pix ' + cls, src: UIV1 + src, width: size, height: size, alt: '', onerror: e => { e.target.style.visibility = 'hidden'; } });
+const coins = n => el('span', { class: 'coins' }, img('coin_16.png', 16), ` ${n}`);
+const heatChip = h => h ? el('span', { class: 'heatchip' }, img(`heat_${h}.png`, 24), ` Heat ${h}`) : '';
 const roundBadge = (i, size = 40) => el('img', { class: 'rbadge', src: `${UIV1}round_${RUN.ROUNDS[i].key}.png`, width: size, height: size, alt: '', onerror: e => { e.target.replaceWith(el('span', { class: 'rbadge txt', style: `width:${size}px;height:${size}px` }, String(i + 1))); } });
-const perkCard = (k, onpick = null, small = false) => {
+const perkCard = (k, onpick = null, small = false, extra = null) => {
   const P = RUN.PERKS[k];
   return el(onpick ? 'button' : 'div', { class: `perk ${P.rarity}${small ? ' small' : ''}`, onclick: onpick || null },
     el('img', { src: `${UIV1}perk_${k}.png`, alt: '', onerror: e => { e.target.style.visibility = 'hidden'; } }),
-    el('b', {}, P.name), small ? '' : el('span', { class: 'prar' }, P.rarity), small ? '' : el('span', { class: 'pdesc' }, P.desc));
+    el('b', {}, P.name), small ? '' : el('span', { class: 'prar' }, P.rarity), small ? '' : el('span', { class: 'pdesc' }, P.desc), extra || '');
 };
+const sigBox = opp => opp.sig ? el('div', { class: 'sigbox' }, img(`sig_${opp.sig}.png`, 40), el('div', {}, el('b', {}, 'BOSS · ' + RUN.SIGS[opp.sig].name), el('div', { class: 'dim' }, RUN.SIGS[opp.sig].desc))) : '';
 const ladder = run => el('div', { class: 'ladder' }, ...RUN.ROUNDS.map((R, i) => el('div', { class: 'lrung' + (i < run.round ? ' done' : i === run.round ? ' now' : '') },
   roundBadge(i, 34), el('span', { class: 'lname' }, R.name), (() => { const m = run.record.find(x => x.round === i && x.win); return m ? el('span', { class: 'dim' }, `${m.hg}-${m.ag}${m.pens ? ' p' : ''}`) : ''; })())));
-function screenRun(s) {
-  const run = W.trun;
-  if (!run) return runCreate(s);
-  if (run.phase === 'reward') return runReward(s);
-  if (run.phase === 'recruit') return runRecruit(s);
-  if (run.phase === 'over' || run.phase === 'champion') return runEnd(s);
-  return runLobby(s);
+const runHead = (run, title) => el('div', { class: 'runhead' }, el('h1', { class: 'screentitle' }, title),
+  el('div', { class: 'runmeta' }, run.daily ? el('span', { class: 'heatchip' }, img('daily.png', 20), ' Daily') : '', heatChip(run.heat), coins(run.coins || 0)));
+function screenRun(s, arg) {
+  const run = RUN.migrateRun(W.trun);
+  if (!run) return runCreate(s, !!(arg && arg.daily));
+  const go = { reward: runReward, recruit: runRecruit, camp: runCamp, market: runMarket, starter: runStarter, over: runEnd, champion: runEnd }[run.phase] || runLobby;
+  return go(s);
 }
-function runCreate(s) {
-  if (!runDraft) { runDraft = { hero: CAMP.newHero('ST'), team: '', jersey: 1 }; runDraft.hero.persona = 'team'; }
-  const H = runDraft.hero;
+function runCreate(s, daily = false) {
+  if (!runDraft) { runDraft = { hero: CAMP.newHero('ST'), team: '', jersey: 1, heat: W.heatMax || 0, daily, gold: false }; runDraft.hero.persona = 'team'; }
+  const H = runDraft.hero, D = runDraft;
+  const doneToday = W.dailyDone && W.dailyDone[RUN.dailyKey()];
   const draw = () => {
     s.innerHTML = '';
-    s.append(el('h1', { class: 'screentitle' }, 'Tournament Run'),
+    s.append(el('h1', { class: 'screentitle' }, D.daily ? 'Daily Run' : 'Tournament Run'),
       el('div', { class: 'panel campintro' }, el('ul', { class: 'rules' },
-        el('li', {}, el('b', {}, '6 knockout rounds'), ': Park Kickabout up to The Final'),
-        el('li', {}, el('b', { class: 'good' }, 'Win'), ': pick 1 of 3 perk cards, then sign one of the players you beat'),
+        el('li', {}, el('b', {}, '6 knockout rounds'), ': Park Kickabout up to The Final. The last three are bosses.'),
+        el('li', {}, el('b', { class: 'good' }, 'Win'), ': coins, a perk card, sign one of the beaten, then a stop at camp'),
         el('li', {}, el('b', { class: 'bad' }, 'Lose'), ': the run is over. Draws go to penalties.'),
-        el('li', {}, 'You play every match yourself: you control whoever has the ball, or whoever is nearest it.'))));
+        D.daily ? el('li', {}, 'Same opponents, weather and cards for everyone today, at Heat 1. One go a day.') : '')));
+    // mode row: normal / daily, and the heat you play at
+    const modes = el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-bottom:8px' },
+      el('button', { class: 'small' + (!D.daily ? ' on' : ''), onclick: () => { D.daily = false; draw(); } }, 'Normal run'),
+      el('button', { class: 'small' + (D.daily ? ' on' : ''), onclick: () => { D.daily = true; draw(); } }, img('daily.png', 18), ' Daily run', doneToday ? ' (played)' : ''),
+      !D.daily && (W.heatMax || 0) > 0 ? el('span', { class: 'row', style: 'gap:4px' }, el('span', { class: 'dim' }, ' Heat'),
+        ...RUN.HEAT.filter(h => h.n <= (W.heatMax || 0)).map(h => el('button', { class: 'small heatbtn' + (D.heat === h.n ? ' on' : ''), title: h.desc, onclick: () => { D.heat = h.n; draw(); } }, h.n ? img(`heat_${h.n}.png`, 18) : '', String(h.n)))) : '');
+    const heatLine = !D.daily && D.heat ? el('div', { class: 'dim' }, RUN.HEAT[D.heat].desc) : '';
     const roles = [['ST', 'Striker'], ['W', 'Winger'], ['CM', 'Playmaker'], ['CB', 'Defender']];
     const kitRow = el('div', { class: 'row', style: 'gap:4px;flex-wrap:wrap' }, el('span', { class: 'dim' }, 'Colours'),
-      ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(i => i < 14).map(i => el('button', { class: 'swatch' + (runDraft.jersey === i ? ' on' : ''), style: `background:rgb(${KIT_COLOURS[i].join(',')})`, onclick: () => { runDraft.jersey = i; draw(); } }, ' ')));
-    const card = el('div', { class: 'panel herobuild' }, el('h2', {}, 'Your player'),
+      ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => el('button', { class: 'swatch' + (D.jersey === i && !D.gold ? ' on' : ''), style: `background:rgb(${KIT_COLOURS[i].join(',')})`, onclick: () => { D.jersey = i; D.gold = false; draw(); } }, ' ')),
+      W.unlocks && W.unlocks.gold_kit ? el('button', { class: 'swatch goldkit' + (D.gold ? ' on' : ''), title: 'Golden Kit', onclick: () => { D.gold = true; draw(); } }, ' ') : '');
+    const blocked = D.daily && doneToday;
+    const card = el('div', { class: 'panel herobuild' }, modes, heatLine, el('h2', {}, 'Your player'),
       el('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, el('span', { class: 'dim' }, 'Position'),
-        ...roles.map(([ro, lbl]) => el('button', { class: 'small' + (H.role === ro ? ' on' : ''), onclick: () => { const nm = H.name, lk = H.look; runDraft.hero = CAMP.newHero(ro); runDraft.hero.name = nm; runDraft.hero.look = lk; draw(); } }, lbl))),
+        ...roles.map(([ro, lbl]) => el('button', { class: 'small' + (H.role === ro ? ' on' : ''), onclick: () => { const nm = H.name, lk = H.look; D.hero = CAMP.newHero(ro); D.hero.name = nm; D.hero.look = lk; draw(); } }, lbl))),
       el('div', { class: 'row', style: 'gap:14px;margin-top:10px;align-items:flex-start;flex-wrap:wrap' },
-        el('div', {}, pcard(H, { kit: { jersey: runDraft.jersey, trim: 2, pattern: 'plain', shorts: 3, sock: runDraft.jersey } }),
-          el('div', { class: 'startstats' }, ...Object.keys(H.stats).map(k => el('div', {}, `${(OUTFIELD_LABELS[k] || GK_LABELS[k])} `, gradeEl(H.stats[k]), ` ${H.stats[k]}`)))),
-        el('div', {}, el('div', { class: 'dim' }, 'Name'), renameBox(H, null),
-          el('div', { class: 'row', style: 'gap:6px;margin-top:8px' }, el('button', { class: 'small', onclick: () => { CAMP.rerollLook(H); draw(); } }, '🎲 New look'), el('button', { class: 'small', onclick: () => { CAMP.rerollName(H); draw(); } }, '🎲 New name')),
+        el('div', {}, pcard(D.hero, { kit: { jersey: D.gold ? 4 : D.jersey, trim: D.gold ? 3 : 2, pattern: 'plain', shorts: 3, sock: D.gold ? 4 : D.jersey } }),
+          el('div', { class: 'startstats' }, ...Object.keys(D.hero.stats).map(k => el('div', {}, `${(OUTFIELD_LABELS[k] || GK_LABELS[k])} `, gradeEl(D.hero.stats[k]), ` ${D.hero.stats[k]}${W.unlocks && W.unlocks.pro_hero ? ' +3' : ''}`)))),
+        el('div', {}, el('div', { class: 'dim' }, 'Name'), renameBox(D.hero, null),
+          el('div', { class: 'row', style: 'gap:6px;margin-top:8px' }, el('button', { class: 'small', onclick: () => { CAMP.rerollLook(D.hero); draw(); } }, '🎲 New look'), el('button', { class: 'small', onclick: () => { CAMP.rerollName(D.hero); draw(); } }, '🎲 New name')),
           el('div', { class: 'dim', style: 'margin-top:8px' }, 'Team name'),
-          el('input', { class: 'rename', placeholder: 'leave blank for a random one', value: runDraft.team, maxlength: 22, oninput: e => { runDraft.team = e.target.value; } }),
+          el('input', { class: 'rename', placeholder: 'leave blank for a random one', value: D.team, maxlength: 22, oninput: e => { D.team = e.target.value; } }),
           el('div', { style: 'margin-top:8px' }, kitRow),
-          el('button', { class: 'gold big', style: 'margin-top:12px', onclick: () => { RUN.startRun(W, H, { name: runDraft.team.trim() || null, jersey: runDraft.jersey }); runDraft = null; save(); show('run'); } }, 'Start the run ▶'))));
+          blocked ? el('div', { class: 'bad', style: 'margin-top:12px' }, 'You have played today’s Daily Run. A new one opens tomorrow.')
+            : el('button', { class: 'gold big', style: 'margin-top:12px', onclick: () => { RUN.startRun(W, D.hero, { name: D.team.trim() || null, jersey: D.jersey, heat: D.daily ? 1 : D.heat, daily: D.daily, gold: D.gold }); runDraft = null; save(); show('run'); } }, D.daily ? 'Start the Daily Run ▶' : 'Start the run ▶'))));
     s.append(card);
   };
   draw();
 }
+function runStarter(s) {
+  const run = W.trun;
+  s.append(runHead(run, 'Lucky Draw'), el('p', { class: 'lede' }, 'Pick a common card to start with.'),
+    el('div', { class: 'perkrow big' }, ...(run.offer || []).map(k => perkCard(k, () => { RUN.takeCard(run, k); blip(880); save(); show('run'); }))));
+}
 function runLobby(s) {
   const run = W.trun, R = RUN.ROUNDS[run.round], me = RUN.runTeam(run), opp = run.opp;
-  s.append(el('h1', { class: 'screentitle' }, R.name), run.saved ? el('p', { class: 'lede good' }, 'Second Chance used: you live to fight on.') : '');
+  s.append(runHead(run, R.name), run.saved ? el('p', { class: 'lede good' }, 'Second Chance used: you live to fight on.') : '');
   run.saved = false;
-  const oppAce = opp.players.slice().sort((a, b) => overall(b) - overall(a)).find(p => p.role !== 'GK');
+  const oppAce = opp.players.find(p => p.ace) || opp.players.slice().sort((a, b) => overall(b) - overall(a)).find(p => p.role !== 'GK');
+  const wx = opp.wx ? el('div', { class: 'dim' }, '☁ ', RUN.WX_LABEL[opp.wx] || opp.wx) : '';
   s.append(el('div', { class: 'grid2' },
     el('div', { class: 'panel' }, el('h2', {}, 'The road'), ladder(run),
       run.cards.length ? el('div', {}, el('div', { class: 'dim', style: 'margin:8px 0 4px' }, 'Your cards'), el('div', { class: 'perkrow' }, ...run.cards.map(k => perkCard(k, null, true)))) : el('div', { class: 'dim', style: 'margin-top:8px' }, 'No cards yet: win a round to pick one.')),
@@ -240,43 +262,84 @@ function runLobby(s) {
         el('div', {}, crest(me, 52), el('div', {}, me.name), el('div', { class: 'dim' }, 'strength ', gradeEl(teamStrength(me)), ` ${teamStrength(me)}`)),
         el('div', { class: 'score' }, 'VS'),
         el('div', {}, crest(opp, 52), el('div', {}, opp.name), el('div', { class: 'dim' }, 'strength ', gradeEl(teamStrength(opp)), ` ${teamStrength(opp)}`))),
-      oppAce ? el('div', { class: 'dim', style: 'margin-top:6px' }, 'Watch out for ', el('b', {}, oppAce.name), ` (${posLabel(oppAce.role)}, ${overall(oppAce)})`) : '',
-      el('button', { class: 'gold big', style: 'margin-top:12px', onclick: () => show('match', { watch: true, fixture: { home: RUN.runTeam(run), away: JSON.parse(JSON.stringify(opp)), trun: true, size: 5, arena: R.arena } }) }, icon('play', 'sm'), ' Kick off'),
+      sigBox(opp), wx,
+      oppAce ? el('div', { class: 'dim', style: 'margin-top:6px' }, 'Their star: ', el('b', {}, oppAce.name), ` (${posLabel(oppAce.role)}, ${overall(oppAce)})`, run.scouted ? el('span', { class: 'good' }, ' · scouted') : '') : '',
+      el('button', { class: 'gold big', style: 'margin-top:12px', onclick: () => show('match', { watch: true, fixture: { home: RUN.runTeam(run), away: JSON.parse(JSON.stringify(opp)), trun: true, size: 5, arena: opp.arena || R.arena, wx: opp.wx || null } }) }, icon('play', 'sm'), ' Kick off'),
       el('div', { style: 'margin-top:8px' }, el('button', { class: 'small', onclick: () => { if (confirm('Give up this run? It goes into the Hall of Fame as it stands.')) { run.phase = 'over'; run.finish = run.round; RUN.closeRun(W); save(); show('hall'); } } }, 'Abandon run')))));
   s.append(el('div', { class: 'panel' }, el('h2', {}, 'Your five'), el('div', { class: 'pcards' }, ...me.lineup.map(id => pcard(me.players.find(p => p.id === id), me)))));
 }
 function runReward(s) {
   const run = W.trun;
-  s.append(el('h1', { class: 'screentitle' }, `${RUN.ROUNDS[run.round].name}: won!`), el('p', { class: 'lede' }, 'Pick a card. It lasts for the rest of the run.'),
+  s.append(runHead(run, `${RUN.ROUNDS[run.round].name}: won!`),
+    run.lastPay ? el('p', { class: 'lede' }, coins('+' + run.lastPay), ' earned. Now pick a card: it lasts for the rest of the run.') : el('p', { class: 'lede' }, 'Pick a card. It lasts for the rest of the run.'),
     el('div', { class: 'perkrow big' }, ...(run.offer || []).map(k => perkCard(k, () => { RUN.takeCard(run, k); blip(880); save(); show('run'); }))),
-    el('div', { style: 'text-align:center;margin-top:10px' }, el('button', { class: 'small', onclick: () => { RUN.takeCard(run, null); save(); show('run'); } }, 'Skip')));
+    el('div', { style: 'text-align:center;margin-top:10px' }, el('button', { class: 'small', onclick: () => { run.coins += 15; RUN.takeCard(run, null); save(); show('run'); } }, 'Skip (+15 coins)')));
 }
 function runRecruit(s) {
   const run = W.trun, beaten = run.beaten; let pickIn = null;
   const draw = () => {
     s.innerHTML = '';
-    s.append(el('h1', { class: 'screentitle' }, 'Sign a player?'), el('p', { class: 'lede' }, pickIn == null ? `Pick one of ${beaten.name}'s five to join you.` : 'Now pick who makes way (never you).'));
+    s.append(runHead(run, 'Sign a player?'), el('p', { class: 'lede' }, pickIn == null ? `Pick one of ${beaten.name}'s five to join you.` : 'Now pick who makes way (never you).'));
     if (pickIn == null) s.append(el('div', { class: 'pcards' }, ...beaten.players.map(p => el('div', { class: 'pick', onclick: () => { pickIn = p.id; draw(); } }, pcard(p, beaten)))));
     else s.append(el('div', { class: 'pcards' }, ...run.squad.filter(p => p.id !== run.hero).map(p => el('div', { class: 'pick', onclick: () => { RUN.recruit(run, pickIn, p.id); save(); show('run'); } }, pcard(p, RUN.runTeam(run), [el('div', { class: 'bad' }, 'release')])))));
     s.append(el('div', { style: 'text-align:center;margin-top:10px' }, el('button', { class: 'small', onclick: () => { RUN.recruit(run, null, null); save(); show('run'); } }, 'Keep my team')));
   };
   draw();
 }
+function runCamp(s) {
+  const run = W.trun, opts = run.camp || RUN.campOffer(run);
+  s.append(runHead(run, 'Camp'), el('p', { class: 'lede' }, `One stop before the ${RUN.ROUNDS[run.round].name}. Pick one.`),
+    el('div', { class: 'camprow' }, ...opts.map(k => el('button', { class: 'campcard', onclick: () => { RUN.doCamp(run, k); blip(660); save(); show('run'); } },
+      img(`camp_${k === 'rest' ? 'rest' : k}.png`, 64), el('b', {}, RUN.CAMP[k].name), el('span', {}, RUN.CAMP[k].desc)))));
+  s.append(el('div', { class: 'panel', style: 'margin-top:10px' }, el('h2', {}, 'Next up: ' + run.opp.name), sigBox(run.opp), run.opp.wx ? el('div', { class: 'dim' }, '☁ ', RUN.WX_LABEL[run.opp.wx]) : ''));
+}
+function runMarket(s) {
+  const run = W.trun, shop = run.shop; let buying = null;
+  const draw = () => {
+    s.innerHTML = '';
+    s.append(runHead(run, 'Transfer Market'), el('p', { class: 'lede' }, buying == null ? 'Spend what you like, then head out.' : 'Who makes way for him? (never you)'));
+    if (buying != null) {
+      s.append(el('div', { class: 'pcards' }, ...run.squad.filter(p => p.id !== run.hero).map(p => el('div', { class: 'pick', onclick: () => { RUN.buyPlayer(run, buying, p.id); blip(990); buying = null; save(); draw(); } }, pcard(p, RUN.runTeam(run), [el('div', { class: 'bad' }, 'release')])))),
+        el('div', { style: 'text-align:center;margin-top:8px' }, el('button', { class: 'small', onclick: () => { buying = null; draw(); } }, 'Cancel')));
+      return;
+    }
+    s.append(el('h2', {}, 'Players'), el('div', { class: 'pcards' }, ...shop.players.map((c, i) => el('div', { class: 'shopitem' + (c.sold ? ' sold' : '') }, pcard(c.p, RUN.runTeam(run)),
+      c.sold ? el('div', { class: 'dim' }, 'signed') : el('button', { class: 'small' + (run.coins >= c.price ? ' gold' : ''), disabled: run.coins < c.price, onclick: () => { buying = i; draw(); } }, coins(c.price))))));
+    s.append(el('h2', { style: 'margin-top:10px' }, 'Cards'), el('div', { class: 'perkrow' }, ...shop.cards.map((c, i) => c.sold ? perkCard(c.k, null, false, el('div', { class: 'dim' }, 'bought'))
+      : perkCard(c.k, run.coins >= c.price ? () => { RUN.buyCard(run, i); blip(990); save(); draw(); } : null, false, el('div', { class: 'price' + (run.coins >= c.price ? '' : ' bad') }, coins(c.price))))));
+    s.append(el('div', { style: 'text-align:center;margin-top:12px' }, el('button', { class: 'gold big', onclick: () => { RUN.leaveMarket(run); save(); show('run'); } }, 'Leave the market ▶')));
+  };
+  draw();
+}
 function runEnd(s) {
   const run = W.trun, champ = run.phase === 'champion', hero = RUN.heroOf(run);
+  const nextHeat = champ && !run.daily && (run.heat || 0) >= (W.heatMax || 0) && (run.heat || 0) < 5;
   s.append(el('div', { class: 'runend ' + (champ ? 'win' : 'loss') },
     el('img', { src: `${UIV1}title_${champ ? 'champions' : 'eliminated'}.png`, alt: champ ? 'CHAMPIONS' : 'ELIMINATED', class: 'endtitle', onerror: e => { e.target.replaceWith(el('div', { class: 'campverdict' }, champ ? 'CHAMPIONS!' : 'ELIMINATED')); } }),
     el('p', {}, champ ? `${hero.name} and ${run.name} win the whole thing.` : `Out in the ${RUN.ROUNDS[run.round].name}.`),
+    nextHeat ? el('div', {}, el('img', { class: 'endtitle', src: UIV1 + 'title_heat_up.png', alt: 'HEAT UP!', onerror: e => { e.target.replaceWith(el('div', { class: 'campverdict' }, 'HEAT UP!')); } }), el('p', { class: 'good' }, `Heat ${(run.heat || 0) + 1} is open: ${RUN.HEAT[(run.heat || 0) + 1].desc}`)) : '',
     ladder(run), el('div', { class: 'perkrow' }, ...run.cards.map(k => perkCard(k, null, true))),
-    el('button', { class: 'gold big', style: 'margin-top:12px', onclick: () => { RUN.closeRun(W); save(); show('hall'); } }, 'Into the Hall of Fame ▶')));
+    el('button', { class: 'gold big', style: 'margin-top:12px', onclick: () => { const pts = RUN.closeRun(W); save(); show('hall', { pts }); } }, 'Into the Hall of Fame ▶')));
 }
-function screenHall(s) {
+function screenHall(s, arg) {
   const H = W.hall || [];
-  s.append(el('h1', { class: 'screentitle' }, 'Hall of Fame'), el('p', { class: 'lede' }, `${W.legend || 0} legend points earned. Every round you win counts; a title counts most.`));
+  s.append(el('h1', { class: 'screentitle' }, 'Hall of Fame'),
+    arg && arg.pts ? el('p', { class: 'lede good' }, img('legend_star.png', 20), ` +${arg.pts} legend points`) : '',
+    el('div', { class: 'row', style: 'gap:10px;align-items:center;flex-wrap:wrap' }, el('span', { class: 'lede', style: 'margin:0' }, img('legend_star.png', 20), ` ${W.legend || 0} legend points`),
+      el('button', { class: 'gold', onclick: () => show('locker') }, img('locker.png', 20), ' Locker'), (W.heatMax || 0) ? heatChip(W.heatMax) : ''));
   if (!H.length) { s.append(el('div', { class: 'panel', style: 'text-align:center' }, 'No runs yet.', el('div', { style: 'margin-top:8px' }, el('button', { class: 'gold', onclick: () => show('run') }, 'Start a run')))); return; }
   s.append(el('div', { class: 'panel' }, el('table', { class: 'hall' }, el('tr', {}, el('th', {}, ''), el('th', {}, 'Player'), el('th', {}, 'Team'), el('th', {}, 'Reached'), el('th', {}, 'Goals'), el('th', {}, 'Cards')),
-    ...H.map((h, i) => el('tr', { class: h.champion ? 'champ' : '' }, el('td', {}, h.champion ? '🏆' : `${i + 1}`), el('td', {}, el('b', {}, h.name), ` ${h.ovr}`), el('td', {}, h.team),
+    ...H.map((h, i) => el('tr', { class: h.champion ? 'champ' : '' }, el('td', {}, h.champion ? '🏆' : `${i + 1}`), el('td', {}, el('b', {}, h.name), ` ${h.ovr}`), el('td', {}, h.team, h.daily ? el('span', { class: 'dim' }, ' · daily ' + h.daily) : '', h.heat ? el('span', { class: 'dim' }, ` · heat ${h.heat}`) : ''),
       el('td', {}, h.champion ? 'Champions' : RUN.ROUNDS[Math.min(h.finish, 5)].name), el('td', {}, h.goals), el('td', { class: 'dim' }, h.cards.map(k => RUN.PERKS[k] ? RUN.PERKS[k].name : k).join(', ')))))));
+}
+function screenLocker(s) {
+  W.unlocks = W.unlocks || {};
+  s.append(el('h1', { class: 'screentitle' }, 'Locker'), el('p', { class: 'lede' }, img('legend_star.png', 20), ` ${W.legend || 0} legend points. Every round you win earns one; a title earns five more, and Heat adds on top. What you buy here is yours for good.`),
+    el('div', { class: 'camprow' }, ...Object.entries(RUN.UNLOCKS).map(([k, u]) => {
+      const owned = W.unlocks[k], afford = (W.legend || 0) >= u.cost;
+      return el('div', { class: 'campcard locker' + (owned ? ' owned' : '') }, el('b', {}, u.name), el('span', {}, u.desc),
+        owned ? el('div', { class: 'good' }, '✓ yours') : el('button', { class: 'small' + (afford ? ' gold' : ''), disabled: !afford, onclick: () => { if (RUN.buyUnlock(W, k)) { blip(990); save(); show('locker'); } } }, img('legend_star.png', 16), ` ${u.cost}`));
+    })));
 }
 
 // last five league results for a club, newest last: W / D / L chips
@@ -382,7 +445,12 @@ function screenGuide(s) {
     ['Focus', 'While you charge a shot, time slows down. That burns Focus (the blue bar up top), which refills slowly. Run out and the world is back to full speed.'],
     ['Off the ball', 'TACKLE (tap) when you are on top of him. Hold TACKLE to CONTAIN: you stay goal-side and mirror him, and a tackle from there is likelier to win it. SLIDE goes to ground the way you face: long reach, but from behind it is a foul. SWITCH jumps to the team-mate nearest the ball.'],
     ['Your team', 'The other four play on their own: they make runs, press, cover and pass to each other. When one of them gets the ball, you become him.'],
-    ['Tournament Run', 'Six knockout rounds. Draws go to penalties. Win: pick one of three perk cards, then you may sign a player from the team you beat (he replaces one of yours, never you). Lose and the run is over (unless you hold Second Chance). You get better every match, more when you win and score.'],
+    ['Tournament Run', 'Six knockout rounds. Draws go to penalties. Win: coins, then pick one of three perk cards (24 in all), then you may sign a player from the team you beat (he replaces one of yours, never you). Lose and the run is over (unless you hold Second Chance). You get better every match, more when you win and score.'],
+    ['Camp', 'Between rounds you stop at camp and pick one: Training (your three best stats +3), Team Bonding (your four +2 everywhere), Scout Report (their star -6 against you), Side Hustle (+40 coins) or the Transfer Market (spend coins on players and cards; it is always there every other stop).'],
+    ['Bosses', 'The last three rounds are bosses with a signature: Iron Curtain, The Sniper, Press Gang, Fortress, Flair Merchants or Engine Room. Rounds have weather too: rain holds the ball up, snow skids it on.'],
+    ['Heat', 'Win a run and the next Heat level opens: opponents get tougher (most of all late on) and new rules bite. Pick your Heat when you start a run.'],
+    ['Daily Run', 'One seeded run a day at Heat 1: same opponents, weather, camp and cards for everyone. One go.'],
+    ['Locker', 'Every run earns legend points (rounds won, +5 for a title, more at higher Heat). Spend them in the Locker on permanent unlocks: a better start, pocket money, a starter card, better team-mates, a wider camp, a golden kit.'],
     ['Stats', 'Dribble against Defense decides skills and tackles; Pass decides how true a pass runs; Shoot against the keeper\'s Save and Reaction decides a shot; Speed is pace and how long you can sprint. Abilities fire by themselves when their moment comes.'],
   ];
   s.append(

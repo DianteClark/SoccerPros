@@ -3,9 +3,10 @@
 //                 C = skill (take on the man in front of you; with nobody there, a little showboating)
 //   Off the ball: A = tackle (tap) / contain (hold)   B = slide tackle   C = switch to the man nearest the ball
 // The engine's AI plays everyone else, including your team-mates; the player you control is never driven by it.
-import { LEN, WID, GOAL_W } from './engine.js';
+import { LEN, WID, GOAL_W, BOX_D, BOX_HW } from './engine.js';
 
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const COSMETIC = new Set(['overtake', 'overtaken', 'press_close_down', 'block_lunge_pass', 'ball_chase_stretch', 'come_back_receive', 'jockey_pressure', 'faceoff_set_attack', 'faceoff_set_defend', 'whiff', 'trap', 'first_touch']);
 export const SKILLS = ['stepover', 'crossover', 'drag_back', 'burst_cut', 'la_croqueta', 'roulette', 'elastico', 'cruyff', 'ball_roll', 'heel_chop', 'rainbow_flick', 'phantom_step'];
 
 export class Pad {
@@ -17,6 +18,8 @@ export class Pad {
     this.skillCd = 0; this.switchT = 0; this.stats = { goals: 0, shots: 0, tackles: 0, skills: 0, passes: 0, assists: 0 };
     this.hero = perks.heroId != null ? perks.heroId : null;
     E.pad = this;
+    if (perks.iron_lungs) for (const p of this.mine()) p.lungs = 0.6;
+    this.half2 = false;
     this.pick(true);
   }
   // ---------------------------------------------------------------- who you are
@@ -31,7 +34,7 @@ export class Pad {
     // defending / loose ball: the man nearest the ball (with a little stickiness so it doesn't flicker)
     const n = this.nearest();
     if (force || !this.cur || this.cur.gk || !this.E.players.includes(this.cur)) { this.cur = n; return; }
-    if (n !== this.cur && this.switchT <= 0) {
+    if (n !== this.cur && this.switchT <= 0 && this.stick.m < 0.3) {          // never yank him while you're steering
       const dc = hyp(this.cur.x - b.x, this.cur.y - b.y), dn = hyp(n.x - b.x, n.y - b.y);
       if (dn < dc - 5 || (o && o.side !== this.side && this.lastOwnerSide === this.side)) this.cur = n;
     }
@@ -49,18 +52,26 @@ export class Pad {
     if (os !== null && os !== this.lastOwnerSide) { this.containing = false; this.pick(true); }
     else this.pick(false);
     if (os !== null) this.lastOwnerSide = os;
+    if (!this.half2 && E.half === 2) { this.half2 = true; if (this.perks.second_wind) { for (const p of this.mine()) p.stamina = 1; this.focus = this.cap(); E.log('perk', this.side, null, 'Second Wind: your team is fresh again.'); } }
+    if (this.perks.momentum && E.score[this.side] > (this.goalsSeen || 0)) {
+      this.goalsSeen = E.score[this.side]; this.focus = this.cap();
+      for (const p of this.mine()) for (const k of ['offense', 'defense', 'pass', 'shoot', 'dribble', 'speed']) if (p.s[k] != null) p.s[k] += 4;
+    }
     // Focus: drains while you charge a shot (time is slowed), refills otherwise
-    const cap = 1 + (this.perks.focus_plus ? 0.5 : 0);
+    const cap = this.cap();
     if (this.charge) { this.charge.t += dt / (this.slowK || 1); this.focus = Math.max(0, this.focus - dt / (this.slowK || 1) * 0.5); }
     else this.focus = Math.min(cap, this.focus + dt * 0.12);
-    if (this.otk && E.rt >= this.otk.t) { const { p, o } = this.otk; this.otk = null; if (b.owner === p && hyp(o.x - p.x, o.y - p.y) < 4) { E.anim(p, 'overtake'); E.anim(o, 'overtaken'); } }
+    if (this.otk && E.rt >= this.otk.t) { const { p, o } = this.otk; this.otk = null; if (b.owner === p && hyp(o.x - p.x, o.y - p.y) < 4) { E.anim(p, 'overtake'); E.anim(o, 'overtaken'); p.boost = { k: 1.3, t: 0.9 }; } }
     // charging but lost the ball: cancel
     if (this.charge && !this.charge.pen && b.owner !== this.cur) this.charge = null;
   }
+  cap() { return 1 + (this.perks.focus_plus ? 0.5 : 0); }
   // the engine asks: is this player yours to move right now?
   drive(pl, dt) {
     if (pl !== this.cur || pl.gk || !this.live() || pl.injured) return false;
     const E = this.E, b = E.ball, st = this.stick, mine = b.owner === pl;
+    // a flourish never steals your man: push the stick and you're back in charge
+    if (pl.rootAct && COSMETIC.has(pl.act) && st.m > 0.3 && E.rt - (pl.actT0 || 0) > 0.15) pl.rootAct = null;
     if (pl.diveFly || pl.lunge || pl.rootAct) { E.move(pl, dt, 1); return true; }
     let tx = pl.x, ty = pl.y, u = 0.95;
     if (this.containing && b.owner && b.owner.side !== this.side) {
@@ -74,7 +85,7 @@ export class Pad {
       const reach = (mine ? 3 : 4) * Math.min(1, st.m);
       tx = pl.x + st.x / st.m * reach; ty = pl.y + st.y / st.m * reach;
       u = sprint ? 1.0 : 0.9;
-      if (sprint) { pl.boost = { k: mine ? 1.04 : 1.1, t: dt * 2 }; pl.stamina = Math.max(0.3, pl.stamina - dt * 0.012 * (this.perks.engine ? 0.5 : 1)); }
+      if (sprint) { if (!pl.boost || pl.boost.k <= 1.1 || pl.boost.t <= dt * 2) pl.boost = { k: mine ? 1.04 : 1.1, t: dt * 2 }; pl.stamina = Math.max(0.3, pl.stamina - dt * 0.012 * (this.perks.engine ? 0.5 : 1)); }
       pl.face = [st.x, st.y];
       // closing down a carrier at a sprint: the press
       const o = b.owner;
@@ -127,6 +138,7 @@ export class Pad {
       E.kickTo(p, tx, ty, lofted ? 'long' : 'ground', null);
     }
     this.stats.passes++;
+    if (this.perks.wall_pass) p.boost = { k: 1.25, t: 1.3 };
     return true;
   }
   beginShot() { if (!this.canAct()) return false; this.charge = { t: 0 }; return true; }
@@ -141,10 +153,17 @@ export class Pad {
     const farY = p.y < WID / 2 ? 1 : -1;
     const aimY = st.m > 0.3 ? clamp(st.y / Math.max(0.35, st.m) * 1.1, -1, 1) : farY * 0.8;
     const lat = st.m > 0.3 ? st.x * E.dirOf(this.side) : 1;
-    p.userAim = { y: aimY, p: Math.min(1, pw) + (pw > 1 ? (pw - 1) : 0), curl: this.perks.curl_merchant ? -Math.sign(aimY || 1) * 1.4 : Math.abs(lat) < 0.5 ? -Math.sign(aimY || 1) * 0.6 : null, rocket: this.perks.rocket_boot ? 1.12 : 1 };
+    p.userAim = { y: aimY, p: Math.min(1, pw) + (pw > 1 ? (pw - 1) : 0), curl: this.perks.curl_merchant ? -Math.sign(aimY || 1) * 1.4 : Math.abs(lat) < 0.5 ? -Math.sign(aimY || 1) * 0.6 : null, rocket: this.perks.rocket_boot ? 1.12 : 1, acc: this.shotAcc(p) };
+    if (this.perks.long_ranger && !this.inBox(p)) p.userAim.rocket *= 1.08;
     E.shoot(p);
     this.stats.shots++;
     return true;
+  }
+  inBox(p) { const E = this.E, gx = E.goalX(this.side); return Math.abs(p.x - gx) < BOX_D && Math.abs(p.y - WID / 2) < BOX_HW; }
+  shotAcc(p) {
+    const P = this.perks; let a = 1; const box = this.inBox(p);
+    if (P.poacher && box) a *= 0.7; if (P.long_ranger && !box) a *= 0.75; if (P.lucky_boots) a *= 0.85;
+    return a;
   }
   skill() {
     if (!this.canAct() || this.skillCd > 0) return false;
@@ -163,11 +182,11 @@ export class Pad {
     // timing: take him on as he commits (closing in fast, or lunging) and it's far likelier to come off
     const closing = -((o.vx * (o.x - p.x) + o.vy * (o.y - p.y)) / (d || 1));
     const timing = closing > 2.5 ? 0.14 : closing > 1 ? 0.07 : d > 2.6 ? -0.1 : 0;
-    const pWin = clamp(0.48 + ((p.s.dribble || 60) - (o.s.defense || 60)) / 90 + timing + (this.perks.showboat ? 0.06 : 0) + (o.flags && o.flags.unshakeable ? -0.1 : 0), 0.12, 0.9);
+    const pWin = clamp(0.48 + ((p.s.dribble || 60) - (o.s.defense || 60)) / 90 + timing + (this.perks.showboat ? 0.06 : 0) + (this.perks.nutmeg_king ? 0.08 : 0) + (this.perks.lucky_boots ? 0.04 : 0) + (o.flags && o.flags.unshakeable ? -0.1 : 0), 0.12, 0.9);
     const won = E.r() < pWin;
     p.face = dir;
     E.duel(o, p, d, !won, null, null);          // the engine's choreography: he commits, you do the skill (or he takes it off you)
-    if (won) { this.skillWin = E.rt; E.log('skillwin', this.side, p, '', { victim: o.p.id }); this.otk = { t: E.rt + 0.7, p, o }; }
+    if (won) { this.skillWin = E.rt; if (this.perks.nutmeg_king) this.focus = Math.min(this.cap(), this.focus + 0.4); E.log('skillwin', this.side, p, '', { victim: o.p.id }); this.otk = { t: E.rt + 0.7, p, o }; }
     return true;
   }
   // ---------------------------------------------------------------- defending
@@ -180,8 +199,8 @@ export class Pad {
       if (d < 1.8) {
         p.cd = 0.6;
         const behind = (o.vx * (o.x - p.x) + o.vy * (o.y - p.y)) > 0.6 * hyp(o.vx, o.vy) * d;
-        if (behind && E.r() < 0.15 && E.foulCheck(p, o, d, true)) return true;
-        const pw = clamp(0.4 + ((p.s.defense || 60) - (o.s.dribble || 60)) / 100 + (this.containing ? 0.12 : 0) + (this.perks.wall ? 0.1 : 0) - (d > 1.3 ? 0.1 : 0), 0.1, 0.88);
+        if (behind && E.r() < (this.perks.hothead ? 0.3 : 0.15) && E.foulCheck(p, o, d, true)) return true;
+        const pw = clamp(0.4 + ((p.s.defense || 60) - (o.s.dribble || 60)) / 100 + (this.containing ? 0.12 : 0) + (this.perks.wall ? 0.1 : 0) + (this.perks.hothead ? 0.15 : 0) - (d > 1.3 ? 0.1 : 0), 0.1, 0.9);
         E.duel(p, o, d, E.r() < pw, null, null);
         return true;
       }
@@ -205,8 +224,8 @@ export class Pad {
         const d = hyp(c.x - p.x, c.y - p.y);
         if (d < 1.6) {
           const behind = (c.vx * (c.x - p.x) + c.vy * (c.y - p.y)) > 0.5 * hyp(c.vx, c.vy) * d;
-          if (behind && E.r() < 0.55) { E.foulCheck(p, c, d, true); return; }
-          if (E.r() < clamp(0.62 + ((p.s.defense || 60) - (c.s.dribble || 60)) / 110 + (this.perks.wall ? 0.08 : 0), 0.2, 0.92)) {
+          if (behind && E.r() < (this.perks.hothead ? 0.8 : 0.55)) { E.foulCheck(p, c, d, true); return; }
+          if (E.r() < clamp(0.62 + ((p.s.defense || 60) - (c.s.dribble || 60)) / 110 + (this.perks.wall ? 0.08 : 0) + (this.perks.hothead ? 0.12 : 0), 0.2, 0.94)) {
             bb.owner = null; bb.last = p; const a = Math.atan2(dir[1], dir[0]) + E.r.norm(0, 0.5); bb.vx = Math.cos(a) * 7; bb.vy = Math.sin(a) * 7; bb.pass = null;
             c.stun = 1.2; E.anim(c, 'fall'); E.log('tackle', p.side, p, E.say(`${p.p.name} slides in and takes it!`, `Clean as you like from ${p.p.name}!`));
           } else { c.face = [c.vx, c.vy]; E.log('dribble', c.side, c, `${c.p.name} hurdles the challenge.`); }

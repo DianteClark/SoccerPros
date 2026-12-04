@@ -780,6 +780,7 @@ export class LiveMatch {
     if (E.highlight) this.beginSpot(E.highlight);
     // hit-stop / spotlight: slow motion is stepped smoothly (one small step per frame, not fewer whole steps)
     const sp = this.spot; if (sp) this.updateSpot(dt);
+    if (this.hitstop > 0 && !this.spot) { this.hitstop -= dt; this.fxStep(dt); this.updateCamera(dt); return; }      // impact freeze
     const slow = (this.spot ? this.spotSlow() : this.slowmo > 0 ? 0.28 : 1) * (this.focusSlow || 1); if (this.slowmo > 0) this.slowmo -= dt;
     if (slow < 0.99) {
       const h = Math.min(STEP, dt * this.speed * slow);
@@ -1050,9 +1051,29 @@ export class LiveMatch {
     while (T.length && (T[0].t > 0.22 || T.length > 18)) T.shift();
     if (b.owner || b.dead) this.trailCol = null;
     if (this.shake > 0) this.shake -= dt;
+    this.fxStep(dt);
+  }
+  // sprite effects (art strips): impacts and the comet on a full-power shot
+  impact(x, y, big = false) {
+    if (this.speed > 2) return;
+    this.hitstop = Math.max(this.hitstop || 0, big ? 0.09 : 0.06); this.shake = Math.max(this.shake || 0, big ? 0.22 : 0.12);
+    this.sfx = this.sfx || []; this.sfx.push({ k: 'fx_impact', n: 6, w: 32, x, y, t: 0, dur: 0.3 });
+  }
+  powerShot() { if (this.speed > 2) return; this.trailCol = '#ff7a1a'; this.powerT = 0.9; this.hitstop = 0.05; this.shake = Math.max(this.shake || 0, 0.18); }
+  fxStep(dt) { if (this.sfx) { for (const f of this.sfx) f.t += dt; this.sfx = this.sfx.filter(f => f.t < f.dur); } if (this.powerT > 0) this.powerT -= dt; }
+  uiFx(k) { this.fxI = this.fxI || {}; if (!this.fxI[k]) { const im = new Image(); im.src = 'assets/ui/v1/' + k + '.png'; this.fxI[k] = im; } return this.fxI[k]; }
+  drawSFX(g, ox, oy) {
+    const b = this.E.ball;
+    if (this.powerT > 0 && !b.owner && Math.hypot(b.vx, b.vy) > 6) { const im = this.uiFx('fx_power_trail'); if (im.complete && im.naturalWidth) {
+      // the comet: head on the ball (art head at 12,8), pointing the way it flies
+      const fr = Math.floor((0.9 - this.powerT) * 20) % 6, X = Math.round(70 + b.x * 16 - ox), Y = Math.round(70 + b.y * 12 - oy - b.z * 12 - 3);
+      g.save(); g.translate(X, Y); g.rotate(Math.atan2(b.vy * 12 - b.vz * 12, b.vx * 16)); g.drawImage(im, fr * 16, 0, 16, 16, -12, -8, 16, 16); g.restore(); } }
+    if (!this.sfx) return;
+    for (const f of this.sfx) { const im = this.uiFx(f.k); if (!im.complete || !im.naturalWidth) continue; const fr = Math.min(f.n - 1, Math.floor(f.t / f.dur * f.n)); g.drawImage(im, fr * f.w, 0, f.w, f.w, Math.round(70 + f.x * 16 - ox - f.w / 2), Math.round(70 + f.y * 12 - oy - f.w / 2 - 12), f.w, f.w); }
   }
   drawFX(g, ox, oy) {
     const E = this.E;
+    this.drawSFX(g, ox, oy);
     // speed streaks behind dashing players
     for (const pl of E.players) {
       const sp = Math.hypot(pl.vx, pl.vy);
@@ -2189,7 +2210,7 @@ export class LiveMatch {
     g.font = '26px BoldPixels, ui-monospace, monospace'; g.fillStyle = '#fff';
     g.fillText(`${this.home.short}  ${E.score[0]} - ${E.score[1]}  ${this.away.short}`, x + W / 2, y + 50);
     const tp = E.stats.poss[0] + E.stats.poss[1] || 1;
-    const onT = side => E.events.filter(e => (e.type === 'goal' && e.team === side) || (e.type === 'save' && e.team === 1 - side)).length;
+    const onT = side => Math.min(E.stats.shots[side], E.events.filter(e => !e.so && ((e.type === 'goal' && e.team === side) || (e.type === 'save' && e.team === 1 - side))).length);
     const rows = [['Possession', Math.round(100 * E.stats.poss[0] / tp) + '%', Math.round(100 * E.stats.poss[1] / tp) + '%'], ['Shots', E.stats.shots[0], E.stats.shots[1]],
       ['On target', onT(0), onT(1)], ['Corners', E.stats.corners[0], E.stats.corners[1]], ['Fouls', E.stats.fouls[0], E.stats.fouls[1]]];
     g.font = '12px BoldPixels, ui-monospace, monospace';

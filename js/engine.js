@@ -229,7 +229,7 @@ export class Engine {
   say(...opts) { return opts[Math.floor(this.tr() * opts.length)]; }
   log(type, side, player, text, extra = {}) {
     if (type === 'save' && player && player.flags && player.flags.second_wind && (player.swN = (player.swN || 0) + 1) <= 4) player.s.save = Math.min(110, player.s.save + 2);
-    this.events.push({ t: this.clock, min: Math.min(90, Math.floor(this.clock / 60)), type, team: side, player: player ? player.p.id : null, text, ...extra });
+    this.events.push({ t: this.clock, min: Math.min(90, Math.floor(this.clock / 60)), type, team: side, player: player ? player.p.id : null, text, ...(this.so ? { so: true } : {}), ...extra });
   }
   // in a shootout both sides shoot at the right-hand goal
   // ends swap at half-time: 'east' = this side attacks +x right now
@@ -250,7 +250,7 @@ export class Engine {
     pl.rootAct = null;
     // a Domain tackle plays the aura lunge instead of the ordinary challenge
     if (pl.egoSteal === this.clock && ['poke', 'shoulder', 'slide_tackle', 'block'].includes(name)) name = pl.hunterT === this.clock ? 'hunter_lunge' : 'ego_steal';
-    pl.act = name; pl.actN++; pl.fromStartN = pl.fromStart ? pl.actN : -1; pl.fromStart = false; pl.actRate = pl.skillRate || 1; pl.skillRate = null;
+    pl.act = name; pl.actT0 = this.rt; pl.actN++; pl.fromStartN = pl.fromStart ? pl.actN : -1; pl.fromStart = false; pl.actRate = pl.skillRate || 1; pl.skillRate = null;
     const RM = this.rootM && this.rootM[name];
     if (RM && !pl.lunge && !pl.diveFly) {
       // facing: where he is looking (face), else running, else toward the ball -- snapped to the art's 8 rows
@@ -631,7 +631,7 @@ export class Engine {
     const tz = UA ? 0.15 + UA.p * 1.5 + Math.max(0, UA.p - 0.9) * 22 + this.r() * 0.3 : style === 'curler' ? 0.9 + this.r() * 1.2 : style === 'knuckle' ? 0.6 + this.r() * 1.4 : style === 'toe_poke' ? 0.2 + this.r() * 0.5 : 0.25 + this.r() * (1.6 + s * 0.4);
     const speed = (19 + s * 13 + this.r() * 3) * (fx.pace || 1) * (UA ? (0.62 + UA.p * 0.5) * (UA.rocket || 1) : 1) * ({ knuckle: 1.12, toe_poke: 0.85, curler: 0.92, trivela: 1.02 }[style] || 1);
     if (style === 'knuckle') b.knuckle = this.clock;
-    const err = (UA ? 0.75 + UA.p * 0.5 : 1) * (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (this.passErr || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.18 + 0.037) * this.r.norm(0, 1) + (d > 18 ? 0.035 * (fx.acc ? Math.min(1, fx.acc * 1.5) : 1) * this.r.norm(0, 1) : 0);
+    const err = (UA ? (0.75 + UA.p * 0.5) * (UA.acc || 1) : 1) * (setPiece === 'penalty' ? 0.35 : setPiece ? 0.8 : 1) * (fx.acc || 1) * (this.passErr || 1) * (1 + (this.smallK || 0) * 0.09) * ((1 - s) * 0.18 + 0.037) * this.r.norm(0, 1) + (d > 18 ? 0.035 * (fx.acc ? Math.min(1, fx.acc * 1.5) : 1) * this.r.norm(0, 1) : 0);
     // sidespin: curl from outside the target line back in (finesse), stronger for curl specialists
     const curl = UA && UA.curl != null ? UA.curl * this.dirOf(pl.side) * (2 + s * 3) : setPiece === 'penalty' || style === 'knuckle' || style === 'toe_poke' ? 0 : (fx.curve || style === 'curler' || style === 'trivela' ? 1 : this.r() < 0.45 ? 1 : 0) * (side > 0 ? 1 : -1) * (style === 'trivela' ? -1 : 1) * this.dirOf(pl.side) * (1.5 + s * 3) * (fx.curve || (style === 'curler' ? 1.3 : 1));
     let ang = Math.atan2(ty - b.y, gx - b.x) + err;
@@ -1600,7 +1600,7 @@ export class Engine {
     const v = hyp(pl.vx, pl.vy);
     // wet, snowy or worn ground: a sprinter can lose his footing on a sharp turn
     if (this.slip && v > 5.5 && !pl.gk && pl.plant <= 0 && pl.stun <= 0 && this.r() < this.slip * 0.06 * dt) { this.anim(pl, 'fall'); pl.stun = 0.8; pl.vx *= 0.3; pl.vy *= 0.3; if (this.ball.owner === pl) { this.ball.owner = null; this.ball.vx = pl.vx + this.r.norm(0, 1.5); this.ball.vy = pl.vy + this.r.norm(0, 1.5); } this.log('slip', pl.side, pl, this.say(`${pl.p.name} loses his footing!`, `${pl.p.name} slips on the ${this.weather.snow ? 'snow' : this.weather.rain ? 'wet grass' : 'bumpy pitch'}!`)); }
-    pl.stamina = clamp(pl.stamina - (pl.flags && pl.flags.engine ? 0.7 : 1) * (this.tire || 1) * (0.00055 + Math.max(0, v - 4) * 0.00035) * (pl.gk ? 0.3 : 1) * dt * (this.ts || TIME_SCALE) / 12 * (1.12 - pl.s.speed / 600), 0.3, 1);
+    pl.stamina = clamp(pl.stamina - (pl.flags && pl.flags.engine ? 0.7 : 1) * (pl.lungs || 1) * (this.tire || 1) * (0.00055 + Math.max(0, v - 4) * 0.00035) * (pl.gk ? 0.3 : 1) * dt * (this.ts || TIME_SCALE) / 12 * (1.12 - pl.s.speed / 600), 0.3, 1);
   }
 
   // a settled player still moves his position (stamina/clamps) without walking
@@ -2227,7 +2227,7 @@ export class Engine {
 
   result() {
     const tp = this.stats.poss[0] + this.stats.poss[1] || 1;
-    for (const sd of [0, 1]) this.stats.onTarget[sd] = this.events.filter(e => (e.type === 'goal' && e.team === sd) || (e.type === 'save' && e.team === 1 - sd)).length;
+    for (const sd of [0, 1]) this.stats.onTarget[sd] = Math.min(this.stats.shots[sd], this.events.filter(e => !e.so && ((e.type === 'goal' && e.team === sd) || (e.type === 'save' && e.team === 1 - sd))).length);
     return { hg: this.score[0], ag: this.score[1], events: this.events, scorers: this.scorers, cards: this.cards, injuries: this.injuries, live: true, pens: this.pens || null,
       lineups: this.teams.map((t, i) => this.players.concat(this.offPitch || []).filter(p => p.side === i).map(p => p.p.id)),
       ratings: this.ratings(),

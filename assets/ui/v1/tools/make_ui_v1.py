@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """SoccerPros v1 UI art. Everything is drawn at 1x on a pixel grid and exported with nearest-neighbour.
 
-    python3 assets/ui/v1/tools/make_ui_v1.py      (writes assets/ui/v1/*.png, manifest.json, previews/v1/ui_sheet.png)
+    python3 assets/ui/v1/tools/make_ui_v1.py      (writes assets/ui/v1/*.png, manifest.json, previews/v1/ui_sheet.png,
+                                                   + v1.2 art via make_ui_v1_2.py and previews/v1/ui_sheet2.png)
 """
 import json
 import math
@@ -451,6 +452,8 @@ def main():
     cards()
     badges()
     titles()
+    import make_ui_v1_2 as V12          # v1.2 "full scale" run art (same manifest)
+    V12.build(sys.modules[__name__])
     man = dict(
         name="SoccerPros v1 UI", version=1,
         note="Pixel art drawn at 1x and exported with nearest-neighbour (scale = export factor). Transparent "
@@ -461,6 +464,7 @@ def main():
         files=MANIFEST)
     json.dump(man, open(os.path.join(OUTDIR, "manifest.json"), "w"), indent=1)
     contact_sheet()
+    V12.contact_sheet2(sys.modules[__name__])
     print(len(MANIFEST), "files")
 
 

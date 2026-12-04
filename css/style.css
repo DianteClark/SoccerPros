@@ -578,12 +578,12 @@ body:not(.match-mode) .arc { display: none; }
 .perkrow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .perk { width: 150px; min-height: 196px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px; border: 4px solid #cd7f32; background: #0a0a2a; box-shadow: 4px 4px 0 0 #000; text-align: center; }
 .perk.rare { border-color: #c0c8d8; } .perk.legend { border-color: var(--nes-gold); box-shadow: 0 0 0 2px #000, 0 0 18px rgba(248,184,0,0.5); }
-.perk img { width: 64px; height: 64px; image-rendering: pixelated; }
+.perk > img { width: 64px; height: 64px; image-rendering: pixelated; }
 .perk .prar { font-size: 11px; color: var(--dim); text-transform: uppercase; }
 .perk .pdesc { font-size: 13px; }
 button.perk:hover { transform: translateY(-4px); }
 .perk.small { width: auto; min-height: 0; flex-direction: row; padding: 2px 8px; border-width: 2px; box-shadow: none; }
-.perk.small img { width: 24px; height: 24px; }
+.perk.small > img { width: 24px; height: 24px; }
 .perkrow.big { margin-top: 10px; }
 .pcards { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .pick { cursor: pointer; } .pick:hover .pcard { outline: 3px solid var(--nes-gold); }
@@ -602,12 +602,12 @@ table.hall tr.champ td { color: var(--nes-gold); }
 .perk, button.perk, button.perk:hover, button.perk:focus-visible { background: #0a0a2a url(../assets/ui/v1/card_common.png) center/100% 100% no-repeat !important; image-rendering: pixelated; border-color: transparent !important; box-shadow: 4px 4px 0 0 #000; padding-top: 14px; }
 .perk.rare, button.perk.rare:hover { background-image: url(../assets/ui/v1/card_rare.png) !important; }
 .perk.legend, button.perk.legend:hover { background-image: url(../assets/ui/v1/card_legend.png) !important; }
-.perk img { margin-top: 6px; width: 72px; height: 72px; }
+.perk > img { margin-top: 2px; width: 96px; height: 96px; }
 .perk b { margin-top: 10px; color: var(--nes-white); text-shadow: 2px 2px 0 #000; }
 .perk .pdesc { text-shadow: 1px 1px 0 #000; padding: 0 4px; }
 .perk.small { background: #0a0a2a !important; border: 2px solid var(--nes-dgrey) !important; padding: 2px 8px; }
 .perk.small.rare { border-color: #c0c8d8 !important; } .perk.small.legend { border-color: var(--nes-gold) !important; }
-.perk.small img { margin: 0; width: 24px; height: 24px; } .perk.small b { margin: 0; }
+.perk.small > img { margin: 0; width: 24px; height: 24px; } .perk.small b { margin: 0; }
 .arc-focus div { width: 160px; height: 20px; border: 0; box-shadow: none; background: url(../assets/ui/v1/focus_frame.png) center/100% 100% no-repeat; image-rendering: pixelated; padding: 2px; }
 .arc-focus i { background: url(../assets/ui/v1/focus_fill.png) left/156px 16px no-repeat; image-rendering: pixelated; }
 .arc-focus.active i { background-color: transparent; filter: brightness(1.4); } .arc-focus.low i { filter: hue-rotate(150deg) saturate(2); background-color: transparent; }
@@ -617,3 +617,25 @@ table.hall tr.champ td { color: var(--nes-gold); }
 .arc-base { border: 0 !important; background-color: transparent !important; image-rendering: pixelated; }
 .arc-knob { box-shadow: none !important; background-color: transparent !important; image-rendering: pixelated; }
 .arc .arc-btn.art { image-rendering: pixelated; }
+/* v1.1 run */
+img.pix { image-rendering: pixelated; vertical-align: middle; }
+.runhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.runmeta { display: flex; gap: 12px; align-items: center; }
+.coins { color: var(--nes-gold); white-space: nowrap; }
+.heatchip { color: #ff8a3c; white-space: nowrap; }
+.sigbox { display: flex; gap: 10px; align-items: center; text-align: left; margin: 8px auto 2px; max-width: 360px; padding: 6px 10px; border: 2px solid #ff5a7a; background: rgba(228,0,88,0.12); }
+.sigbox b { color: #ff5a7a; }
+.camprow { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.campcard { width: 170px; min-height: 170px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 10px; border: 4px solid var(--nes-sky) !important; background: #0a0a2a !important; box-shadow: 4px 4px 0 #000; text-align: center; color: var(--nes-white); }
+button.campcard:hover { transform: translateY(-4px); border-color: var(--nes-gold) !important; }
+.campcard span { font-size: 13px; color: var(--dim); }
+.campcard.locker { min-height: 130px; } .campcard.owned { border-color: var(--nes-green) !important; }
+.shopitem { display: flex; flex-direction: column; align-items: center; gap: 6px; } .shopitem.sold { opacity: 0.5; }
+.price { margin-top: 4px; }
+.swatch.goldkit { background: linear-gradient(135deg, #f8b800 50%, #000 50%) !important; }
+.heatbtn img { margin-right: 2px; }
+
+.gold .coins, button.gold .coins { color: #000; }
+.perk .price { font-size: 15px; }
+.arc .arc-btn.a { bottom: 16px; } .arc .arc-btn.c { bottom: 112px; }
+@media (max-height: 420px) { .arc .arc-btn.a { bottom: 16px; } .arc .arc-btn.c { bottom: 100px; } }

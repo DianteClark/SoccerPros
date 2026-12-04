@@ -478,6 +478,451 @@
    "scale": 3,
    "group": "titles",
    "note": "'FOCUS' in BoldPixels 16 px (font-pixel grid) x3, 1 font-px outline + drop shadow, centred on a transparent canvas. Font: BoldPixels by YukiPixels, CC BY-SA 4.0"
+  },
+  {
+   "file": "perk_poacher.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_iron_lungs.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_tiki_taka.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_long_ranger.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_hothead.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_sweeper_keeper.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_second_wind.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_glass_cannon.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_nutmeg_king.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_momentum.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_lucky_boots.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "perk_wall_pass.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "perks2",
+   "note": "perk icon (v1.2); 24 art px x2. Shown at 72 px (x1.5) on cards and 24 px (= 1 art px) in the HUD"
+  },
+  {
+   "file": "camp_training.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "camp",
+   "note": "camp (between-rounds) choice icon; 32 art px x2"
+  },
+  {
+   "file": "camp_bonding.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "camp",
+   "note": "camp (between-rounds) choice icon; 32 art px x2"
+  },
+  {
+   "file": "camp_scout.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "camp",
+   "note": "camp (between-rounds) choice icon; 32 art px x2"
+  },
+  {
+   "file": "camp_market.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "camp",
+   "note": "camp (between-rounds) choice icon; 32 art px x2"
+  },
+  {
+   "file": "camp_rest.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "camp",
+   "note": "camp (between-rounds) choice icon; 32 art px x2"
+  },
+  {
+   "file": "coin_16.png",
+   "w": 16,
+   "h": 16,
+   "art_px": [
+    16,
+    16
+   ],
+   "scale": 1,
+   "group": "coin",
+   "note": "coin, 1:1 art (16 px). Use for 16 px HUD; for 24 px use coin_32 scaled 0.75 or this x1.5"
+  },
+  {
+   "file": "coin_32.png",
+   "w": 32,
+   "h": 32,
+   "art_px": [
+    16,
+    16
+   ],
+   "scale": 2,
+   "group": "coin",
+   "note": "same coin art x2"
+  },
+  {
+   "file": "heat_1.png",
+   "w": 32,
+   "h": 32,
+   "art_px": [
+    16,
+    16
+   ],
+   "scale": 2,
+   "group": "heat",
+   "note": "heat level 1/5 flame (yellow, orange, red, magenta, white-hot); 16 art px x2; shown at 24 px"
+  },
+  {
+   "file": "heat_2.png",
+   "w": 32,
+   "h": 32,
+   "art_px": [
+    16,
+    16
+   ],
+   "scale": 2,
+   "group": "heat",
+   "note": "heat level 2/5 flame (yellow, orange, red, magenta, white-hot); 16 art px x2; shown at 24 px"
+  },
+  {
+   "file": "heat_3.png",
+   "w": 32,
+   "h": 32,
+   "art_px": [
+    16,
+    16
+   ],
+   "scale": 2,
+   "group": "heat",
+   "note": "heat level 3/5 flame (yellow, orange, red, magenta, white-hot); 16 art px x2; shown at 24 px"
+  },
+  {
+   "file": "heat_4.png",
+   "w": 32,
+   "h": 32,
+   "art_px": [
+    16,
+    16
+   ],
+   "scale": 2,
+   "group": "heat",
+   "note": "heat level 4/5 flame (yellow, orange, red, magenta, white-hot); 16 art px x2; shown at 24 px"
+  },
+  {
+   "file": "heat_5.png",
+   "w": 32,
+   "h": 32,
+   "art_px": [
+    16,
+    16
+   ],
+   "scale": 2,
+   "group": "heat",
+   "note": "heat level 5/5 flame (yellow, orange, red, magenta, white-hot); 16 art px x2; shown at 24 px"
+  },
+  {
+   "file": "sig_iron_curtain.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "signatures",
+   "note": "boss signature emblem on an octagon plate (rim colour = boss accent); 24 art px x2"
+  },
+  {
+   "file": "sig_sniper.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "signatures",
+   "note": "boss signature emblem on an octagon plate (rim colour = boss accent); 24 art px x2"
+  },
+  {
+   "file": "sig_press_gang.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "signatures",
+   "note": "boss signature emblem on an octagon plate (rim colour = boss accent); 24 art px x2"
+  },
+  {
+   "file": "sig_fortress.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "signatures",
+   "note": "boss signature emblem on an octagon plate (rim colour = boss accent); 24 art px x2"
+  },
+  {
+   "file": "sig_flair.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "signatures",
+   "note": "boss signature emblem on an octagon plate (rim colour = boss accent); 24 art px x2"
+  },
+  {
+   "file": "sig_engine_room.png",
+   "w": 48,
+   "h": 48,
+   "art_px": [
+    24,
+    24
+   ],
+   "scale": 2,
+   "group": "signatures",
+   "note": "boss signature emblem on an octagon plate (rim colour = boss accent); 24 art px x2"
+  },
+  {
+   "file": "daily.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "badges",
+   "note": "Daily Run badge (calendar page + ball); 32 art px x2"
+  },
+  {
+   "file": "locker.png",
+   "w": 64,
+   "h": 64,
+   "art_px": [
+    32,
+    32
+   ],
+   "scale": 2,
+   "group": "badges",
+   "note": "locker (unlocks / collection) icon; 32 art px x2"
+  },
+  {
+   "file": "legend_star.png",
+   "w": 32,
+   "h": 32,
+   "art_px": [
+    16,
+    16
+   ],
+   "scale": 2,
+   "group": "badges",
+   "note": "legend star with laurel; 16 art px x2"
+  },
+  {
+   "file": "fx_power_trail.png",
+   "w": 96,
+   "h": 16,
+   "frames": 6,
+   "frame_w": 16,
+   "frame_h": 16,
+   "scale": 1,
+   "group": "fx",
+   "note": "fiery comet trail for a full-power shot. Head on the RIGHT (travel direction = +x): rotate to the ball's velocity, anchor the head (~x12,y8 in the frame) on the ball, loop frames at ~12-15 fps; horizontal strip, 1x pixels (same grid as in-game sprites; scale with the pitch)"
+  },
+  {
+   "file": "fx_impact.png",
+   "w": 192,
+   "h": 32,
+   "frames": 6,
+   "frame_w": 32,
+   "frame_h": 32,
+   "scale": 1,
+   "group": "fx",
+   "note": "tackle/shot impact starburst, play once at ~20 fps, centred on the contact point (16,16); frame 0 is a white flash, 4-5 are sparks flying out; horizontal strip, 1x pixels (same grid as in-game sprites; scale with the pitch)"
+  },
+  {
+   "file": "fx_coin_pop.png",
+   "w": 144,
+   "h": 24,
+   "frames": 6,
+   "frame_w": 24,
+   "frame_h": 24,
+   "scale": 1,
+   "group": "fx",
+   "note": "coin hops up, spins (face/edge/face) and sparkles; play once ~12 fps, anchor bottom centre (12,23) where the coin was earned; horizontal strip, 1x pixels (same grid as in-game sprites; scale with the pitch)"
+  },
+  {
+   "file": "title_heat_up.png",
+   "w": 320,
+   "h": 80,
+   "scale": 4,
+   "group": "titles2",
+   "note": "'HEAT UP!' in BoldPixels 16 px (font-pixel grid) x4, 1 font-px outline + drop shadow, centred on a transparent canvas. Font: BoldPixels by YukiPixels, CC BY-SA 4.0"
+  },
+  {
+   "file": "title_daily.png",
+   "w": 320,
+   "h": 80,
+   "scale": 4,
+   "group": "titles2",
+   "note": "'DAILY RUN' in BoldPixels 16 px (font-pixel grid) x4, 1 font-px outline + drop shadow, centred on a transparent canvas. Font: BoldPixels by YukiPixels, CC BY-SA 4.0"
   }
  ]
 }

@@ -83,7 +83,7 @@ export class ArcadeUI {
     const P = this.pad, held = performance.now() - ((this.downAt && this.downAt[k]) || 0), att = this.downAtt && this.downAtt[k];
     if (this.downAt) this.downAt[k] = 0;
     if (k === 'B' && P.penMode()) { P.penRelease(); return; }
-    if (k === 'B' && P.charge) P.releaseShot();
+    if (k === 'B' && P.charge) { const pw = P.power(); if (P.releaseShot() && pw >= 0.9 && pw <= 1.02 && this.lm.powerShot) this.lm.powerShot(); }
     else if (k === 'A' && att) P.pass(held > 260);
     else if (k === 'A') { clearTimeout(this.containT); if (P.containing) P.contain(false); else P.tackle(); }
   }
@@ -122,6 +122,7 @@ export class ArcadeUI {
       this.banner.textContent = txt; this.banner.className = 'arc-banner show ' + (mine ? 'good' : 'bad');
       clearTimeout(this.bT); this.bT = setTimeout(() => { this.banner.className = 'arc-banner'; }, 900);
       if (e.type === 'skillwin' && lm.speed <= 2) { lm.slowmo = 0.35; lm.zoomHold = lm.t + 0.8; }
+      if (['skillwin', 'tackle', 'intercept'].includes(e.type) && mine) { const q = E.players.find(pp => pp.p.id === e.player); if (q && lm.impact) lm.impact(q.x, q.y, e.type === 'skillwin'); }
     }
   }
 
