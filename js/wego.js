@@ -341,6 +341,7 @@ export class WegoEngine extends TacticsEngine {
     const b = this.ball;
     if (o.kind === 'shoot') { this.resolveShot(pl); return; }
     const to = o.to, lofted = o.kind === 'long';
+    if (!to || !this.players.includes(to)) { if (o.kind !== 'shoot') return; }
     const od = this.passOdds(pl, to, lofted);
     if (od.ab) { this.spend(pl, od.ab); this.fire2(pl, od.ab, to); }
     this.stats.passes[pl.side]++;
@@ -430,7 +431,8 @@ export class WegoEngine extends TacticsEngine {
         // out of the duel with the ball moved on: his planned pass / shot, or the nearest free man
         const o = att.order && ['pass', 'long', 'shoot'].includes(att.order.kind) ? att.order : null;
         const mate = this.mates(att).filter(m => !m.gk).sort((a, c) => this.passOdds(att, c).p - this.passOdds(att, a).p)[0];
-        this.queue({ k: 'call', fn: () => { this.state = 'play'; this.launch(att, o || { kind: 'pass', to: mate }); } });
+        const go = o || (mate ? { kind: 'pass', to: mate } : { kind: 'shoot' });            // nobody to find: he has a go himself
+        this.queue({ k: 'call', fn: () => { this.state = 'play'; if (this.ball.owner === att) this.launch(att, go); } });
       } else if (aPick === 'shield') {
         this.log('dribble', att.side, att, this.say(`${att.p.name} shields it from ${def.p.name}.`, `Strong! ${att.p.name} holds him off.`));
         def.stun = 0.6; this.anim(att, 'shield_loop'); this.queue({ k: 'wait', wait: 0.5, fn: null });
