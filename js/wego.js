@@ -435,6 +435,8 @@ export class WegoEngine extends TacticsEngine {
     who.order = { kind: 'hold' };
   }
 
+  // back to kick-off positions at a jog; anyone not there yet carries on while you plan (no teleports)
+  walkAll() { this.queue({ k: 'run', moves: this.players.slice(), calm: true, noSnap: true, max: 3.5 }); }
   // a kick-off: the ball goes straight to the taker's feet (the next frame draws it there, no slide from the net)
   kickoff(...a) { super.kickoff(...a); const b = this.ball, o = b.owner; if (o) { b.x = o.x + this.dirOf(o.side) * 0.5; b.y = o.y; b.fly = null; this.recv = null; } }
   // the ball changes hands without teleporting: close enough and it is at his feet, otherwise it rolls to him
@@ -739,9 +741,24 @@ export class WegoEngine extends TacticsEngine {
         if (this.state === 'play' && pl.order && pl.order.kind && !scripted) this.drainStamina(pl, dt);
         this.move(pl, dt, pl.urg || 0.6);
       }
+    this.separate(dt);
     this.scriptBall(dt);
     this.stepRecv(dt);
     this.runScript(dt);
+  }
+  // bodies don't stack: anyone closer than a body-width is eased apart (a tackle's lunge and a face-off excepted)
+  separate(dt) {
+    const P = this.players, R = 0.65, k = Math.min(1, dt * 10);
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+      const a = P[i], b = P[j];
+      if (a.lunge || b.lunge || a.diveFly || b.diveFly) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy);
+      if (d >= R) continue;
+      const ux = d > 1e-3 ? dx / d : (i % 2 ? 1 : -1), uy = d > 1e-3 ? dy / d : 0, push = (R - d) * 0.5 * k;
+      // the man on the ball holds his line; the other steps round him
+      const wa = this.ball.owner === a ? 0.1 : this.ball.owner === b ? 0.9 : 0.5, wb = 1 - wa;
+      a.x -= ux * push * 2 * wa; a.y -= uy * push * 2 * wa; b.x += ux * push * 2 * wb; b.y += uy * push * 2 * wb;
+    }
   }
   // the ball at a carrier's feet: led in the direction he is going, turned smoothly (no flicking side to side when
   // he slows or shuffles)

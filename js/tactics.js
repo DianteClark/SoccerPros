@@ -334,7 +334,9 @@ export class TacticsEngine extends Engine {
   fire2(pl, a, other) {                                // an ability's moment: logged, and a close-up if it is A/S tier
     this.useAb(pl, a);
     this.log('ability', pl.side, pl, `${pl.p.name}: ${a.name}!`, { ability: a.id, tier: a.tier, abType: a.type, evo: a.evo || 0 });
-    if (!this.instant && a.move && (a.tier !== 'B')) this.queue({ k: 'cut', pl, a, other });
+    // a close-up for the big ones: every S, an A the first time that player uses it this match (no cut-in fatigue)
+    pl.cutSeen = pl.cutSeen || new Set();
+    if (!this.instant && a.move && (a.tier === 'S' || (a.tier === 'A' && !pl.cutSeen.has(a.id) && (this.cutsA || 0) < 3))) { pl.cutSeen.add(a.id); if (a.tier === 'A') this.cutsA = (this.cutsA || 0) + 1; this.queue({ k: 'cut', pl, a, other }); }
   }
   spend(pl, a) { pl.spirit = Math.max(0, pl.spirit - TIERS[a.tier].cost); pl.abT = this.clock; }
 
@@ -530,7 +532,7 @@ export class TacticsEngine extends Engine {
         for (const p of S.moves) { p.urg = S.walk ? 0.55 : S.calm ? 0.75 : 1; }
         S.until = () => S.moves.every(p => hyp(p.x - p.tx, p.y - p.ty) < 0.4) && !b.fly;
         S.max = S.walk ? 7 : 4;
-        S.end = () => { for (const p of S.moves) { p.urg = 0.6; if (hyp(p.x - p.tx, p.y - p.ty) > 0.4) { p.x = p.tx; p.y = p.ty; } } };
+        S.end = () => { for (const p of S.moves) { p.urg = 0.6; if (!S.noSnap && hyp(p.x - p.tx, p.y - p.ty) > 0.4) { p.x = p.tx; p.y = p.ty; } } };
         break;
       }
       case 'kick': {
@@ -606,7 +608,7 @@ export class TacticsEngine extends Engine {
             if (S.onArrive) { const f = S.onArrive; S.onArrive = null; f(); }   // the moment it gets there: announce it
             if (S.result === 'goal') {
               // into the net: the celebration (no scoring here: the rules already counted it)
-              b.fly = null; b.vx = d * 6; b.vy = 0; b.z = 0.5; b.vz = 0; b.dead = true; b.inNet = P.side; b.shot = null;
+              b.fly = null; b.vx = d * 2.4; b.vy = 0; b.z = 0.5; b.vz = 0; b.dead = true; b.inNet = P.side; b.shot = null;   // it dies in the net, not behind it
               if (!S.pen) {                                   // a penalty in a shootout: no full celebration every kick
                 this.pendingGoal = { side: P.side, t: 3.8, t0: 3.8, scorer: P };
                 if (!this.instant) this.highlight = this.highlight || { kind: 'celebrate', player: P };

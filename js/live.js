@@ -334,7 +334,7 @@ export class LiveMatch {
     const cd = (a, c) => Math.hypot(...KIT_COLOURS[a].map((v, i) => v - KIT_COLOURS[c][i]));
     const hk = home.kit, ak = away.kit;
     let awayLook = away;
-    if (cd(hk.jersey, ak.jersey) < 140) {
+    if (cd(hk.jersey, ak.jersey) < 160 || (cd(hk.jersey, ak.jersey) < 220 && cd(hk.shorts, ak.shorts) < 90)) {
       const alt = [ak.trim, 2, 3, 4, 8, 0, 1].find(j => cd(j, hk.jersey) >= 140 && cd(j, hk.trim) >= 60) ?? 2;
       const trim = cd(ak.jersey, alt) >= 100 ? ak.jersey : (alt === 3 ? 2 : 3);
       awayLook = { ...away, id: away.id + ':alt', kit: { ...ak, jersey: alt, trim, shorts: alt, sock: alt } };
@@ -456,7 +456,7 @@ export class LiveMatch {
       for (const d of ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']) {
         for (let f = 0; f < A.run.frames; f++) jobs.push(this.load(A.run, d, f, cast));
         for (let f = 0; f < A.idle.frames; f++) jobs.push(this.load(A.idle, d, f, cast));
-        for (const g of [A.jog, A.walk, A.sprint, A.dribble, A.backpedal, A.jockey, A.stunned, A.turn_L, A.turn_R, A.sprint_turn, A.sprint_turn_right, this.L.shield, A.solo_charge, this.L.idle_look_around, A.gk_rush_out, this.L.chase_recover, A.slide_tackle, A.tackled, this.L.whiff_lunge, this.L.dash_burst, A.run_stop, A.trap, this.L.pass, this.L.shield_walk]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
+        for (const g of [A.jog, A.walk, A.sprint, A.dribble, A.backpedal, A.jockey, A.stunned, A.turn_L, A.turn_R, A.sprint_turn, A.sprint_turn_right, this.L.shield, A.solo_charge, this.L.idle_look_around, A.gk_rush_out, this.L.chase_recover, A.slide_tackle, A.tackled, this.L.whiff_lunge, this.L.dash_burst, A.run_stop, A.jog_stop, A.trap, this.L.pass, this.L.shield_walk]) if (g) for (let f = 0; f < g.frames; f++) jobs.push(this.load(g, d, f, cast));
       }
       await Promise.all(jobs);
       progress && progress(++n / all.length);
@@ -468,6 +468,31 @@ export class LiveMatch {
       setTimeout(() => nesPrefetch(first.concat(rest), looks), 300); }
     // warm kicks in the background
     for (const cast of all.slice(0, 22)) for (const d of ['E', 'W', 'SE', 'NE', 'SW', 'NW']) for (let f = 0; f < A.kick.frames; f++) this.req(A.kick, d, f, cast);
+  }
+
+  // a shot is in the air and the engine already knows how it ends: dress the frames that are about to play (the
+  // celebration, the keeper's reaction) now, so they don't pop in a few frames late
+  warmAhead() {
+    // the plan says what the man on the ball will do: dress those strikes (toward their target) as the phase starts
+    const E0 = this.E;
+    if (E0.state === 'play' && this._warmPhase !== E0.phaseNo && E0.hold && E0.hold.order) {
+      this._warmPhase = E0.phaseNo;
+      const H = E0.hold, o = H.order, L = this.lookOf(H);
+      const names = o.kind === 'pass' ? ['short_pass', 'driven_pass', 'trivela_pass'] : o.kind === 'long' ? ['lofted_pass', 'cross', 'rabona_cross'] : o.kind === 'shoot' || (o.then && o.then.kind === 'shoot') ? ['powershot', 'placed_shot', 'knuckleball_shot', 'finesse_curler'] : [];
+      const tx = o.to ? o.to.x : E0.goalX ? E0.goalX(H.side) : H.x, ty = o.to ? o.to.y : WID / 2;
+      const d = dirFromVec((tx - H.x) * PX, (ty - H.y) * PY);
+      for (const n of names) { const a = this.L && this.L[n]; if (a) for (let f = 0; f < a.frames; f++) this.req(a, d, f, L.cast); }
+    }
+    const S = this.E.scripts && this.E.scripts[0];
+    if (!S || S.k !== 'shot' || S._warm) return;
+    S._warm = true;
+    const E = this.E, P = S.from, gk = E.keeper && E.keeper(1 - P.side), warm = (pl, a, dirs) => { if (!pl || !a) return; const L = this.lookOf(pl); for (const d of dirs) for (let f = 0; f < a.frames; f++) this.req(a, d, f, L.cast); };
+    if (S.result === 'goal') {
+      if (!this.celPick || this.celPick.g !== 'pre') this.celPre = this.A[CELEB[Math.floor(Math.random() * CELEB.length)]] || null;
+      for (const pl of E.players) if (pl.side === P.side) warm(pl, this.celPre, [P.side ? 'SW' : 'SE']);
+      for (const k of ['rally_clap', 'cel_shush', 'cel_backflip']) for (const pl of E.players.filter(q => q.side !== P.side).slice(0, 3)) warm(pl, this.L[k], ['E', 'W']);
+      warm(gk, this.L.gk_kick_post, ['E', 'W']);
+    } else if (S.result === 'save') for (const k of ['gk_save_roar', 'gk_catch_chest', 'gk_fingertip_topcorner_R', 'gk_fingertip_topcorner_L', 'gk_flight_low_R', 'gk_flight_low_L']) warm(gk, this.L[k] || this.A[k], ['E', 'W']);
   }
 
   // size the canvas to the screen: whole device pixels per game pixel (crisp), ~380-440 game px tall
@@ -609,6 +634,7 @@ export class LiveMatch {
     if (this.cv && !this.cv.isConnected && this.t > 1) { this.stop(); return; }   // navigated away
     const dt = Math.max(0, Math.min(0.05, (ts - this.last) / 1000)); this.last = Math.max(ts, this.last);
     this.update(dt);
+    this.warmAhead();
     this.draw();
     if (this.E.done && !this.doneFired) {
       this.doneT = (this.doneT || 0) + dt;
@@ -912,7 +938,7 @@ export class LiveMatch {
       const pl = E.pendingGoal.scorer, L = this.lookOf(pl);
       const egoGoal = pl.egoT != null && E.clock - pl.egoT < 90 && this.L.cel_ego_pose;
       if (this.celPick && this.celPick.g !== E.pendingGoal) this.celPick = null;
-      const a = (this.celPick || (this.celPick = { g: E.pendingGoal, a: egoGoal ? this.L.cel_ego_pose : this.A[CELEB[Math.floor(Math.random() * CELEB.length)]] })).a;
+      const a = (this.celPick && this.celPick.g === E.pendingGoal ? this.celPick : (this.celPick = { g: E.pendingGoal, a: egoGoal ? this.L.cel_ego_pose : this.celPre || this.A[CELEB[Math.floor(Math.random() * CELEB.length)]] })).a;
       // a standing pose waits until he has pulled up (a slide or a run plays straight away)
       if (this.celPick.w == null) this.celPick.w = this.t;
       const ready = !a || /slide|cartwheel|airplane|knee/.test(a.name || '') || Math.hypot(pl.vx, pl.vy) < 1.4 || this.t - this.celPick.w > 1.2;
@@ -1181,7 +1207,7 @@ export class LiveMatch {
     else if (name === 'keeperthrow') { a = A.keeper_throw || A.kick; const s = Math.hypot(b.vx, b.vy); if (s > 1) dir = dirFromVec(b.vx * PX, b.vy * PY); }
     else if (name === 'throw') { a = A.throw_in && A.throw_in.actors.length === 1 ? A.throw_in : A.kick; dir = pl.y < WID / 2 ? 'S' : 'N'; }
     else if (name === 'slide_tackle') { a = A.slide_tackle; const s = Math.hypot(pl.vx, pl.vy); if (s > 0.5) dir = dirFromVec(pl.vx * PX, pl.vy * PY); }
-    else if (name === 'fall') { a = A.tackled || A.fall; next = pl.injured ? (A.side_roll || null) : A.get_up; }
+    else if (name === 'fall' || name === 'tackled') { a = A.tackled || A.fall; next = pl.injured ? (A.side_roll || null) : A.get_up; }
     else if (name === 'dive') {
       // dives are relative to the keeper's facing (E for home, W for away): facing E, 'right' is screen-down
       dir = this.E.dirOf(pl.side) > 0 ? 'E' : 'W';
@@ -1259,7 +1285,7 @@ export class LiveMatch {
     const placed = RS && Math.hypot(b.x - RS.spot[0], b.y - RS.spot[1]) < 1.5;
     let ax, ay;
     if (RS && placed) { ax = RS.spot[0]; ay = RS.spot[1]; this.cvx *= 0.8; this.cvy *= 0.8; }
-    else if (E.pendingGoal && E.pendingGoal.scorer && E.pendingGoal.t > 1.4) { const sc = E.pendingGoal.scorer; ax = (sc.x + b.x) / 2; ay = (sc.y + by) / 2; }   // the celebration, ball still in shot
+    else if (E.pendingGoal && E.pendingGoal.scorer && E.pendingGoal.t > 1.4) { const sc = E.pendingGoal.scorer; ax = sc.x * 0.8 + b.x * 0.2; ay = sc.y * 0.8 + by * 0.2; }   // stay with the scorer: that's where the celebration is   // the celebration, ball still in shot
     else if (this.spot && this.zoomFm && this.speed <= 2) { ax = this.zoomFm[0]; ay = this.zoomFm[1]; }          // a close-up: frame the subject with the ball
     else if (b.owner) { ax = b.x + b.owner.vx * 0.45 + (this.atkBias || 0); ay = by + b.owner.vy * 0.3; }
     else { const lead = Math.min(1, 9 / Math.max(9, Math.hypot(this.cvx, this.cvy))); ax = b.x + this.cvx * 0.32 * lead; ay = by + this.cvy * 0.22 * lead; }
@@ -1536,6 +1562,14 @@ export class LiveMatch {
     if (AU && L.pl) AU(L, L.mode ? 'mode' : 'loco', a.name, f, !ok);
   }
 
+  // a thin team-coloured ring under each player (broadcast style): you can tell the sides apart at a glance
+  teamRing(g, pl, X, Y) {
+    const k = this.kitTeam[pl.side] && this.kitTeam[pl.side].kit; if (!k) return;
+    const lum = c3 => 0.3 * c3[0] + 0.59 * c3[1] + 0.11 * c3[2], green = c3 => c3[1] > c3[0] + 30 && c3[1] > c3[2] + 30;   // must read on dark kits and on grass
+    const c = this._ringCol || (this._ringCol = [0, 1].map(sd => { const kk = this.kitTeam[sd].kit; let rgbv = KIT_COLOURS[kk.jersey]; if (lum(rgbv) < 90 || green(rgbv)) rgbv = KIT_COLOURS[kk.trim]; if (lum(rgbv) < 90 || green(rgbv)) rgbv = [235, 235, 235]; return `rgb(${rgbv[0]},${rgbv[1]},${rgbv[2]})`; }));
+    g.fillStyle = pl === this.E.ball.owner ? '#ffe14d' : c[pl.side];
+    g.fillRect(X - 7, Y - 3, 14, 1); g.fillRect(X - 7, Y + 2, 14, 1); g.fillRect(X - 9, Y - 2, 2, 4); g.fillRect(X + 7, Y - 2, 2, 4);
+  }
   shadow(g, X, Y, w = 9) {
     g.fillStyle = '#0000004a';
     g.fillRect(X - w + 2, Y - 2, 2 * w - 4, 4); g.fillRect(X - w, Y - 1, 2 * w, 2);
@@ -1730,7 +1764,7 @@ export class LiveMatch {
     if (W.snow && this.wxTile(g, 'snowfall', 128, 128, 16, 110, 0.9, [0, 0], [6, 0]) && this.wxTile(g, 'snowfall', 128, 128, 16, 110, 0.6, [64, 40], [-4, 0])) W._snowArt = true;
     if (W.heat) this.wxTile(g, 'heat_shimmer', 128, 64, 6, 100, 0.6);
     if (W.fog) { const im = this.wxImg('fog_band'); if (im) { g.save(); g.imageSmoothingEnabled = false; const f = Math.floor(this.t * 5) % 4;
-      for (let i = 0; i < 3; i++) { const y = Math.round(VHp * (0.12 + i * 0.32)), sxo = -(((i * 90 + this.t * (4 + i * 2)) % 512) + 512) % 512; g.globalAlpha = 0.5;
+      W._fogArt = true; for (let i = 0; i < 3; i++) { const y = Math.round(VHp * (0.12 + i * 0.32)), sxo = -(((i * 90 + this.t * (4 + i * 2)) % 512) + 512) % 512; g.globalAlpha = 0.28;
         for (let x = sxo; x < VWp; x += 512) g.drawImage(im, f * 256, 0, 256, 64, x, y, 512, 128); }
       g.restore(); } }
     if (W.night) {
@@ -1765,11 +1799,9 @@ export class LiveMatch {
       g.restore();
     }
     // fog: drifting bands that thicken with distance from the camera centre
-    if (W.fog) {
-      const gr = g.createLinearGradient(0, 0, 0, VHp); gr.addColorStop(0, 'rgba(220,228,236,0.42)'); gr.addColorStop(0.5, 'rgba(220,228,236,0.16)'); gr.addColorStop(1, 'rgba(220,228,236,0.34)');
+    if (W.fog) {                                    // a light haze at the edges of view (the art bands do the rest): players stay readable
+      const a = W._fogArt ? 0.6 : 1, gr = g.createLinearGradient(0, 0, 0, VHp); gr.addColorStop(0, `rgba(220,228,236,${0.22 * a})`); gr.addColorStop(0.5, 'rgba(220,228,236,0)'); gr.addColorStop(1, `rgba(220,228,236,${0.18 * a})`);
       g.fillStyle = gr; g.fillRect(0, 0, VWp, VHp);
-      g.fillStyle = 'rgba(235,240,245,0.10)';
-      for (let i = 0; i < 5; i++) { const y = ((i * 97 + this.t * 6) % (VHp + 60)) - 30; g.fillRect(((this.t * 9 + i * 140) % (VWp + 200)) - 200, y, 260, 22); }
     }
     // cold: breath puffs from players who are running
     if (W.cold && !W.dome) {
@@ -1928,7 +1960,7 @@ export class LiveMatch {
     const behind = it => { const x = it.pl ? it.pl.x : it.o ? it.o.x : it.ball ? b.x : 50; return x < -0.05 || x > LEN + 0.05; };
     const order = this.goalArt ? [...items.filter(behind), { goals: true }, ...items.filter(it => !behind(it))] : items;
     if (!this.fxShadows) {
-      for (const pl of E.players) { const La = this.look.get(pl), ac = La && La.act; if (ac && ac.a.shadow_hidden && ac.a.shadow_hidden.includes(ac.f)) continue; this.shadow(g, Math.round(sx(pl.x) + ((La && La.sepX) || 0) - ox), Math.round(sy(pl.y) - oy)); }
+      for (const pl of E.players) { const La = this.look.get(pl), ac = La && La.act; if (ac && ac.a.shadow_hidden && ac.a.shadow_hidden.includes(ac.f)) continue; const X = Math.round(sx(pl.x) + ((La && La.sepX) || 0) - ox), Y = Math.round(sy(pl.y) - oy); this.shadow(g, X, Y); this.teamRing(g, pl, X, Y); }
       for (const o of this.refs) this.shadow(g, Math.round(sx(o.x) - ox), Math.round(sy(o.y) - oy));
     }
     const R = E.restart;
