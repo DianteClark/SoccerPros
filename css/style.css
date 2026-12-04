@@ -428,3 +428,12 @@ select { max-width: 100%; }
 .tacbar button.on { outline: 2px solid #ffe14d; }
 .tacbar button.hot { background: #8a2b2f; }
 .tactip { position: fixed; top: max(44px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 39; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; white-space: nowrap; }
+/* simultaneous turns: plan timer and the clash face-off */
+.tactimer { position: fixed; top: max(36px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 34vw; height: 4px; background: rgba(0,0,0,0.5); border-radius: 2px; z-index: 39; pointer-events: none; }
+.tactimer > div { height: 100%; background: #3ecf6e; border-radius: 2px; transition: width 0.1s linear; }
+.tactimer.low > div { background: #e5484d; }
+.faceoff { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45; background: rgba(8,12,20,0.92); border: 2px solid #ffe14d; border-radius: 8px; padding: 8px 10px; text-align: center; }
+.faceoff .facehead { font-size: 13px; color: #ffe14d; margin-bottom: 6px; letter-spacing: 1px; }
+.faceoff .facerow { display: flex; gap: 8px; }
+.faceoff .facebtn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 78px; padding: 6px 8px; }
+.faceoff .facebtn b { font-size: 13px; } .faceoff .facebtn span { font-size: 14px; } .faceoff .facebtn i { font-size: 9px; opacity: 0.7; font-style: normal; }

@@ -317,3 +317,13 @@ export function table(world) {
   }
   return Object.values(rows).sort((x, y) => y.Pts - x.Pts || (y.GF - y.GA) - (x.GF - x.GA) || y.GF - x.GF);
 }
+
+// every match is 7v7: a team's match-day seven (its own 7-a-side shape, best fits picked), the club squad untouched
+export const SEVEN = ['2-3-1', '3-2-1', '2-2-2'];
+export function as7(t) {
+  if (t.lineup && t.lineup.length === 7 && SEVEN.includes(t.formation)) return t;
+  if ((t.players || []).length < 7 || (t.lineup && t.lineup.length < 7)) return t;      // the Academy's small-sided rungs keep their own size
+  const c = { ...t, formation: SEVEN.includes(t.seven) ? t.seven : '2-3-1' };
+  autoLineup(c);
+  return c;
+}

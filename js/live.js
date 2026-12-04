@@ -7,6 +7,7 @@ import { MOVE_CAT, prettyMove, KIT_COLOURS, RNG } from './data.js';
 import { EGO, SSS } from './ego.js';
 import { ARENAS } from './engine.js';
 import { TacticsEngine } from './tactics.js';
+import { WegoEngine } from './wego.js';
 import { Engine, LEN, WID, GOAL_W, GOAL_H, TIME_SCALE, BOX_D, BOX_HW, SIX_D, SIX_HW, PEN_D, CIRCLE_R, setPitch, sizeOf } from './engine.js';
 import { MatchAudio } from './audio.js';
 import { nesReady, nesAtlas, nesRef, nesLook, nesPrefetch, NES_BASE, NES_LIVE, setTint, nesTrim, nesTick, nesTouch, nesTouchAll, nesMemory, nesFlats } from './nes3.js';
@@ -319,7 +320,7 @@ export class LiveMatch {
     this.onEvent = onEvent || (() => {}); this.onDone = onDone || (() => {});
     nesTrim();                                                     // last match's recoloured sheets are not needed any more
     const eo = { human, knockout, week, deferCuts: true, weatherSeed, arena, wx, onTurn: opts.onTurn };
-    this.E = opts.tactics ? new TacticsEngine(home, away, seed, eo) : new Engine(home, away, seed, eo);
+    this.E = opts.wego ? new WegoEngine(home, away, seed, eo) : opts.tactics ? new TacticsEngine(home, away, seed, eo) : new Engine(home, away, seed, eo);
     this.week = week;
     setPitch(sizeOf(home, away));
     this.pitch = drawPitch(home, away);

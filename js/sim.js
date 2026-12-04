@@ -1,6 +1,7 @@
 // Match engine: minute-by-minute, stat-driven. Produces a result and an event log the viewer can play back.
 import { RNG, formationRoles, ROLE_GROUP, unlockedMoves, prettyMove } from './data.js';
-import { runTacticsHeadless } from './tactics.js';
+import { runWegoHeadless } from './wego.js';
+import { as7 } from './data.js';
 
 const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 
@@ -39,9 +40,9 @@ function pickMove(r, p, cat, flashy = 0.5) {
   return r() < flashy ? ms[ms.length - 1 - Math.floor(r() * Math.min(3, ms.length))] : r.pick(ms);
 }
 
-// every fixture is played out by the turn-based engine (AI on both sides, no playback): one game, one set of rules
+// every fixture is played 7v7 by the simultaneous-turn engine (AI on both sides, no playback): one game, one set of rules
 export function simulate(home, away, seed, { detail = true } = {}) {
-  const e = runTacticsHeadless(home, away, seed);
+  const e = runWegoHeadless(as7(home), as7(away), seed);
   const res = e.result();
   const byId = id => home.players.find(p => p.id === id) || away.players.find(p => p.id === id);
   for (const g of res.scorers) { if (g.id != null && byId(g.id)) byId(g.id).goals++; if (g.assist != null && byId(g.assist)) byId(g.assist).assists++; }

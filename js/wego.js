@@ -1,0 +1,416 @@
+// Simultaneous turns ("we-go"): both sides plan every player in secret, then the phase plays out in real time on the
+// live bodies. Who gets where first decides interceptions and duels; a clash (carrier meets a defender) is a face-off
+// with a rock-paper-scissors read on top of the stats and abilities. Grid helpers, odds and the playback scripts
+// come from the turn-based engine (tactics.js).
+import { TacticsEngine } from './tactics.js';
+import { LEN, WID, GOAL_W } from './engine.js';
+import { TIERS } from './abilities.js';
+
+const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---- tuning knobs (the design spec's table): one place to change numbers after a playtest
+export const KNOBS = {
+  PLAY: 3.0,            // seconds of real-time play per phase
+  PHASES: 12,           // phases per half (club 7v7)
+  PLAN_T: 30,           // plan timer, seconds (full team)
+  CLASH_R: 1.6,         // metres: carrier and defender this close = a clash
+  MAX_CLASH: 2,         // clashes per phase
+  READ: 0.2,            // a correct read in a clash
+  STAT_K: 0.01,         // clash odds per stat point
+  AI_READ: 0.6,         // how often the AI reads you right
+  WINDUP: 0.3,
+  CLASH_T: 8,           // seconds to pick in a face-off          // seconds before a pass / shot leaves the boot
+};
+// attacker: dribble / shield / release; defender: tackle / jockey / block -> +1 attacker read right, -1 defender did
+export const RPS = {
+  dribble: { jockey: 1, tackle: -1, block: 0 },
+  shield: { tackle: 1, jockey: -1, block: 0 },
+  release: { tackle: 1, block: -1, jockey: 0 },
+};
+export const ATT_MOVES = ['dribble', 'shield', 'release'], DEF_MOVES = ['tackle', 'jockey', 'block'];
+
+export class WegoEngine extends TacticsEngine {
+  // the turn-based constructor calls startTurn(0): here that opens the first plan phase
+  startTurn() { this.beginPlan(); }
+  get K() { return this.knobs || KNOBS; }
+  phasesPerHalf() { return this.phasesHalf || this.K.PHASES; }
+
+  // ------------------------------------------------------------------ plan phase
+  beginPlan() {
+    if (this.done) return;
+    this.state = 'plan';
+    this.phaseNo = this.phaseNo || 0;
+    this.plans = [new Map(), new Map()];
+    for (const p of this.players) { p.order = null; p.clashed = -1; p.tried = false; }
+    const k = this.phaseNo % this.phasesPerHalf();
+    this.clock = (this.half === 1 ? 0 : 2700) + k * (2700 / this.phasesPerHalf());
+    if (this.hold) this.stats.poss[this.hold.side] += 1;
+    for (const p of this.players) p.spirit = Math.min(100, p.spirit + 3);
+    this.planStart = this.rt || 0;
+    // the AI writes its plan now (hidden); a human side plans through the UI and calls submit()
+    for (const side of [0, 1]) if (side !== this.human) this.aiPlan(side);
+    if (this.human < 0 || this.instant) this.startPlay();
+  }
+  // a human side's order for one player (validated); null clears it (back to his default job)
+  setOrder(pl, o) {
+    if (this.state !== 'plan' || pl.side !== this.human) return false;
+    if (o && !this.validOrder(pl, o)) return false;
+    if (o) this.plans[pl.side].set(pl, o); else this.plans[pl.side].delete(pl);
+    return true;
+  }
+  validOrder(pl, o) {
+    const carrier = this.hold === pl;
+    switch (o.kind) {
+      case 'move': case 'dribble': return (o.kind === 'dribble') === carrier && this.reach(pl).some(q => q[0] === o.c && q[1] === o.r);
+      case 'pass': case 'long': return carrier && o.to && o.to.side === pl.side && o.to !== pl;
+      case 'shoot': return carrier;
+      case 'press': return !carrier && this.hold && this.hold.side !== pl.side;
+      case 'mark': return !carrier && o.who && o.who.side !== pl.side;
+      case 'zone': return !carrier && o.c != null;
+      case 'hold': return true;
+    }
+    return false;
+  }
+  submit() {
+    if (this.state !== 'plan') return;
+    const side = this.human;
+    if (side >= 0) { const def = this.aiOrders(side); for (const [p, o] of def) if (!this.plans[side].has(p)) this.plans[side].set(p, o); }
+    this.startPlay();
+  }
+  planLeft() { return Math.max(0, this.K.PLAN_T - ((this.rt || 0) - (this.planStart || 0))); }
+
+  // ------------------------------------------------------------------ AI planning (also every player's default job)
+  aiPlan(side) { for (const [p, o] of this.aiOrders(side)) this.plans[side].set(p, o); }
+  aiOrders(side) {
+    const out = new Map(), H = this.hold, mine = this.players.filter(p => p.side === side);
+    const used = new Set();
+    const claim = (c, r) => { used.add(c + ',' + r); };
+    const freeFor = (c, r) => this.free(c, r) && !used.has(c + ',' + r);
+    if (H && H.side === side) {
+      // the man on the ball: shoot, pass or carry it, whichever is worth most
+      const so = this.shotOdds(H), cur = this.value(side, H.c, H.r);
+      let best = { ev: so.p * 1.6 - (so.p < 0.08 ? 1 : 0), o: { kind: 'shoot' } };
+      for (const m of this.mates(H)) for (const lofted of [false, true]) {
+        if (lofted && this.cdist(H, m) < 3) continue;
+        const od = this.passOdds(H, m, lofted), v = this.value(side, m.c, m.r) - cur;
+        const ev = od.p * (v + 0.05) - (1 - od.p) * (0.45 + this.danger(side, H.c, H.r));
+        if (ev > best.ev) best = { ev, o: { kind: lofted ? 'long' : 'pass', to: m } };
+      }
+      for (const [c, r] of this.reach(H)) {
+        const rk = this.dribbleRisk(H, this.pathTo(H, c, r)), v = this.value(side, c, r) - cur;
+        const ev = rk.keep * v - (1 - rk.keep) * (0.45 + this.danger(side, H.c, H.r)) + this.shotOdds({ ...H, c, r }).p * 0.4;
+        if (ev > best.ev) best = { ev, o: { kind: 'dribble', c, r } };
+      }
+      if (best.o.kind === 'dribble') claim(best.o.c, best.o.r);
+      out.set(H, best.o);
+      // runners into space ahead; the rest support at an angle
+      const others = mine.filter(p => p !== H && !p.gk).sort((a, b) => this.fwd(side, b.c) - this.fwd(side, a.c));
+      others.forEach((p, i) => {
+        const cells = this.reach(p).filter(([c, r]) => freeFor(c, r));
+        const score = ([c, r]) => (i < 2 ? -this.fwd(side, c) * 1.2 : hyp(c - H.c - this.dirOf(side) * 1, r - (H.r + (p.r < H.r ? -1 : 1) * 1.5)))
+          + this.opps(p).filter(o => Math.max(Math.abs(o.c - c), Math.abs(o.r - r)) <= 1).length * 1.5;
+        cells.sort((a, b) => score(a) - score(b));
+        if (cells[0]) { claim(...cells[0]); out.set(p, { kind: 'move', c: cells[0][0], r: cells[0][1] }); } else out.set(p, { kind: 'hold' });
+      });
+    } else if (H) {
+      // out of possession: the nearest presses, the next screens the lane, the rest mark the most dangerous men
+      const ds = mine.filter(p => !p.gk).sort((a, b) => this.cdist(a, H) - this.cdist(b, H));
+      if (ds[0]) out.set(ds[0], { kind: 'press' });
+      if (ds[1]) { const c = clamp(H.c - this.dirOf(H.side), 0, this.C - 1); out.set(ds[1], { kind: 'zone', c, r: H.r }); }
+      const threats = this.players.filter(o => o.side !== side && !o.gk && o !== H).sort((a, b) => this.toGoal(a.side, a.c, a.r) - this.toGoal(b.side, b.c, b.r));
+      for (const d of ds.slice(2)) {
+        const t = threats.find(o => ![...out.values()].some(q => q.kind === 'mark' && q.who === o));
+        out.set(d, t ? { kind: 'mark', who: t } : { kind: 'hold' });
+      }
+    } else for (const p of mine) out.set(p, { kind: 'hold' });
+    const gk = mine.find(p => p.gk); if (gk && !out.has(gk)) out.set(gk, { kind: 'hold' });
+    return out;
+  }
+
+  // ------------------------------------------------------------------ play phase (real time)
+  startPlay() {
+    this.state = 'play'; this.playT = 0; this.clashN = 0; this.act = null;
+    for (const side of [0, 1]) for (const [p, o] of this.plans[side]) p.order = o;
+    const H = this.hold, o = H && H.order;
+    if (H && o && (o.kind === 'pass' || o.kind === 'long' || o.kind === 'shoot')) this.act = { t: this.K.WINDUP, pl: H, o };
+    if (this.onPlay) this.onPlay();
+  }
+  reachOf(o) { return 0.75 + (o.s.defense || 60) / 220 + (o.order && o.order.kind === 'zone' ? 0.45 : 0); }
+  zoneR(o) { return (1 + clamp(((o.s.defense || 60) - 60) / 60, 0, 0.5)) * Math.min(this.cw, this.ch); }
+  target(pl) {
+    const o = pl.order, b = this.ball, H = this.hold;
+    if (!o || o.kind === 'hold') return this.centre(pl.c, pl.r);
+    switch (o.kind) {
+      case 'move': case 'dribble': return this.centre(o.c, o.r);
+      case 'press': { const c = b.owner; return c && c.side !== pl.side ? [c.x + c.vx * 0.35, c.y + c.vy * 0.35] : H ? [H.x, H.y] : [pl.x, pl.y]; }   // hunt him down
+      case 'mark': { const w = o.who, d = this.dirOf(w.side); return [w.x - d * 1.2, w.y]; }
+      case 'zone': {
+        const [zx, zy] = this.centre(o.c, o.r), R = this.zoneR(pl);
+        const bx = b.owner ? b.owner.x : b.x, by = b.owner ? b.owner.y : b.y;
+        return hyp(bx - zx, by - zy) < R ? [bx, by] : [zx, zy];          // anything entering his zone, he goes for
+      }
+    }
+    return [pl.x, pl.y];
+  }
+  playStep(dt) {
+    const b = this.ball, K = this.K;
+    this.playT += dt;
+    for (const pl of this.players) {
+      const [tx, ty] = this.target(pl);
+      pl.tx = clamp(tx, 0.5, LEN - 0.5); pl.ty = clamp(ty, 0.5, WID - 0.5);
+      const ok = pl.order && pl.order.kind;
+      pl.urg = ok === 'press' || ok === 'zone' ? 1 : ok === 'mark' ? 0.95 : ok === 'dribble' ? 0.9 : 0.85;
+    }
+    // the man on the ball plays it after his wind-up
+    if (this.act && b.owner !== this.act.pl) this.act = null;                      // lost it before he could play it
+    if (this.act && this.playT >= this.act.t) { const a = this.act; this.act = null; this.launch(a.pl, a.o); return; }
+    // a pass on its way: anyone who gets to its path in time can cut it out
+    if (b.fly && b.flight && b.flight.kind !== 'shot' && b.z < 1.3) {
+      for (const o of this.players) {
+        if (o.side === b.flight.from.side || o.tried || o.gk) continue;
+        if (hyp(o.x - b.x, o.y - b.y) > this.reachOf(o)) continue;
+        o.tried = true;
+        const F = b.flight, ps = F.from.s.pass || 60;
+        const q = clamp(0.28 + ((o.s.defense || 60) - ps) / 150 + (o.order && o.order.kind === 'zone' ? 0.15 : 0) - (F.kind === 'long' ? 0.1 : 0), 0.05, 0.8);
+        if (this.r() < q) {
+          b.fly = null; b.flight = null; b.owner = o; b.last = o; this.hold = o;
+          o.face = [F.from.x - o.x, F.from.y - o.y]; this.anim(o, b.z > 0.9 ? 'header_defend' : 'intercept');
+          this.log('intercept', o.side, o, this.say(`${o.p.name} steps in and cuts it out!`, `Read it! ${o.p.name} intercepts.`));
+          this.gainSpirit(o, 8);
+          break;
+        }
+      }
+    }
+    // the carrier runs into a defender: a clash
+    const H = b.owner;
+    if (H && !b.fly && this.clashN < K.MAX_CLASH && H.clashed !== this.phaseNo && !this.act) {
+      const o = this.opps(H).filter(q => (!q.gk || this.inBox(q.side, ...this.cellOf(H.x, H.y))) && q.clashed !== this.phaseNo && q.stun <= 0)
+        .sort((a, c) => hyp(a.x - H.x, a.y - H.y) - hyp(c.x - H.x, c.y - H.y))[0];
+      if (o && hyp(o.x - H.x, o.y - H.y) < K.CLASH_R) { this.startClash(H, o); return; }
+    }
+    if (this.playT >= K.PLAY && !b.fly && !this.scripts.length) this.endPlay();
+  }
+  launch(pl, o) {
+    const b = this.ball;
+    if (o.kind === 'shoot') { this.resolveShot(pl); return; }
+    const to = o.to, lofted = o.kind === 'long';
+    const od = this.passOdds(pl, to, lofted);
+    if (od.ab) { this.spend(pl, od.ab); this.fire2(pl, od.ab, to); }
+    this.stats.passes[pl.side]++;
+    // where it is aimed: just ahead of a moving receiver (his run's square); a poor pass is off by a bit
+    const [ax, ay] = to.order && (to.order.kind === 'move') ? this.centre(to.order.c, to.order.r) : [to.x, to.y];
+    const err = (1 - od.p) * (lofted ? 4 : 2.5), ang = this.r() * Math.PI * 2;
+    const tx = clamp(ax + Math.cos(ang) * err * this.r(), 0.5, LEN - 0.5), ty = clamp(ay + Math.sin(ang) * err * this.r(), 0.5, WID - 0.5);
+    const d = hyp(tx - pl.x, ty - pl.y), T = lofted ? clamp(0.6 + d / 22, 0.7, 2.0) : clamp(d / 17, 0.35, 1.6);
+    pl.face = [tx - pl.x, ty - pl.y];
+    const an = this.kickAnimName(pl, lofted ? 'cross' : 'ground', tx, ty);
+    const lead = (this.contactT && this.contactT[an]) || 0.25;
+    pl.actLead = lead; this.anim(pl, an);
+    this.assist = pl;
+    pl.pendingKick = { t: lead, t0: lead, fn: () => {
+      if (b.owner !== pl) return;
+      this.flyBall(tx, ty, T, lofted ? Math.min(6, d * 0.22) : 0.05, () => this.arrive(to, tx, ty), lofted ? 1.0 : 0);
+      b.flight = { kind: lofted ? 'long' : 'pass', from: pl, to };
+      b.last = pl; this.hold = null;
+    } };
+  }
+  // the ball lands: the intended man if he got there, otherwise whoever is nearest
+  arrive(to, x, y) {
+    const b = this.ball; b.flight = null;
+    const near = this.players.filter(p => !p.gk || this.inBox(p.side, ...this.cellOf(x, y))).sort((a, c) => hyp(a.x - x, a.y - y) - hyp(c.x - x, c.y - y));
+    const who = hyp(to.x - x, to.y - y) < 2.2 ? to : near[0];
+    b.owner = who; b.last = who; this.hold = who; who.face = [b.vx ? -b.vx : 1, -b.vy || 0];
+    this.anim(who, b.z > 1 ? 'chest' : 'trap');
+    if (who.side !== to.side) this.log('intercept', who.side, who, this.say(`${who.p.name} gets there first.`, `Loose — ${who.p.name} pounces.`));
+    else this.log('pass', who.side, this.assist, '', { to: who.p.id });
+    who.order = { kind: 'hold' };
+  }
+
+  // ------------------------------------------------------------------ clashes
+  clashOdds(att, def, aPick, dPick) {
+    const K = this.K;
+    const a = (att.s.dribble || 60) * 0.7 + (att.s.speed || 60) * 0.3, d = (def.s.defense || 60) * 0.75 + (def.s.speed || 60) * 0.25;
+    let p = 0.5 + (a - d) * K.STAT_K + (RPS[aPick][dPick] || 0) * K.READ;
+    p += (att.stamina - def.stamina) * 0.1;
+    const aab = this.abBonus(att, 'dribble'), dab = this.abBonus(def, 'defend');
+    if (aab) p += 0.05 * TIERS[aab.tier].val;
+    if (dab) p -= 0.05 * TIERS[dab.tier].val;
+    if (aab && dab) p += (TIERS[aab.tier].val - TIERS[dab.tier].val) * 0.03;
+    return { p: clamp(p, 0.12, 0.88), aab, dab };
+  }
+  aiPick(pl, moves, versus) {
+    // a good read: guess what the other man is likely to do (from his tools) and pick what beats it
+    if (this.r() < this.K.AI_READ) {
+      const theirs = versus === 'att' ? (this.r() < 0.5 ? 'dribble' : 'release') : (this.r() < 0.55 ? 'tackle' : 'jockey');
+      const beats = versus === 'att' ? DEF_MOVES.find(m => RPS[theirs][m] === -1) : ATT_MOVES.find(m => RPS[m][theirs] === 1);
+      if (beats) return beats;
+    }
+    return moves[Math.floor(this.r() * moves.length)];
+  }
+  startClash(att, def) {
+    this.state = 'clash'; this.clashN++;
+    att.clashed = def.clashed = this.phaseNo;
+    att.vx *= 0.3; att.vy *= 0.3; def.vx *= 0.3; def.vy *= 0.3;
+    att.face = [def.x - att.x, def.y - att.y]; def.face = [att.x - def.x, att.y - def.y];
+    const human = this.human;
+    this.fo = { att, def, aPick: att.side === human ? null : this.aiPick(att, ATT_MOVES, 'def'), dPick: def.side === human ? null : this.aiPick(def, DEF_MOVES, 'att') };
+    this.fo.t0 = this.rt || 0;
+    if (this.fo.aPick && this.fo.dPick) this.resolveClash();
+    else if (this.onClash) this.onClash(this.fo);                  // the human's pick comes from the face-off UI (timed)
+  }
+  pickClash(aPick, dPick) {
+    const C = this.fo; if (!C || C.resolved) return;
+    if (!C.aPick) C.aPick = aPick; if (!C.dPick) C.dPick = dPick;
+    if (C.aPick && C.dPick) this.resolveClash();
+  }
+  resolveClash() {
+    const C = this.fo, { att, def, aPick, dPick } = C;
+    C.resolved = true;
+    const od = this.clashOdds(att, def, aPick, dPick);
+    if (od.aab) { this.spend(att, od.aab); this.fire2(att, od.aab, def); }
+    if (od.dab) { this.spend(def, od.dab); this.fire2(def, od.dab, att); }
+    const won = this.r() < od.p;
+    C.won = won; C.p = od.p;
+    this.log('clash', att.side, att, '', { aPick, dPick, won });
+    if (won) {
+      this.gainSpirit(att, 8);
+      if (aPick === 'release') {
+        // out of the duel with the ball moved on: his planned pass / shot, or the nearest free man
+        const o = att.order && ['pass', 'long', 'shoot'].includes(att.order.kind) ? att.order : null;
+        const mate = this.mates(att).filter(m => !m.gk).sort((a, c) => this.passOdds(att, c).p - this.passOdds(att, a).p)[0];
+        this.queue({ k: 'call', fn: () => { this.state = 'play'; this.launch(att, o || { kind: 'pass', to: mate }); } });
+      } else if (aPick === 'shield') {
+        this.log('dribble', att.side, att, this.say(`${att.p.name} shields it from ${def.p.name}.`, `Strong! ${att.p.name} holds him off.`));
+        def.stun = 0.6; this.queue({ k: 'wait', wait: 0.5, fn: null });
+      } else {
+        this.log('dribble', att.side, att, this.say(`${att.p.name} skips past ${def.p.name}!`, `${att.p.name} leaves ${def.p.name} for dead!`));
+        def.stun = 1.4;
+        this.queue({ k: 'beat', att, def, to: [att.c, att.r] });
+      }
+    } else {
+      this.gainSpirit(def, 8);
+      if (dPick === 'block' && aPick === 'release') {
+        this.log('block', def.side, def, this.say(`${def.p.name} blocks it!`, `Charged down by ${def.p.name}!`));
+      } else this.log('tackle', def.side, def, this.say(`${def.p.name} wins it!`, `Brilliant challenge from ${def.p.name}!`));
+      const foul = dPick === 'tackle' && aPick === 'shield' && this.r() < 0.35;
+      if (foul) { this.stats.fouls[def.side]++; this.log('foul', def.side, def, `Foul by ${def.p.name}.`); }
+      if (!foul) { this.hold = def; att.stun = 1.0; this.queue({ k: 'tackle', att, def, won: true }); }
+      else this.queue({ k: 'tackle', att, def, won: false, foul: true });
+    }
+    this.queue({ k: 'call', fn: () => { this.fo = null; if (this.state === 'clash') this.state = 'play'; } });
+  }
+
+  // ------------------------------------------------------------------ shots
+  resolveShot(pl) {
+    const od = this.shotOdds(pl), gk = this.keeper(1 - pl.side);
+    this.stats.shots[pl.side]++;
+    if (od.ab) { this.spend(pl, od.ab); this.fire2(pl, od.ab, gk); }
+    if (pl.sss && !pl.sssUsed) { pl.sssUsed = true; this.log('sss', pl.side, pl, `${pl.p.name} awakens: SSS!`); }
+    const assist = this.assist && this.assist.side === pl.side && this.assist !== pl ? this.assist : null;
+    let result = 'goal', by = gk;
+    for (const [o, q] of od.blocks) if (this.r() < q) { result = 'block'; by = o; break; }
+    if (result === 'goal' && this.r() > od.on) result = 'miss';
+    if (result === 'goal' && gk && this.r() < od.save) result = 'save';
+    this.state = 'shot';
+    if (result === 'block') { this.log('block', by.side, by, this.say(`${by.p.name} throws himself in the way!`, `Blocked by ${by.p.name}!`)); this.hold = by; }
+    else if (result === 'miss') { this.log('shot', pl.side, pl, this.say(`${pl.p.name} lets fly... wide.`, `Over the bar from ${pl.p.name}.`)); this.hold = gk; }
+    else if (result === 'save') { this.log('save', gk.side, gk, this.say(`${gk.p.name} saves!`, `What a stop from ${gk.p.name}!`)); this.hold = gk; if (od.kab) { this.spend(gk, od.kab); this.fire2(gk, od.kab, pl); } }
+    else {
+      this.score[pl.side]++;
+      for (const p of this.players) if (p.side === pl.side) this.gainSpirit(p, 8);
+      this.scorers.push({ side: pl.side, id: pl.p.id, assist: assist ? assist.p.id : null, t: this.clock });
+      this.log('goal', pl.side, pl, `GOAL! ${pl.p.name}${this.say(' — what a finish!', ' — clinical!', ' — the crowd erupts!', '')} — ${this.score[0]}-${this.score[1]}`, { score: [...this.score], assist: assist ? assist.p.id : null });
+    }
+    this.queue({ k: 'shot', from: pl, result, by });
+    if (result === 'goal') {
+      const conceding = 1 - pl.side;
+      this.queue({ k: 'call', fn: () => { this.applySubs(); this.kickoff(conceding, false); this.walkAll(); } });
+      this.queue({ k: 'call', fn: () => this.nextPhase(true) });
+    } else this.queue({ k: 'call', fn: () => this.endPlay(true) });
+  }
+
+  // ------------------------------------------------------------------ phase end
+  endPlay(force = false) {
+    if (this.state !== 'play' && !force) return;
+    this.state = 'settle';
+    // everyone settles onto the square he ended up in (the man on the ball first)
+    for (const p of this.players) { p.c = p.r = -9; }
+    const order = [...this.players].sort((a, b) => (b === this.hold) - (a === this.hold) || (b.gk ? 1 : 0) - (a.gk ? 1 : 0));
+    for (const p of order) {
+      let [c, r] = this.cellOf(p.x, p.y);
+      if (p.gk && !this.inBox(p.side, c, r)) [c, r] = this.gkHome(p);
+      if (!this.free(c, r)) [c, r] = this.nearestFree(c, r);
+      this.place(p, c, r);
+      p.order = null;
+    }
+    const b = this.ball;
+    if (!b.owner && !b.fly) {                                        // a loose ball at the whistle: nearest man has it
+      const n = [...this.players].sort((a, c) => hyp(a.x - b.x, a.y - b.y) - hyp(c.x - b.x, c.y - b.y))[0];
+      b.owner = n; b.last = n; this.hold = n;
+    } else if (b.owner) this.hold = b.owner;
+    this.queue({ k: 'run', moves: this.players.slice(), calm: true });
+    this.queue({ k: 'call', fn: () => this.nextPhase() });
+  }
+  nextPhase(afterGoal = false) {
+    void afterGoal;
+    this.phaseNo++;
+    const per = this.phasesPerHalf();
+    if (this.phaseNo >= per * 2) { this.finish(); return; }
+    if (this.phaseNo === per && this.half === 1) {
+      this.half = 2; this.swap = true;
+      this.log('halftime', 0, null, `Half-time: ${this.score[0]}-${this.score[1]}`);
+      for (const p of this.players) p.stamina = Math.min(1, p.stamina + 0.12);
+      this.applySubs(); this.kickoff(1, false); this.walkAll();
+      this.queue({ k: 'call', fn: () => this.beginPlan() });
+      return;
+    }
+    this.beginPlan();
+  }
+
+  // ------------------------------------------------------------------ the frame
+  step(dt) {
+    this.rt = (this.rt || 0) + dt;
+    { const b = this.ball; if (b.last !== this._toucher) { this._toucher = b.last; b.touchT = this.rt; } }
+    if (this.highlight) return;
+    if (this.pendingGoal) { this.pendingGoal.t -= dt; if (this.pendingGoal.t <= 0) this.pendingGoal = null; }
+    for (const pl of this.players) {
+      if (pl.pendingKick) { const k = pl.pendingKick; k.t -= dt; if (k.t <= 0) { pl.pendingKick = null; k.fn(); } }
+      if (pl.pendingTouch) { const q = pl.pendingTouch; q.t -= dt; if (q.t <= 0) { pl.pendingTouch = null; q.fn(); } }
+      if (pl.pendingReact) { const q = pl.pendingReact; q.t -= dt; if (q.t <= 0) { pl.pendingReact = null; if (q.name) this.anim(pl, q.name); } }
+      pl.cd -= dt; pl.stun -= dt; if (pl.plant > 0) pl.plant -= dt;
+    }
+    if (this.state === 'plan' && this.human >= 0 && this.planLeft() <= 0) this.submit();      // time's up: default jobs
+    if (this.state === 'clash' && this.fo && !this.fo.resolved && (this.rt || 0) - this.fo.t0 > this.K.CLASH_T)   // no pick in time: a coin-flip guess
+      this.pickClash(ATT_MOVES[Math.floor(this.r() * 3)], DEF_MOVES[Math.floor(this.r() * 3)]);
+    const scripted = this.scripts.length > 0;
+    if (this.state === 'play' && !scripted) this.playStep(dt);
+    if (this.state === 'play' || this.state === 'plan' || scripted || this.state === 'settle' || this.state === 'shot')
+      for (const pl of this.players) {
+        if (this.state === 'clash' && !scripted) continue;
+        if (this.state === 'play' && pl.order && pl.order.kind && !scripted) this.drainStamina(pl, dt);
+        this.move(pl, dt, pl.urg || 0.6);
+      }
+    this.scriptBall(dt);
+    this.runScript(dt);
+  }
+  drainStamina(pl, dt) { const v = hyp(pl.vx, pl.vy); pl.stamina = clamp(pl.stamina - (0.0006 + Math.max(0, v - 4) * 0.0009) * dt * (pl.flags && pl.flags.engine ? 0.6 : 1) * (1.15 - (pl.s.speed || 60) / 300), 0.1, 1); }
+  begin(S) {
+    if (S.k === 'wait') { S.wait = S.wait || 0.4; return; }
+    super.begin(S);
+  }
+  // headless / skip: both sides AI, played to the end without a renderer
+  finishInstant() {
+    this.human = -1; this.highlight = null;
+    if (this.state === 'plan') this.submit();
+    if (this.state === 'clash' && this.fo) this.pickClash(this.aiPick(this.fo.att, ATT_MOVES, 'def'), this.aiPick(this.fo.def, DEF_MOVES, 'att'));
+    let guard = 0;
+    while (!this.done && guard++ < 200000) { if (this.highlight) this.highlight = null; this.step(1 / 20); }
+    if (!this.done) this.finish();
+  }
+}
+
+export function runWegoHeadless(home, away, seed, opts = {}) {
+  const e = new WegoEngine(home, away, seed, { ...opts, human: -1 });
+  e.finishInstant();
+  return e;
+}
